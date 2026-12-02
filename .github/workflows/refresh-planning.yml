@@ -41,6 +41,8 @@ jobs:
       - name: Rebuild snapshots from PlanIt
         env:
           PYTHONPATH: ${{ github.workspace }}
+          # Stream per-sport progress and 429 waits to the live log.
+          PYTHONUNBUFFERED: "1"
         run: python -m sportscanner.insights.refresh_planning
 
       - name: Publish to the planning-data release
