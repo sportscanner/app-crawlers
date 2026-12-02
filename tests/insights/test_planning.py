@@ -244,3 +244,69 @@ def test_summary_top_agents_and_approved_courts_by_year():
         {"year": 2026, "courts": 3},
     ]
     assert summary["courts_by_setting"]["covered"] == 3
+
+
+def _snapshot_state(monkeypatch, bundled):
+    from sportscanner.insights import planning
+
+    monkeypatch.setattr(planning, "_snapshots", {})
+    monkeypatch.setattr(planning, "_snapshot_checked", {})
+    monkeypatch.setattr(planning, "_bundled_snapshot", lambda topic: bundled)
+    monkeypatch.setattr(planning, "_SNAPSHOT_RELEASE_URL", "")
+    return planning
+
+
+def _apps(count):
+    return [{"uid": str(i)} for i in range(count)]
+
+
+def test_published_snapshot_replaces_older_bundled_copy(monkeypatch):
+    planning = _snapshot_state(
+        monkeypatch, {"generated_at": "2026-10-29T14:03:26Z", "applications": _apps(10)}
+    )
+    published = {"generated_at": "2026-12-02T05:00:00Z", "applications": _apps(11)}
+    monkeypatch.setattr(planning, "_download_snapshot", lambda topic: published)
+    assert planning._snapshot("padel")["generated_at"] == "2026-10-29T14:03:26Z"
+    planning._refresh_snapshot("padel")
+    assert planning._snapshot("padel") is published
+
+
+def test_older_truncated_or_failed_downloads_keep_current_snapshot(monkeypatch):
+    bundled = {"generated_at": "2026-10-29T14:03:26Z", "applications": _apps(10)}
+    planning = _snapshot_state(monkeypatch, bundled)
+    planning._snapshot("padel")
+
+    for published in (
+        {"generated_at": "2026-10-01T00:00:00Z", "applications": _apps(20)},
+        {"generated_at": "2026-12-02T05:00:00Z", "applications": _apps(3)},
+    ):
+        monkeypatch.setattr(planning, "_download_snapshot", lambda topic: published)
+        planning._refresh_snapshot("padel")
+        assert planning._snapshot("padel") is bundled
+
+    def fail(topic):
+        raise RuntimeError("404")
+
+    monkeypatch.setattr(planning, "_download_snapshot", fail)
+    planning._refresh_snapshot("padel")
+    assert planning._snapshot("padel") is bundled
+
+
+def test_release_check_runs_at_most_once_per_interval(monkeypatch):
+    planning = _snapshot_state(
+        monkeypatch, {"generated_at": "2026-10-29T14:03:26Z", "applications": _apps(1)}
+    )
+    monkeypatch.setattr(planning, "_SNAPSHOT_RELEASE_URL", "https://example.invalid")
+    started = []
+
+    class FakeThread:
+        def __init__(self, target, args, daemon):
+            started.append(args)
+
+        def start(self):
+            pass
+
+    monkeypatch.setattr(planning, "Thread", FakeThread)
+    planning._snapshot("padel")
+    planning._snapshot("padel")
+    assert started == [("padel",)]

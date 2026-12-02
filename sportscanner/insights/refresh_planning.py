@@ -10,9 +10,10 @@ snapshots instead of calling PlanIt on every request. Each sport is fetched
 nationwide once, trimmed to the fields the map and panel use, and written as
 a gzipped JSON file under `insights/data/planning/`.
 
-Refresh cadence: planning registers change daily at most, so monthly or
-weekly is plenty. Re-run this from a network PlanIt accepts, then commit the
-updated `.json.gz` files.
+Refresh cadence: the `refresh-planning.yml` GitHub Action runs this daily and
+uploads the files to the rolling `planning-data` release, which the API picks
+up without a redeploy. Committing the updated `.json.gz` files is only needed
+to move the bundled fallback forward.
 """
 
 import gzip

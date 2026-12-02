@@ -1,0 +1,56 @@
+name: Refresh planning snapshots
+
+# Rebuilds the UK planning snapshots behind /insights/planning from PlanIt once
+# a day and publishes them as assets on the rolling `planning-data` release.
+# The API downloads newer assets in the background (see
+# sportscanner/insights/planning.py), so no commit or redeploy is needed and
+# the repo history does not grow by a few MB every day.
+#
+# PlanIt is a small volunteer-run service with per-IP limits; the refresh
+# script waits out its cool-offs, which is why the timeout is generous. If the
+# crawl fails nothing is uploaded and the API keeps serving the last snapshot.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 4 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-planning
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: "planning snapshots"
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Install refresh dependencies
+        run: pip install httpx loguru
+
+      - name: Rebuild snapshots from PlanIt
+        env:
+          PYTHONPATH: ${{ github.workspace }}
+        run: python -m sportscanner.insights.refresh_planning
+
+      - name: Publish to the planning-data release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view planning-data >/dev/null 2>&1; then
+            gh release create planning-data \
+              --title "Planning snapshots" \
+              --notes "Daily PlanIt snapshots for /insights/planning. Assets are replaced by the Refresh planning snapshots workflow." \
+              --latest=false
+          fi
+          gh release upload planning-data sportscanner/insights/data/planning/*.json.gz --clobber

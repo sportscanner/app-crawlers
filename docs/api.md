@@ -88,10 +88,14 @@ public market reports built from `slot_history`. Definitions live in
   limits, which block the production egress IP. Without coordinates the
   snapshot is filtered to London boroughs, matching the London market reports.
   With `latitude`, `longitude` and `radius` it is filtered by distance, so a
-  site anywhere in the UK gets local applications. Refresh the snapshots from
-  a network PlanIt accepts with
+  site anywhere in the UK gets local applications. The `Refresh planning
+  snapshots` GitHub Action rebuilds them daily and uploads them to the rolling
+  `planning-data` release; the API checks that release in the background every
+  3 hours and swaps in a newer snapshot, keeping the bundled file if the
+  download fails or looks truncated (`PLANNING_SNAPSHOT_URL=""` disables the
+  check). To refresh by hand, run
   `python -m sportscanner.insights.refresh_planning` (optionally pass sport
-  names). Live PlanIt is only a fallback for a sport with no snapshot; a
+  names) from a network PlanIt accepts. Live PlanIt is only a fallback for a sport with no snapshot; a
   multi-council live scope sets `partial` and `failed_authorities` when one
   register cannot be read. Responses carry `snapshot` and `fetched_at` so the
   UI can show the snapshot date.

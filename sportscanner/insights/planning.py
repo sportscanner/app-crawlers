@@ -13,6 +13,7 @@ with tight rate limits.
 import gzip
 import json
 import math
+import os
 import re
 import time
 from collections import Counter, defaultdict
@@ -20,7 +21,7 @@ from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
-from threading import Lock
+from threading import Lock, Thread
 from typing import Dict, List, Optional, Tuple
 
 import httpx
@@ -116,6 +117,22 @@ _authority_cache: Dict[str, Tuple[float, List[str]]] = {}
 # PlanIt rate-limits or blocks the production egress IP. Refresh them with
 # `python -m sportscanner.insights.refresh_planning`.
 _SNAPSHOT_DIR = Path(__file__).parent / "data" / "planning"
+# The daily `refresh-planning.yml` GitHub Action publishes fresh snapshots as
+# assets on the rolling `planning-data` release, so new applications reach the
+# API without a commit or redeploy. The API checks the release in a background
+# thread every few hours and keeps the bundled copy if the download fails.
+# Set PLANNING_SNAPSHOT_URL to an empty string to use bundled files only.
+_SNAPSHOT_RELEASE_URL = os.getenv(
+    "PLANNING_SNAPSHOT_URL",
+    "https://github.com/sportscanner/app-crawlers/releases/download/planning-data",
+).rstrip("/")
+_SNAPSHOT_CHECK_SECONDS = 3 * 60 * 60
+# A published snapshot with far fewer applications than the one in memory is
+# more likely a truncated PlanIt crawl than a real drop, so it is ignored.
+_MIN_SNAPSHOT_RATIO = 0.5
+_snapshots: Dict[str, dict] = {}
+_snapshot_checked: Dict[str, float] = {}
+_snapshot_lock = Lock()
 
 
 def courts_proposed(description: str, topic: str) -> Optional[int]:
@@ -528,14 +545,7 @@ def _miles_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 3958.8 * 2 * math.asin(math.sqrt(h))
 
 
-@lru_cache(maxsize=len(PLANNING_TOPICS))
-def _snapshot(topic: str) -> Optional[dict]:
-    """The bundled PlanIt snapshot for one sport, or None when absent."""
-    path = _SNAPSHOT_DIR / f"{topic}.json.gz"
-    if not path.exists():
-        return None
-    with gzip.open(path, "rt", encoding="utf-8") as handle:
-        payload = json.load(handle)
+def _parse_snapshot(payload: dict) -> dict:
     applications = payload.get("applications") or []
     for application in applications:
         application["submitted"] = _parse_date(application.get("submitted"))
@@ -544,6 +554,72 @@ def _snapshot(topic: str) -> Optional[dict]:
         "generated_at": payload.get("generated_at"),
         "applications": applications,
     }
+
+
+def _bundled_snapshot(topic: str) -> Optional[dict]:
+    path = _SNAPSHOT_DIR / f"{topic}.json.gz"
+    if not path.exists():
+        return None
+    with gzip.open(path, "rt", encoding="utf-8") as handle:
+        return _parse_snapshot(json.load(handle))
+
+
+def _download_snapshot(topic: str) -> dict:
+    response = httpx.get(
+        f"{_SNAPSHOT_RELEASE_URL}/{topic}.json.gz",
+        follow_redirects=True,
+        timeout=60,
+    )
+    response.raise_for_status()
+    return _parse_snapshot(json.loads(gzip.decompress(response.content)))
+
+
+def _refresh_snapshot(topic: str) -> None:
+    """Swap in the published snapshot when it is newer than the one in memory."""
+    try:
+        published = _download_snapshot(topic)
+    except Exception as exc:
+        logging.warning(f"Planning snapshot download failed for {topic}: {exc!r}")
+        return
+    current = _snapshots.get(topic)
+    if current:
+        if (published.get("generated_at") or "") <= (current.get("generated_at") or ""):
+            return
+        if len(published["applications"]) < _MIN_SNAPSHOT_RATIO * len(
+            current["applications"]
+        ):
+            logging.warning(
+                f"Ignoring planning snapshot for {topic}: "
+                f"{len(published['applications'])} applications vs "
+                f"{len(current['applications'])} in memory"
+            )
+            return
+    _snapshots[topic] = published
+    logging.info(
+        f"Planning snapshot for {topic} updated to {published.get('generated_at')}"
+    )
+
+
+def _snapshot(topic: str) -> Optional[dict]:
+    """The latest PlanIt snapshot for one sport, or None when absent.
+
+    Serves whatever is in memory (bundled file on first use) and, at most every
+    few hours, checks the published release in a background thread so a
+    request never waits on the download.
+    """
+    with _snapshot_lock:
+        if topic not in _snapshots:
+            bundled = _bundled_snapshot(topic)
+            if bundled is not None:
+                _snapshots[topic] = bundled
+        due = bool(_SNAPSHOT_RELEASE_URL) and (
+            time.time() - _snapshot_checked.get(topic, 0.0) >= _SNAPSHOT_CHECK_SECONDS
+        )
+        if due:
+            _snapshot_checked[topic] = time.time()
+    if due:
+        Thread(target=_refresh_snapshot, args=(topic,), daemon=True).start()
+    return _snapshots.get(topic)
 
 
 def _snapshot_summary(
@@ -643,6 +719,9 @@ def planning_summary(
         miles = radius or 3.0
         key = f"{topic}:{latitude:.3f}:{longitude:.3f}:{miles:g}"
         scope = f"{miles:g} miles around the pin"
+    # Looking the snapshot up first also schedules the periodic release check,
+    # and a cached summary built from an older snapshot is rebuilt.
+    snapshot = _snapshot(topic)
     cached = _cache.get(key)
     if cached:
         ttl = (
@@ -650,7 +729,12 @@ def planning_summary(
             if cached[1].get("partial")
             else _CACHE_TTL_SECONDS
         )
-        if time.time() - cached[0] < ttl:
+        current = (
+            snapshot is None
+            or not cached[1].get("snapshot")
+            or cached[1].get("fetched_at") == snapshot["generated_at"]
+        )
+        if current and time.time() - cached[0] < ttl:
             return cached[1]
     snapshot_summary = _snapshot_summary(topic, latitude, longitude, radius, scope)
     if snapshot_summary is not None:
