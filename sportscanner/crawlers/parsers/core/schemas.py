@@ -51,7 +51,8 @@ class UnifiedParserSchema(BaseModel):
     price: str
     spaces: int
     # What `spaces` counts: 'court' for court bookings, 'place' for
-    # participant/attendee places (CitySport, UEL, Decathlon, CourtReserve).
+    # participant/attendee places (CitySport, UEL, CourtReserve). Decathlon
+    # is 'court': its attendee unit is one whole court.
     # Insights must only use 'court' rows for court counts.
     spaces_unit: str = "court"
     composite_key: str

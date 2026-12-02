@@ -17,6 +17,16 @@ Requires an `x-api-key` header (`666565be-422c-4b54-8138-682de3b95aee`) — agai
 static key baked into source, looks like a public mobile/web app key rather than
 an account secret.
 
+## Units
+
+Each timeslot is one hour on a 5-court hall. The offer reads "Any 1 Court from
+1, 2, 3, 4, 5 courts" (up to 4 people), so one attendee booking takes one whole
+court: `maximumAttendeeCapacity` is the courts released for that hour (usually
+5, sometimes fewer) and `remainingAttendeeCapacity` is the courts still free.
+The parser stores `spaces_unit="court"` and `capacity=maximumAttendeeCapacity`,
+which is what lets `/insights` count Decathlon's courts, price and occupancy.
+Tagging it `place` drops the venue from every insights figure.
+
 ## Status (July 2026)
 
 Confirmed live: the venue returns data (141 available / 207 total slots checked).
