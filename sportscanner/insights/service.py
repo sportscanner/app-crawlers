@@ -1252,6 +1252,16 @@ def warm() -> None:
             historical_report(sport, _HISTORY_DAYS_DEFAULT)
         except Exception as exc:
             logging.warning(f"Insights history warm-up failed for {sport}: {exc!r}")
+    # The London planning summaries come from the bundled snapshot and live
+    # for 12 hours, but the first build per sport still cost ~0.6s on the
+    # production instance's CPU, paid by whoever opened the map first.
+    from sportscanner.insights.planning import planning_summary
+
+    for sport in _SPORTS:
+        try:
+            planning_summary(sport)
+        except Exception as exc:
+            logging.warning(f"Insights planning warm-up failed for {sport}: {exc!r}")
 
 
 def _due(key: str) -> bool:
