@@ -101,3 +101,21 @@ def test_hourly_profile_prefers_forward_until_a_week_of_history():
     assert {c["basis"] for c in hourly_profile(few_days)} == {"forward"}
     full_week = [bucket(day=d, hour=18) for d in range(1, 8)] + [bucket(day=20, hour=19, realised=False)]
     assert {c["basis"] for c in hourly_profile(full_week)} == {"realised"}
+
+
+def _setting_bucket(hour, indoor, outdoor):
+    return Bucket(composite_key="v1", day=date(2026, 1, 1), dow=4, hour=hour, realised=True,
+                  free=1.0, cap=4.0, pph=40.0, indoor=indoor, outdoor=outdoor)
+
+
+def test_mixed_setting_needs_both_in_enough_hours():
+    mostly_outdoor = [_setting_bucket(h, False, True) for h in range(18)]
+    both = [_setting_bucket(h, True, True) for h in range(18, 20)]
+    assert venue_stats(mostly_outdoor + both, {})["v1"].mixed_setting is True
+    stray = [_setting_bucket(h, False, True) for h in range(40)] + [_setting_bucket(40, True, False)]
+    assert venue_stats(stray, {})["v1"].mixed_setting is False
+
+
+def test_single_setting_is_not_mixed():
+    indoor_only = [_setting_bucket(h, True, False) for h in range(10)]
+    assert venue_stats(indoor_only, {})["v1"].mixed_setting is False

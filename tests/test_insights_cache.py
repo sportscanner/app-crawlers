@@ -196,3 +196,28 @@ def test_venues_by_sport_is_cached_per_sport(venues_client):
 
     client.get("/venues/sports/squash")
     assert fake.calls == 2
+
+
+def test_concurrent_cold_requests_build_once():
+    """Cold misses for one key share a single build instead of each running one."""
+    service._build_locks.clear()
+    calls = []
+    started = threading.Event()
+
+    def build():
+        calls.append(1)
+        started.set()
+        time.sleep(0.2)
+        return {"built": len(calls)}
+
+    results = []
+    threads = [
+        threading.Thread(target=lambda: results.append(service._cached("cold:key", build)))
+        for _ in range(5)
+    ]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1
+    assert results == [{"built": 1}] * 5

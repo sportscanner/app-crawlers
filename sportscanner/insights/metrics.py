@@ -36,6 +36,8 @@ from typing import Dict, Iterable, List, Optional
 # occupancy is too noisy to show (one busy evening is not a trend).
 MIN_COURT_HOURS_FOR_OCCUPANCY = 20
 MIN_DAYS_FOR_OCCUPANCY = 3
+# Share of observed hours each setting needs before a venue counts as mixed.
+MIN_MIXED_SHARE = 0.05
 # The weekday x hour profile needs every weekday represented before realised
 # history replaces the forward book.
 MIN_DAYS_FOR_REALISED_PROFILE = 7
@@ -76,7 +78,8 @@ METRIC_DEFINITIONS = {
 }
 
 
-@dataclass(frozen=True)
+# slots=True: a padel market build holds ~50k of these at once.
+@dataclass(frozen=True, slots=True)
 class Bucket:
     composite_key: str
     day: date
@@ -87,6 +90,9 @@ class Bucket:
     cap: float
     pph: Optional[float]
     indoor: Optional[bool]
+    # True when any slot in the hour was outdoor. With `indoor` (any slot
+    # indoor) this tells a venue with both kinds of court from a single kind.
+    outdoor: Optional[bool] = None
 
     @property
     def booked(self) -> float:
@@ -269,12 +275,23 @@ class VenueStats:
     prices_peak: Tally = field(default_factory=Tally)
     prices_offpeak: Tally = field(default_factory=Tally)
     indoor_votes: List[bool] = field(default_factory=list)
+    indoor_hours: int = 0
+    outdoor_hours: int = 0
 
     @property
     def indoor(self) -> Optional[bool]:
         if not self.indoor_votes:
             return None
         return sum(self.indoor_votes) * 2 >= len(self.indoor_votes)
+
+    @property
+    def mixed_setting(self) -> bool:
+        """Both indoor and outdoor courts, each in at least MIN_MIXED_SHARE of
+        observed hours, so a one-off mislabelled slot doesn't count."""
+        total = len(self.indoor_votes)
+        if not total:
+            return False
+        return min(self.indoor_hours, self.outdoor_hours) >= MIN_MIXED_SHARE * total
 
 
 def venue_stats(buckets: Iterable[Bucket], courts: Dict[str, int]) -> Dict[str, VenueStats]:
@@ -293,6 +310,10 @@ def venue_stats(buckets: Iterable[Bucket], courts: Dict[str, int]) -> Dict[str, 
         (s.prices_peak if peak else s.prices_offpeak).add(b)
         if b.indoor is not None:
             s.indoor_votes.append(b.indoor)
+            if b.indoor:
+                s.indoor_hours += 1
+            if b.outdoor if b.outdoor is not None else not b.indoor:
+                s.outdoor_hours += 1
     return stats
 
 

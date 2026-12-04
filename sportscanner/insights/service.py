@@ -68,6 +68,7 @@ _ALWAYS_INDOOR = ("badminton", "squash")
 _cache: Dict[str, Tuple[float, dict]] = {}
 _cache_lock = RLock()
 _cache_in_flight: set = set()
+_build_locks: Dict[str, "threading.Lock"] = {}
 
 
 def _now_london() -> datetime:
@@ -92,8 +93,21 @@ def _cached(key: str, build):
         _refresh_in_background(key, build)
         return stale
 
-    value = build()
-    _store(key, value)
+    # Absent entry: build it once. Concurrent requests for the same key wait on
+    # that build instead of each running their own; a cold padel market holds
+    # ~130k rows in memory while it builds, and parallel copies of that (start-up
+    # warm-up plus the first visitors) are what ran the server out of memory.
+    with _cache_lock:
+        build_lock = _build_locks.setdefault(key, threading.Lock())
+    with build_lock:
+        with _cache_lock:
+            hit = _cache.get(key)
+            if hit and time.time() - hit[0] < _CACHE_STALE_SECONDS:
+                return hit[1]
+        value = build()
+        _store(key, value)
+    with _cache_lock:
+        _build_locks.pop(key, None)
     return value
 
 
@@ -188,7 +202,8 @@ def _load_buckets(
             AVG(free)::float AS free,
             MAX(cap)::float AS cap,
             AVG(pph)::float AS pph,
-            BOOL_OR(indoor) AS indoor
+            BOOL_OR(indoor) AS indoor,
+            BOOL_OR(NOT indoor) AS outdoor
         FROM slots
         GROUP BY composite_key, day, dow, hour
         """,
@@ -215,6 +230,7 @@ def _load_buckets(
                 cap=r["cap"],
                 pph=r["pph"],
                 indoor=indoor,
+                outdoor=False if sport in _ALWAYS_INDOOR else r["outdoor"],
             )
         )
         courts[r["composite_key"]] = max(
@@ -298,6 +314,8 @@ def _venue_row(
         "longitude": venue["longitude"],
         "courts": s.courts or None,
         "setting": None if indoor is None else ("indoor" if indoor else "outdoor"),
+        # Majority setting stays in `setting`; this flags venues with both.
+        "mixed_setting": sport not in _ALWAYS_INDOOR and s.mixed_setting,
         "occupancy": _round(s.realised.occupancy, 4),
         "peak_occupancy": _round(s.realised_peak.occupancy, 4),
         "offpeak_occupancy": _round(s.realised_offpeak.occupancy, 4),
