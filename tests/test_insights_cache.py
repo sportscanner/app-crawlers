@@ -39,8 +39,8 @@ def isolated_cache(monkeypatch):
 
 
 def _age(key, seconds):
-    created, value = service._cache[key]
-    service._cache[key] = (created - seconds, value)
+    created, *rest = service._cache[key]
+    service._cache[key] = (created - seconds, *rest)
 
 
 def test_fresh_entry_is_returned_without_building():
@@ -212,7 +212,9 @@ def test_concurrent_cold_requests_build_once():
 
     results = []
     threads = [
-        threading.Thread(target=lambda: results.append(service._cached("cold:key", build)))
+        threading.Thread(
+            target=lambda: results.append(service._cached("cold:key", build))
+        )
         for _ in range(5)
     ]
     for t in threads:
@@ -221,3 +223,73 @@ def test_concurrent_cold_requests_build_once():
         t.join()
     assert len(calls) == 1
     assert results == [{"built": 1}] * 5
+
+
+def test_per_key_ttl_keeps_long_lived_entries_fresh():
+    calls = []
+
+    def build():
+        calls.append(1)
+        return {"value": len(calls)}
+
+    service._cached("h", build, ttl=3600, stale_after=86400)
+    # Past the default 10 minute TTL but inside its own hour: still fresh.
+    _age("h", service._CACHE_TTL_SECONDS + 1)
+    assert service._cached("h", build, ttl=3600, stale_after=86400) == {"value": 1}
+    assert calls == [1]
+
+
+def test_keep_warm_rebuilds_only_reports_close_to_expiry(monkeypatch):
+    built = []
+    monkeypatch.setattr(service, "_SPORTS", ("padel", "squash"))
+    monkeypatch.setattr(
+        service, "_build_market_report", lambda s: built.append(("market", s)) or {}
+    )
+    monkeypatch.setattr(
+        service, "_build_history", lambda s, d: built.append(("history", s)) or {}
+    )
+    monkeypatch.setattr(
+        service, "_build_overview", lambda: built.append("overview") or {}
+    )
+
+    # Absent entries are due.
+    assert service.refresh_due_reports() == 4
+    assert "overview" in built
+
+    # Freshly stored entries are not.
+    built.clear()
+    assert service.refresh_due_reports() == 0
+    assert built == []
+
+    # One expired market report is rebuilt, nothing else.
+    _age("market:squash:None", service._CACHE_TTL_SECONDS)
+    assert service.refresh_due_reports() == 1
+    assert built[0] == ("market", "squash")
+
+
+def test_keep_warm_survives_a_failing_build(monkeypatch):
+    monkeypatch.setattr(service, "_SPORTS", ("padel",))
+
+    def boom(*_):
+        raise RuntimeError("database down")
+
+    monkeypatch.setattr(service, "_build_market_report", boom)
+    monkeypatch.setattr(service, "_build_history", lambda s, d: {"ok": True})
+    monkeypatch.setattr(service, "_build_overview", lambda: {})
+    assert service.refresh_due_reports() == 1
+    assert "market:padel:None" not in service._cache
+
+
+def test_catchment_is_cached_per_pin(monkeypatch):
+    from sportscanner.insights import planner
+
+    calls = []
+    monkeypatch.setattr(
+        planner,
+        "_build_catchment",
+        lambda *args: calls.append(args) or {"venues": []},
+    )
+    planner.catchment("padel", 51.54651, -0.05531, 3)
+    planner.catchment("padel", 51.54651, -0.05531, 3)
+    planner.catchment("padel", 51.54651, -0.05531, 5)
+    assert len(calls) == 2

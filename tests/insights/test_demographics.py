@@ -83,3 +83,20 @@ def test_radius_reports_deprivation_income_bands_and_london_baseline():
     empty = radius_population(*OUTSIDE, 3)
     assert empty["deprivation"]["least_deprived_20_share"] is None
     assert empty["coverage_areas"] == ["England", "Wales"]
+
+
+def test_bounding_box_prefilter_keeps_every_area_in_range():
+    from sportscanner.insights.service import _haversine_miles
+
+    for (lat, lon), radius in [
+        ((51.5465, -0.0553), 3),
+        ((51.5, -0.12), 20),
+        (MANCHESTER, 0.5),
+        ((50.07, -5.7), 20),  # Land's End, far west of the grid
+    ]:
+        expected = sum(
+            1
+            for area in reference()["areas"]
+            if _haversine_miles(lat, lon, area["latitude"], area["longitude"]) <= radius
+        )
+        assert radius_population(lat, lon, radius)["small_areas"] == expected

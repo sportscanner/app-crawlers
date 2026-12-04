@@ -9,6 +9,15 @@ from sportscanner.insights.demographics import radius_population
 
 
 def catchment(sport, latitude, longitude, radius):
+    """Cached per pin (about 10m precision) and radius, like the reports it
+    reads from: map clicks and the copilot ask for the same site repeatedly."""
+    return service._cached(
+        f"catchment:{sport}:{latitude:.4f}:{longitude:.4f}:{radius:g}",
+        lambda: _build_catchment(sport, latitude, longitude, radius),
+    )
+
+
+def _build_catchment(sport, latitude, longitude, radius):
     market = service.market_report(sport)
     nearby = []
     for venue in market["venues"]:

@@ -1,6 +1,9 @@
+import asyncio
 import json
+import os
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import List
@@ -79,10 +82,31 @@ def _warm_insights_in_background() -> None:
         from sportscanner.insights import service as insights_service
 
         threading.Thread(
-            target=insights_service.warm, name="insights-warm", daemon=True
+            target=insights_service.keep_warm, name="insights-warm", daemon=True
         ).start()
     except Exception as exc:  # pragma: no cover - defensive
         logging.warning(f"Insights warm-up not scheduled: {exc!r}")
+
+
+# How long start-up may wait for the market reports before accepting traffic.
+# Render keeps routing to the previous instance until this one listens, so a
+# deploy no longer hands the first visitors a cold 10 second padel report.
+_WARM_BEFORE_READY_SECONDS = 90
+
+
+async def _wait_for_warm_reports() -> None:
+    if "pytest" in sys.modules or os.getenv("INSIGHTS_WARM_BEFORE_READY") == "0":
+        return
+    from sportscanner.insights import service as insights_service
+
+    started = time.perf_counter()
+    warm = await asyncio.to_thread(
+        insights_service.markets_warm.wait, _WARM_BEFORE_READY_SECONDS
+    )
+    logging.info(
+        f"Insights reports {'warm' if warm else 'still building'} after "
+        f"{time.perf_counter() - started:.1f}s; accepting traffic"
+    )
 
 
 @asynccontextmanager
@@ -93,6 +117,7 @@ async def _app_lifespan(app: FastAPI):
     supplied, so the warm-up is composed into the lifespan itself.
     """
     _warm_insights_in_background()
+    await _wait_for_warm_reports()
     if _mcp_app is not None:
         async with _mcp_app.lifespan(app):
             yield

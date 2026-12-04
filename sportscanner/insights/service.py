@@ -60,14 +60,29 @@ _CACHE_TTL_SECONDS = 10 * 60
 # that in full: /insights/ took 7.3 seconds because it builds all five sports.
 # Past this age the value is treated as unusable and the request waits.
 _CACHE_STALE_SECONDS = 60 * 60
+# Price history comes from daily snapshots, so it moves once a day. A cold
+# padel build still scans about 1.3M snapshot rows (several seconds on the
+# production database), so it is kept fresh for an hour and served stale for a
+# day while one background rebuild runs.
+_HISTORY_TTL_SECONDS = 60 * 60
+_HISTORY_STALE_SECONDS = 24 * 60 * 60
+# The keep-warm loop rebuilds the reports every page opens with before their
+# TTL runs out, so no request ever waits on a cold aggregation, including the
+# first one after a quiet hour. See `keep_warm`.
+_KEEP_WARM_INTERVAL_SECONDS = 4 * 60
+_HISTORY_DAYS_DEFAULT = 90
 
 _SPORTS = ("badminton", "squash", "pickleball", "padel", "tennis")
 # Sports played indoors by definition; their tables carry no indoor column.
 _ALWAYS_INDOOR = ("badminton", "squash")
 
-_cache: Dict[str, Tuple[float, dict]] = {}
+# key -> (created_at, value, ttl, stale_after)
+_cache: Dict[str, Tuple[float, dict, float, float]] = {}
 _cache_lock = RLock()
 _cache_in_flight: set = set()
+# Set once the market reports and overview are built, so the API can hold its
+# readiness until the reports every page opens with are in memory.
+markets_warm = threading.Event()
 _build_locks: Dict[str, "threading.Lock"] = {}
 
 
@@ -75,22 +90,30 @@ def _now_london() -> datetime:
     return datetime.now(ZoneInfo("Europe/London")).replace(tzinfo=None)
 
 
-def _cached(key: str, build):
+def _cached(
+    key: str,
+    build,
+    ttl: float = None,
+    stale_after: float = None,
+):
     """Serve a cached report, rebuilding expired entries off the request path.
 
-    A stale entry within `_CACHE_STALE_SECONDS` is returned immediately and one
-    background thread rebuilds it, so a 4 second aggregation never blocks a
-    request. Only a genuinely absent entry is built synchronously.
+    A stale entry within `stale_after` (default `_CACHE_STALE_SECONDS`) is
+    returned immediately and one background thread rebuilds it, so a 4 second
+    aggregation never blocks a request. Only a genuinely absent entry is built
+    synchronously.
     """
+    ttl = _CACHE_TTL_SECONDS if ttl is None else ttl
+    stale_after = _CACHE_STALE_SECONDS if stale_after is None else stale_after
     now = time.time()
     with _cache_lock:
         hit = _cache.get(key)
-        if hit and now - hit[0] < _CACHE_TTL_SECONDS:
+        if hit and now - hit[0] < ttl:
             return hit[1]
-        stale = hit[1] if hit and now - hit[0] < _CACHE_STALE_SECONDS else None
+        stale = hit[1] if hit and now - hit[0] < stale_after else None
 
     if stale is not None:
-        _refresh_in_background(key, build)
+        _refresh_in_background(key, build, ttl, stale_after)
         return stale
 
     # Absent entry: build it once. Concurrent requests for the same key wait on
@@ -102,31 +125,41 @@ def _cached(key: str, build):
     with build_lock:
         with _cache_lock:
             hit = _cache.get(key)
-            if hit and time.time() - hit[0] < _CACHE_STALE_SECONDS:
+            if hit and time.time() - hit[0] < stale_after:
                 return hit[1]
         value = build()
-        _store(key, value)
+        _store(key, value, ttl, stale_after)
     with _cache_lock:
         _build_locks.pop(key, None)
     return value
 
 
-def _store(key: str, value) -> None:
+def _store(
+    key: str,
+    value,
+    ttl: float = None,
+    stale_after: float = None,
+) -> None:
+    ttl = _CACHE_TTL_SECONDS if ttl is None else ttl
+    stale_after = _CACHE_STALE_SECONDS if stale_after is None else stale_after
     with _cache_lock:
         if len(_cache) >= 256 and key not in _cache:
             expired = [
-                k
-                for k, (created, _) in _cache.items()
-                if time.time() - created >= _CACHE_STALE_SECONDS
+                k for k, entry in _cache.items() if time.time() - entry[0] >= entry[3]
             ]
             for stale_key in expired:
                 _cache.pop(stale_key, None)
             if len(_cache) >= 256:
                 _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
-        _cache[key] = (time.time(), value)
+        _cache[key] = (time.time(), value, ttl, stale_after)
 
 
-def _refresh_in_background(key: str, build) -> None:
+def _refresh_in_background(
+    key: str,
+    build,
+    ttl: float = None,
+    stale_after: float = None,
+) -> None:
     """Rebuild one report off the request path. At most one per key at a time."""
     with _cache_lock:
         if key in _cache_in_flight:
@@ -135,7 +168,7 @@ def _refresh_in_background(key: str, build) -> None:
 
     def run():
         try:
-            _store(key, build())
+            _store(key, build(), ttl, stale_after)
         except Exception as exc:  # keep serving the previous body
             logging.warning(f"Insights refresh failed for {key}: {exc!r}")
         finally:
@@ -668,7 +701,61 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
     }
 
 
+_BOUNDS_SQL = """
+    SELECT MIN(observed_on) AS first_day, MAX(observed_on) AS last_day,
+           COUNT(DISTINCT observed_on) AS observed_days
+    FROM public.daily_price_snapshot
+    WHERE sport=:sport AND observed_on >= :since AND composite_key=ANY(:keys)
+"""
+# Loose index scan over (sport, observed_on): one probe per observed day
+# instead of reading every snapshot row in the window. For the whole London
+# padel market the plain query read 1.27M rows (15s on the production
+# database) for three numbers; this is ~40 probes and 0.15s. The `|| ''` keeps
+# the planner off the primary key, which with a long literal key list it
+# otherwise picks and then re-reads per probe.
+#
+# Only for whole-market key lists. With a handful of venues the plain query is
+# a cheap primary-key range per venue, while a probe has to step over every
+# other venue's rows that day (and all of them when a venue has no snapshots).
+_BOUNDS_SKIP_SCAN_MIN_KEYS = 25
+_BOUNDS_SKIP_SCAN_SQL = """
+    WITH RECURSIVE days AS (
+        (SELECT observed_on FROM public.daily_price_snapshot
+         WHERE sport=:sport AND observed_on >= :since
+           AND (composite_key || '')=ANY(:keys)
+         ORDER BY observed_on LIMIT 1)
+        UNION ALL
+        SELECT (SELECT p.observed_on FROM public.daily_price_snapshot p
+                WHERE p.sport=:sport AND p.observed_on > days.observed_on
+                  AND (p.composite_key || '')=ANY(:keys)
+                ORDER BY p.observed_on LIMIT 1)
+        FROM days WHERE days.observed_on IS NOT NULL
+    )
+    SELECT MIN(observed_on) AS first_day, MAX(observed_on) AS last_day,
+           COUNT(observed_on) AS observed_days
+    FROM days
+"""
+
+
 def historical_report(
+    sport: str,
+    days: int = 90,
+    borough: Optional[str] = None,
+    composite_key: Optional[str] = None,
+) -> dict:
+    return _cached(
+        _history_key(sport, days, borough, composite_key),
+        lambda: _build_history(sport, days, borough, composite_key),
+        ttl=_HISTORY_TTL_SECONDS,
+        stale_after=_HISTORY_STALE_SECONDS,
+    )
+
+
+def _history_key(sport, days, borough=None, composite_key=None) -> str:
+    return f"history:{sport}:{days}:{borough}:{composite_key}"
+
+
+def _build_history(
     sport: str,
     days: int = 90,
     borough: Optional[str] = None,
@@ -682,80 +769,72 @@ def historical_report(
     ]
     keys = [v["composite_key"] for v in venues]
 
-    def build():
-        now = _now_london()
-        exists = _rows(
-            "SELECT to_regclass('public.daily_price_snapshot') IS NOT NULL AS ok"
-        )[0]["ok"]
-        params = dict(
-            sport=sport, since=now.date() - timedelta(days=days - 1), keys=keys
+    now = _now_london()
+    exists = _rows(
+        "SELECT to_regclass('public.daily_price_snapshot') IS NOT NULL AS ok"
+    )[0]["ok"]
+    params = dict(sport=sport, since=now.date() - timedelta(days=days - 1), keys=keys)
+    bounds = (
+        _rows(
+            _BOUNDS_SKIP_SCAN_SQL
+            if len(keys) > _BOUNDS_SKIP_SCAN_MIN_KEYS
+            else _BOUNDS_SQL,
+            **params,
+        )[0]
+        if exists and keys
+        else {"first_day": None, "last_day": None, "observed_days": 0}
+    )
+    pairs = (
+        _rows(
+            """
+        WITH baseline AS (
+            SELECT * FROM public.daily_price_snapshot
+            WHERE sport=:sport AND observed_on=:baseline AND composite_key=ANY(:keys)
         )
-        bounds = (
-            _rows(
-                """
-            SELECT MIN(observed_on) AS first_day, MAX(observed_on) AS last_day,
-                   COUNT(DISTINCT observed_on) AS observed_days
-            FROM public.daily_price_snapshot
-            WHERE sport=:sport AND observed_on >= :since AND composite_key=ANY(:keys)
-        """,
-                **params,
-            )[0]
-            if exists and keys
-            else {"first_day": None, "last_day": None, "observed_days": 0}
+        SELECT p.observed_on, p.composite_key,
+               AVG(p.price_per_hour / NULLIF(b.price_per_hour, 0)) AS ratio,
+               COUNT(*) FILTER (WHERE b.price_per_hour > 0) AS ratio_samples,
+               COUNT(*) AS matched_samples,
+               AVG(b.price_per_hour) AS before, AVG(p.price_per_hour) AS after
+        FROM public.daily_price_snapshot p
+        JOIN baseline b USING (sport, composite_key, dow, starting_time, duration_min)
+        WHERE p.sport=:sport AND p.observed_on >= :since AND p.composite_key=ANY(:keys)
+        GROUP BY p.observed_on, p.composite_key
+    """,
+            **params,
+            baseline=bounds["first_day"],
         )
-        pairs = (
-            _rows(
-                """
-            WITH baseline AS (
-                SELECT * FROM public.daily_price_snapshot
-                WHERE sport=:sport AND observed_on=:baseline AND composite_key=ANY(:keys)
-            )
-            SELECT p.observed_on, p.composite_key,
-                   AVG(p.price_per_hour / NULLIF(b.price_per_hour, 0)) AS ratio,
-                   COUNT(*) FILTER (WHERE b.price_per_hour > 0) AS ratio_samples,
-                   COUNT(*) AS matched_samples,
-                   AVG(b.price_per_hour) AS before, AVG(p.price_per_hour) AS after
-            FROM public.daily_price_snapshot p
-            JOIN baseline b USING (sport, composite_key, dow, starting_time, duration_min)
-            WHERE p.sport=:sport AND p.observed_on >= :since AND p.composite_key=ANY(:keys)
-            GROUP BY p.observed_on, p.composite_key
-        """,
-                **params,
-                baseline=bounds["first_day"],
-            )
-            if bounds["first_day"]
-            else []
+        if bounds["first_day"]
+        else []
+    )
+    report = summarise_price_pairs(bounds, pairs)
+    names = {v["composite_key"]: v["venue_name"] for v in venues}
+    for v in report["venues"]:
+        v["venue_name"] = names[v["composite_key"]]
+    supply_exists = _rows(
+        "SELECT to_regclass('public.daily_supply_snapshot') IS NOT NULL AS ok"
+    )[0]["ok"]
+    supply = (
+        _rows(
+            """
+        SELECT observed_on AS date, COUNT(*) AS venues, SUM(courts) AS courts
+        FROM public.daily_supply_snapshot
+        WHERE sport = :sport AND observed_on >= :since AND composite_key = ANY(:keys)
+        GROUP BY observed_on ORDER BY observed_on
+    """,
+            sport=sport,
+            since=now.date() - timedelta(days=days - 1),
+            keys=keys,
         )
-        report = summarise_price_pairs(bounds, pairs)
-        names = {v["composite_key"]: v["venue_name"] for v in venues}
-        for v in report["venues"]:
-            v["venue_name"] = names[v["composite_key"]]
-        supply_exists = _rows(
-            "SELECT to_regclass('public.daily_supply_snapshot') IS NOT NULL AS ok"
-        )[0]["ok"]
-        supply = (
-            _rows(
-                """
-            SELECT observed_on AS date, COUNT(*) AS venues, SUM(courts) AS courts
-            FROM public.daily_supply_snapshot
-            WHERE sport = :sport AND observed_on >= :since AND composite_key = ANY(:keys)
-            GROUP BY observed_on ORDER BY observed_on
-        """,
-                sport=sport,
-                since=now.date() - timedelta(days=days - 1),
-                keys=keys,
-            )
-            if supply_exists and keys
-            else []
-        )
-        return {
-            "sport": sport,
-            "generated_at": now,
-            "prices": report,
-            "supply": [dict(r) for r in supply],
-        }
-
-    return _cached(f"history:{sport}:{days}:{borough}:{composite_key}", build)
+        if supply_exists and keys
+        else []
+    )
+    return {
+        "sport": sport,
+        "generated_at": now,
+        "prices": report,
+        "supply": [dict(r) for r in supply],
+    }
 
 
 def venue_report(sport: str, composite_key: str) -> Optional[dict]:
@@ -1127,26 +1206,26 @@ def _build_venue_report(sport: str, venue: dict, market: dict) -> dict:
 
 def overview() -> dict:
     """Cross-sport headline numbers for the insights landing page."""
+    return _cached("overview", _build_overview)
 
-    def build():
-        # One independent aggregation per sport. Building them together makes a
-        # cold overview cost the slowest sport (padel, about 4s) instead of the
-        # sum of all five (about 8s).
-        with ThreadPoolExecutor(max_workers=len(_SPORTS)) as pool:
-            reports = list(pool.map(market_report, _SPORTS))
-        return {
-            "generated_at": _now_london(),
-            "sports": [
-                {
-                    "sport": sport,
-                    "history_started": report["history_started"],
-                    **report["summary"],
-                }
-                for sport, report in zip(_SPORTS, reports)
-            ],
-        }
 
-    return _cached("overview", build)
+def _build_overview() -> dict:
+    # One independent aggregation per sport. Building them together makes a
+    # cold overview cost the slowest sport (padel, about 4s) instead of the
+    # sum of all five (about 8s).
+    with ThreadPoolExecutor(max_workers=len(_SPORTS)) as pool:
+        reports = list(pool.map(market_report, _SPORTS))
+    return {
+        "generated_at": _now_london(),
+        "sports": [
+            {
+                "sport": sport,
+                "history_started": report["history_started"],
+                **report["summary"],
+            }
+            for sport, report in zip(_SPORTS, reports)
+        ],
+    }
 
 
 def warm() -> None:
@@ -1164,3 +1243,78 @@ def warm() -> None:
         logging.info(f"Insights cache warm in {time.perf_counter() - started:.1f}s")
     except Exception as exc:
         logging.warning(f"Insights warm-up failed: {exc!r}")
+    finally:
+        markets_warm.set()
+    # History is not on the first paint, so it warms after the market reports
+    # and one sport at a time to keep the database pool free for visitors.
+    for sport in _SPORTS:
+        try:
+            historical_report(sport, _HISTORY_DAYS_DEFAULT)
+        except Exception as exc:
+            logging.warning(f"Insights history warm-up failed for {sport}: {exc!r}")
+
+
+def _due(key: str) -> bool:
+    """True when `key` is absent or past its TTL.
+
+    Not earlier: a stale entry is still served instantly, so the loop only has
+    to keep entries well inside their stale limit. Reports are then at most
+    TTL + one interval old (about 14 minutes, under the 15 minute crawl
+    cadence) and the database pays one rebuild per TTL.
+    """
+    with _cache_lock:
+        hit = _cache.get(key)
+    return hit is None or time.time() - hit[0] >= hit[2]
+
+
+def refresh_due_reports() -> int:
+    """Rebuild every always-on report that is close to expiring. Returns how
+    many were rebuilt. Runs in the keep-warm thread, one build at a time, so
+    it never holds more than one extra database connection."""
+    jobs = [
+        (f"market:{sport}:None", lambda s=sport: _build_market_report(s), None, None)
+        for sport in _SPORTS
+    ]
+    jobs += [
+        (
+            _history_key(sport, _HISTORY_DAYS_DEFAULT),
+            lambda s=sport: _build_history(s, _HISTORY_DAYS_DEFAULT),
+            _HISTORY_TTL_SECONDS,
+            _HISTORY_STALE_SECONDS,
+        )
+        for sport in _SPORTS
+    ]
+    rebuilt = 0
+    for key, build, ttl, stale_after in jobs:
+        if not _due(key):
+            continue
+        try:
+            _store(key, build(), ttl, stale_after)
+            rebuilt += 1
+        except Exception as exc:  # keep serving whatever is cached
+            logging.warning(f"Insights keep-warm failed for {key}: {exc!r}")
+    if rebuilt and _due("overview"):
+        try:
+            _store("overview", _build_overview())
+        except Exception as exc:
+            logging.warning(f"Insights keep-warm failed for overview: {exc!r}")
+    return rebuilt
+
+
+def keep_warm(stop: Optional[threading.Event] = None) -> None:
+    """Warm every report, then keep rebuilding them before they expire.
+
+    Without this the cache only refreshed when someone asked, so the first
+    visitor after an idle hour waited for the full aggregation (34s for padel
+    history in production). Rebuilds are serialised in this one thread.
+    """
+    stop = stop or threading.Event()
+    warm()
+    while not stop.wait(_KEEP_WARM_INTERVAL_SECONDS):
+        started = time.perf_counter()
+        rebuilt = refresh_due_reports()
+        if rebuilt:
+            logging.info(
+                f"Insights keep-warm rebuilt {rebuilt} reports in "
+                f"{time.perf_counter() - started:.1f}s"
+            )

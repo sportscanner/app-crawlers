@@ -21,6 +21,7 @@ included; the report says so rather than returning a silent zero.
 """
 
 import json
+import math
 from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Optional, Tuple
@@ -138,10 +139,18 @@ def london_summary():
 def radius_population(latitude, longitude, radius):
     data = reference()
     extra = _demographic_by_code()
+    # Bounding box first: a degree of latitude is ~69 miles, a degree of
+    # longitude ~69*cos(lat). Padded so it never drops an area the haversine
+    # test would keep; it only skips the trig for the ~35k centroids that are
+    # obviously out of range.
+    lat_pad = radius / 68.0
+    lon_pad = radius / (68.0 * max(math.cos(math.radians(latitude)), 0.1))
     areas = [
         area
         for area in data["areas"]
-        if _haversine_miles(latitude, longitude, area["latitude"], area["longitude"])
+        if abs(area["latitude"] - latitude) <= lat_pad
+        and abs(area["longitude"] - longitude) <= lon_pad
+        and _haversine_miles(latitude, longitude, area["latitude"], area["longitude"])
         <= radius
     ]
     summary = _summarise(areas)
