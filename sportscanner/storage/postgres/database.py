@@ -522,6 +522,16 @@ def ensure_slot_history_table(engine):
                     "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_sport_day "
                     "ON public.daily_price_snapshot (sport, observed_on)"
                 ))
+                # The history report joins each day's prices back to the first
+                # day's on (venue, weekday, start time, duration). The primary
+                # key puts observed_on before those, so each lookup read the
+                # venue's whole window. Production was built CONCURRENTLY by
+                # hand; this only creates it on a fresh database.
+                conn.execute(text(
+                    "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_slot_day "
+                    "ON public.daily_price_snapshot "
+                    "(sport, composite_key, dow, starting_time, duration_min, observed_on)"
+                ))
                 conn.execute(text(
                     "CREATE INDEX IF NOT EXISTS ix_daily_supply_snapshot_sport_day "
                     "ON public.daily_supply_snapshot (sport, observed_on)"
