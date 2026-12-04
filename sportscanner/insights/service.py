@@ -1286,6 +1286,40 @@ def _due(key: str) -> bool:
     return hit is None or time.time() - hit[0] >= hit[2]
 
 
+def _claim(key: str) -> bool:
+    """Mark `key` as being rebuilt unless something already is.
+
+    A request that finds an expired entry starts its own background refresh
+    (`_refresh_in_background`), and a missing entry is built under a build
+    lock. Without this the keep-warm loop could rebuild the same report at the
+    same time; two concurrent padel builds (~130k rows each) is the pattern
+    that exhausted the 512MB instance before.
+    """
+    with _cache_lock:
+        if key in _cache_in_flight or key in _build_locks:
+            return False
+        _cache_in_flight.add(key)
+        return True
+
+
+def _release(key: str) -> None:
+    with _cache_lock:
+        _cache_in_flight.discard(key)
+
+
+def _rebuild(key: str, build, ttl=None, stale_after=None) -> bool:
+    if not _claim(key):
+        return False
+    try:
+        _store(key, build(), ttl, stale_after)
+        return True
+    except Exception as exc:  # keep serving whatever is cached
+        logging.warning(f"Insights keep-warm failed for {key}: {exc!r}")
+        return False
+    finally:
+        _release(key)
+
+
 def refresh_due_reports() -> int:
     """Rebuild every always-on report that is close to expiring. Returns how
     many were rebuilt. Runs in the keep-warm thread, one build at a time, so
@@ -1305,18 +1339,10 @@ def refresh_due_reports() -> int:
     ]
     rebuilt = 0
     for key, build, ttl, stale_after in jobs:
-        if not _due(key):
-            continue
-        try:
-            _store(key, build(), ttl, stale_after)
+        if _due(key) and _rebuild(key, build, ttl, stale_after):
             rebuilt += 1
-        except Exception as exc:  # keep serving whatever is cached
-            logging.warning(f"Insights keep-warm failed for {key}: {exc!r}")
     if rebuilt and _due("overview"):
-        try:
-            _store("overview", _build_overview())
-        except Exception as exc:
-            logging.warning(f"Insights keep-warm failed for overview: {exc!r}")
+        _rebuild("overview", _build_overview)
     return rebuilt
 
 

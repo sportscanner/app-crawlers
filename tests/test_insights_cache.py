@@ -304,3 +304,39 @@ def test_has_venue_reads_the_market_report(monkeypatch):
     )
     assert service.has_venue("padel", "abc")
     assert not service.has_venue("padel", "zzz")
+
+
+def test_keep_warm_skips_a_report_a_request_is_already_rebuilding(monkeypatch):
+    monkeypatch.setattr(service, "_SPORTS", ("padel",))
+    built = []
+    monkeypatch.setattr(
+        service, "_build_market_report", lambda s: built.append(s) or {}
+    )
+    monkeypatch.setattr(service, "_build_history", lambda s, d: {})
+    monkeypatch.setattr(service, "_build_overview", lambda: {})
+
+    service._cache_in_flight.add("market:padel:None")
+    service.refresh_due_reports()
+    assert built == []
+    assert "market:padel:None" in service._cache_in_flight
+
+    service._cache_in_flight.discard("market:padel:None")
+    service.refresh_due_reports()
+    assert built == ["padel"]
+    assert "market:padel:None" not in service._cache_in_flight
+
+
+def test_a_request_does_not_start_a_second_rebuild_while_keep_warm_builds(monkeypatch):
+    service._cached("k", lambda: {"value": 1})
+    _age("k", service._CACHE_TTL_SECONDS + 1)
+    assert service._claim("k")
+    started = []
+    monkeypatch.setattr(
+        service.threading,
+        "Thread",
+        lambda *a, **kw: started.append(kw) or SimpleNamespace(start=lambda: None),
+    )
+    # Stale value still served instantly, but no second build is started.
+    assert service._cached("k", lambda: {"value": 2}) == {"value": 1}
+    assert started == []
+    service._release("k")
