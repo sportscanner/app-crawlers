@@ -69,3 +69,44 @@ def test_cache_control_is_passed_through():
 def test_gzip_is_case_insensitive_in_accept_encoding():
     response = json_response(PAYLOAD, make_request("GZIP"))
     assert response.headers["content-encoding"] == "gzip"
+
+
+def test_same_cached_object_is_encoded_once(monkeypatch):
+    from sportscanner.api import responses
+
+    calls = []
+    real = responses._encode
+    monkeypatch.setattr(responses, "_encode", lambda p: calls.append(1) or real(p))
+    payload = {**PAYLOAD}
+
+    first = json_response(payload, make_request("gzip"))
+    second = json_response(payload, make_request("gzip"))
+    plain = json_response(payload, make_request("identity"))
+
+    assert len(calls) == 1
+    assert first.body == second.body
+    assert gzip.decompress(first.body) == plain.body == legacy_body(payload)
+
+
+def test_a_rebuilt_report_is_encoded_fresh():
+    first = {**PAYLOAD, "sport": "padel"}
+    second = {**PAYLOAD, "sport": "tennis"}
+    assert (
+        json.loads(json_response(first, make_request("identity")).body)["sport"]
+        == "padel"
+    )
+    assert (
+        json.loads(json_response(second, make_request("identity")).body)["sport"]
+        == "tennis"
+    )
+
+
+def test_encoded_cache_is_bounded():
+    from sportscanner.api import responses
+
+    payloads = [
+        {"i": i, "pad": "x" * 2000} for i in range(responses._ENCODED_MAX_ENTRIES + 10)
+    ]
+    for payload in payloads:
+        json_response(payload, make_request("gzip"))
+    assert len(responses._encoded) <= responses._ENCODED_MAX_ENTRIES

@@ -293,3 +293,14 @@ def test_catchment_is_cached_per_pin(monkeypatch):
     planner.catchment("padel", 51.54651, -0.05531, 3)
     planner.catchment("padel", 51.54651, -0.05531, 5)
     assert len(calls) == 2
+
+
+def test_has_venue_reads_the_market_report(monkeypatch):
+    monkeypatch.setattr(
+        service, "market_report", lambda sport: {"venues": [{"composite_key": "abc"}]}
+    )
+    monkeypatch.setattr(
+        service, "_build_venue_report", lambda *a: pytest.fail("built the venue report")
+    )
+    assert service.has_venue("padel", "abc")
+    assert not service.has_venue("padel", "zzz")

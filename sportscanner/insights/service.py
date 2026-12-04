@@ -837,6 +837,15 @@ def _build_history(
     }
 
 
+def has_venue(sport: str, composite_key: str) -> bool:
+    """Whether `venue_report` would find this venue, without building it."""
+    if sport not in _SPORTS:
+        raise ValueError(f"Unsupported sport: {sport!r}")
+    return any(
+        v["composite_key"] == composite_key for v in market_report(sport)["venues"]
+    )
+
+
 def venue_report(sport: str, composite_key: str) -> Optional[dict]:
     if sport not in _SPORTS:
         raise ValueError(f"Unsupported sport: {sport!r}")

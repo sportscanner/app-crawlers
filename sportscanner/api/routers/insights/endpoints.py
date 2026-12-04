@@ -96,7 +96,9 @@ def historical_report(
     """Daily observed prices, matched price index and observed supply."""
     if borough and not borough_name(borough):
         raise HTTPException(status_code=404, detail="Unknown London borough")
-    if venue and not service.venue_report(sport.value, venue):
+    # Existence check only: the market report lists every venue, so there is
+    # no need to build the full venue report (about 1.4s cold) first.
+    if venue and not service.has_venue(sport.value, venue):
         raise HTTPException(status_code=404, detail="Venue not found for this sport")
     response.headers["Cache-Control"] = _CACHE_HEADER
     return service.historical_report(sport.value, days, borough, venue)
@@ -135,6 +137,7 @@ def site_constraints(
 
 @router.get("/{sport}/venues/{composite_key}")
 def venue_report(
+    request: Request,
     response: Response,
     sport: SportscannerSupportedSports = Path(...),
     composite_key: str = Path(..., min_length=1, max_length=16),
@@ -147,4 +150,4 @@ def venue_report(
             detail="Venue not found for this sport",
         )
     response.headers["Cache-Control"] = _CACHE_HEADER
-    return report
+    return json_response(report, request, _CACHE_HEADER)
