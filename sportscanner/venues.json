@@ -1170,8 +1170,8 @@
         "location": {
           "postcode": "BT14 6EG",
           "address": "10 Girdwood Avenue, Belfast, Northern Ireland, BT14 6EG",
-          "latitude": 54.647565,
-          "longitude": -6.003764
+          "latitude": 54.610997,
+          "longitude": -5.940447
         },
         "sports": [
           "badminton",
@@ -1729,8 +1729,8 @@
         "location": {
           "postcode": "NE6 3BR",
           "address": "Walker Activtiy Dome, Wharrier Street, Newcastle Upon Tyne, Tyne and Wear, NE6 3BR",
-          "latitude": 51.5193,
-          "longitude": 0.0461
+          "latitude": 54.969374,
+          "longitude": -1.555364
         },
         "sports": [
           "badminton",
@@ -12345,8 +12345,8 @@
         "location": {
           "postcode": "SN3 3HT",
           "address": "The Warehouse, Unit 17 Greenbridge Retail Park, Swindon, SN3 3HT",
-          "latitude": 51.5581438,
-          "longitude": -1.7798258
+          "latitude": 51.568569,
+          "longitude": -1.755619
         },
         "sports": [
           "pickleball",
@@ -15065,8 +15065,8 @@
         "location": {
           "postcode": "RM3 7LL",
           "address": "187 Noak Hill Road, Romford, RM3 7LL",
-          "latitude": 51.598649,
-          "longitude": 0.426788
+          "latitude": 51.616086,
+          "longitude": 0.217456
         },
         "sports": [
           "padel"
@@ -15078,8 +15078,8 @@
         "venue_name": "Padel XTRA Beckenham",
         "slug": "padelxtrabeckenham",
         "location": {
-          "postcode": "BR3 1UH",
-          "address": "2 Hawksbrook Ln, Beckenham, BR3 1UH",
+          "postcode": "BR3 3BE",
+          "address": "2 Hawksbrook Ln, Beckenham, BR3 3BE",
           "latitude": 51.387878,
           "longitude": -0.021751
         },
@@ -15453,7 +15453,7 @@
         "venue_name": "PadelX Burghley Park",
         "slug": "padelxburghleypark",
         "location": {
-          "postcode": "PE2 8AL",
+          "postcode": "PE9 3JX",
           "address": "Park Golf Club, London Road Burghley, Stamford PE9 3JX",
           "latitude": 52.6371973846404,
           "longitude": -0.4714612917284978
