@@ -1,4 +1,53 @@
 from datetime import datetime, date, timezone
+from typing import Dict
+
+from sportscanner.crawlers.parsers.core.schemas import (
+    AdditionalRequestMetadata,
+    RequestDetailsWithMetadata,
+)
+from sportscanner.storage.postgres.tables import SportsVenue
+
+AVAILABILITY_ENDPOINT = (
+    "https://caching.everyoneactive.com/aws/api/activity/availability"
+)
+AUTHENTICATION_KEY = "M0bi1eProB00king$"
+
+
+def build_availability_request(
+    sports_venue: SportsVenue,
+    fetch_date: date,
+    activity_id: str,
+    category: str,
+    price: str,
+) -> RequestDetailsWithMetadata:
+    """One availability request for a venue/date/activityId.
+
+    Every Everyone Active sport hits the same endpoint with the same header and
+    only differs in which activityId it maps a venue slug to.
+    """
+    from_utc, to_utc = get_utc_timestamps(fetch_date)
+    url = (
+        f"{AVAILABILITY_ENDPOINT}?toUTC={to_utc}&activityId={activity_id}"
+        f"&fromUTC={from_utc}&locale=en_GB"
+    )
+    headers: Dict = {
+        "Host": "caching.everyoneactive.com",
+        "AuthenticationKey": AUTHENTICATION_KEY,
+    }
+    return RequestDetailsWithMetadata(
+        url=url,
+        headers=headers,
+        payload={},
+        token=None,
+        cookies=None,
+        metadata=AdditionalRequestMetadata(
+            category=category,
+            date=fetch_date,
+            price=price,
+            booking_url=f"https://www.everyoneactive.com/centre/{sports_venue.slug}/",
+            sportsCentre=sports_venue,
+        ),
+    )
 
 
 def get_utc_timestamps(date_obj: date):

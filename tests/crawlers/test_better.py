@@ -1,5 +1,11 @@
 from datetime import date, datetime, time
 
+from sportscanner.crawlers.parsers.better.core.activities import (
+    _DEFAULTS,
+    _VENUE_OVERRIDES,
+    activity_slug_pairs,
+    public_activity_slug,
+)
 from sportscanner.crawlers.parsers.better.core.strategy import (
     BetterLeisureResponseParserStrategy,
     _derive_indoor,
@@ -117,3 +123,38 @@ def test_derive_indoor_pickleball_always_indoor():
 def test_derive_indoor_not_applicable_for_badminton_and_squash():
     assert _derive_indoor("Badminton", "Badminton Court 1") is None
     assert _derive_indoor("Squash", "Squash Court 1") is None
+
+
+def test_activity_slugs_use_venue_override_when_present():
+    # Venues that only sell 60min squash or indoor tennis would 422 on the
+    # per-sport default and silently return zero rows.
+    assert activity_slug_pairs("squash", "ballysillan-leisure-centre") == [
+        ("squash-60min/v2", "squash-60min")
+    ]
+    assert activity_slug_pairs("squash", "gosling-sports-park") == [
+        ("squash-45min/v2", "squash-45min")
+    ]
+    assert activity_slug_pairs("tennis", "ulverston-leisure-centre") == [
+        ("tennis-court-indoor/v2", "tennis-court-indoor")
+    ]
+
+
+def test_activity_slugs_fall_back_to_sport_defaults():
+    # A venue with no override still gets the untouched per-sport default.
+    assert activity_slug_pairs("badminton", "abraham-moss-leisure-centre") == _DEFAULTS[
+        "badminton"
+    ]
+    assert activity_slug_pairs("pickleball", "windrush-leisure-centre") == _DEFAULTS[
+        "pickleball"
+    ]
+
+
+def test_activity_override_registry_is_well_formed():
+    for (sport, slug), pairs in _VENUE_OVERRIDES.items():
+        assert sport in _DEFAULTS, f"unknown sport in override: {sport}"
+        assert slug == slug.strip() and slug, "override key must be a bare venue slug"
+        assert pairs, f"empty override for ({sport}, {slug})"
+        for primary, fallback in pairs:
+            assert primary and fallback
+            assert "/v2" in primary, "v2 slug is tried first for every activity"
+            assert public_activity_slug(primary) != primary

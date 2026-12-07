@@ -1,273 +1,196 @@
-from sportscanner.storage.postgres.tables import SportsVenue
-from sportscanner.crawlers.parsers.core.schemas import (
-    RequestDetailsWithMetadata,
-    AdditionalRequestMetadata,
-    RawResponseData,
-)
-from sportscanner.crawlers.parsers.core.interfaces import (
-    AbstractRequestStrategy,
-    BaseCrawler,
-)
-from sportscanner.crawlers.parsers.core.fetch_failures import (
-    record_failure,
-    record_http_status,
-)
 from datetime import date, timedelta
-from typing import Any, Coroutine, List, Optional, Dict
-import asyncio
-import itertools
+from typing import List, Optional
+
 from sportscanner.crawlers.helpers import override
-from sportscanner.crawlers.anonymize.proxies import next_impersonate_profile
-from curl_cffi.requests import AsyncSession as CurlAsyncSession
-from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
-
-from sportscanner.logger import logging
-
-import sportscanner.storage.postgres.database as db
-from sportscanner.crawlers.parsers.everyoneactive.core.strategy import (
-    EveryoneActiveResponseParserStrategy,
+from sportscanner.crawlers.parsers.core.interfaces import AbstractRequestStrategy
+from sportscanner.crawlers.parsers.core.schemas import RequestDetailsWithMetadata
+from sportscanner.crawlers.parsers.everyoneactive.core.crawler import (
+    EveryoneActiveCrawler,
+    run,
 )
-from sportscanner.crawlers.parsers.everyoneactive.core.utils import get_utc_timestamps
-from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
-from sportscanner.crawlers.parsers.utils import validate_api_response
-from sportscanner.variables import settings
+from sportscanner.crawlers.parsers.everyoneactive.core.utils import (
+    build_availability_request,
+)
+from sportscanner.logger import logging
+from sportscanner.storage.postgres.tables import SportsVenue
+
+# slug -> badminton activityId, as advertised by
+# `GET https://caching.everyoneactive.com/aws/api/activity/list`.
+# The slug is the everyoneactive.com centre slug (the same value the centre page
+# and venues.json use); the activityId is the numeric site id plus the activity
+# code, so a centre can be traced back to its site even if the slug changes.
+BADMINTON_ACTIVITY_IDS = {
+    "abbs-cross-health-and-fitness": "178BADM050SH001",
+    "academy-sport": "262BADM060SH001",
+    "alton-sports-centre": "166BADMINTON1",
+    "ashby-leisure-centre-lido": "219BADM055SH001",
+    "basildon-sporting-village": "069BADM050SH001",
+    "becontree-heath-leisure-centre": "179BADM055SH001",
+    "bedworth-physical-activity-hub": "379BADM060SH002",
+    "berkhamsted-leisure-centre": "188BADM055SH001",
+    "blackbrook-leisure-centre-spa": "220BADM055SH001",
+    "blandford-leisure-centre": "070BADM060SH001",
+    "bracknell-leisure-centre": "182BADMINTON1",
+    "cambourne-fitness-and-sports-centre": "080BADMINTON1",
+    "castle-farm-leisure-centre": "325BADM055SH001",
+    "central-park-leisure-centre": "052BADMINTON",
+    "chalfont-leisure-centre": "244BADM050SH001",
+    "chase-leisure-centre": "394BADM055SH001",
+    "chesham-leisure-centre": "243BADM050SH001",
+    "chilterns-lifestyle-centre": "255BADM055SH001",
+    "church-street-community-leisure-centre": "270BADM060SH001",
+    "cleator-moor-activity-centre": "409BADM060SH001",
+    "clements-hall-leisure-centre": "372BADM060SH001",
+    "cockermouth-leisure-centre": "405BADM060SH001",
+    "concord-sports-centre": "357BADM060SH002",
+    "cotlandswick-leisure-centre": "276BADM055SH001",
+    "cotswold-sports-centre": "317BADM055SH001",
+    "cromer-sports-centre": "213BADM055SH001",
+    "danes-camp-leisure-centre": "391BADM060SH001",
+    "daventry-leisure-centre": "082BADM055SH001",
+    "deal-leisure-centre": "390BADM055SH001",
+    "downland-sports-centre": "319BADM055SH001",
+    "easton-leisure-centre": "044BADMINTON",
+    "eastwood-leisure-centre": "385BADM060SH001",
+    "edenbridge-leisure-centre": "306BADM055SH001",
+    "elthorne-sports-centre": "111BADM050SH001",
+    "enderby-leisure-and-golf-centre": "014BADM050SH001",
+    "english-institute-of-sport-sheffield": "354BADM055SH001",
+    "eston-leisure-centre": "084BADMINTON1",
+    "etwall-leisure-centre": "335BADM055SH001",
+    "fareham-leisure-centre": "039BADM060SH001",
+    "farnham-leisure-centre": "310BADM055SH001",
+    "fearnhill-sports-centre": "338BADM055SH001",
+    "flitwick-leisure-centre": "295BADM055SH001",
+    "frogmore-leisure-centre": "135BADM050SH001",
+    "greenbank-leisure-centre": "334BADM055SH001",
+    "greenford-sports-centre": "118BADM050SH001",
+    "hamble-sports-complex": "199BADM055SH001",
+    "harborough-leisure-centre": "216BADM060SH001",
+    "harpenden-leisure-centre": "275BADM055SH001",
+    "harrow-leisure-centre": "091BADMINT001",
+    "harrow-lodge-leisure-centre": "251BADM055SH001",
+    "hart-leisure-centre": "136BADMINTON3",
+    "hemel-hempstead-leisure-centre": "189BADM055SH001",
+    "henbury-leisure-centre": "051BADMINTON",
+    "hillsborough-leisure-centre": "356BADM060SH001",
+    "horfield-leisure-centre": "045BADMINTON6",
+    "houghton-sports-wellness-centre": "126BADMINTON1",
+    "hucknall-leisure-centre": "003BADMINTON",
+    "huncote-leisure-centre": "215BADM055SH001",
+    "hungerford-leisure-centre": "315BADM055SH001",
+    "john-atkinson-sports-centre": "174BADM050SH001",
+    "jubilee-community-leisure-centre": "282BADM060SH001",
+    "jubilee-sports-centre": "110BADM055SH001",
+    "k2-crawley": "202BADM055SH001",
+    "kennet-leisure-centre": "316BADM055SH001",
+    "kirkby-leisure-centre": "266BADM060SH001",
+    "knights-templar-sports-centre": "375BADM060SH001",
+    "lambourn-centre": "318BADM060SH001",
+    "little-venice-sports-centre": "158BADMINTON1",
+    "lutterworth-leisure-centre": "217BADM060SH001",
+    "market-rasen-leisure-centre": "247BADM060SH001",
+    "meadowside-leisure-centre": "205BADM050SH001",
+    "meadowside-leisure-centre-whiteley": "249BADM050SH001",
+    "melton-sports-village": "117BADMINTON",
+    "mid-suffolk-leisure-centre": "037BADMINTON",
+    "middlesbrough-sports-village": "140BADMINTON1",
+    "moberly-sports-centre": "160BADM055SH001",
+    "newbold-comyn-leisure-centre": "170BADM055SH001",
+    "north-herts-leisure-centre": "336BADM055SH001",
+    "north-solihull-sports-centre": "192BADM060SH001",
+    "north-walsham-sports-centre": "214BADM055SH001",
+    "northcroft-leisure-centre": "313BADM055SH001",
+    "oakley-school-sports-centre": "328BADM060SH001",
+    "parklands-leisure-centre": "105BADMINTON1",
+    "pindar-leisure-centre": "132BADM055SH001",
+    "ponds-forge-international-sports-centre": "353BADM060SH001",
+    "queen-mother-sports-centre": "155BADMINTON1",
+    "raich-carter-sports-centre": "124BADMINTON1",
+    "rainbow-leisure-centre": "139BADM055SH001",
+    "rayleigh-leisure-centre": "371BADM060SH001",
+    "redcar-leisure-centre": "085BADMINTON1",
+    "reynolds-sports-centre": "119BADM050SH001",
+    "royston-leisure-centre": "339BADM055SH001",
+    "rugeley-leisure-centre": "396BADM060SH001",
+    "ryedale-sports-centre": "114BADM060SH001",
+    "saltburn-leisure-centre": "086BADMINTON1",
+    "saxon-pool-and-leisure-centre": "296BADM055SH001",
+    "scarborough-sports-village": "169BADM055SH001",
+    "sevenoaks-leisure-centre": "307BADM055SH001",
+    "shobnall-leisure-complex": "206BADM050SH001",
+    "south-oxhey-leisure-centre": "195BADM055SH001",
+    "springs-leisure-centre": "358BADM060SH001",
+    "st-augustines-sports-centre": "156BADMINTON1",
+    "st-nicholas-park-leisure-centre": "171BADM055SH001",
+    "st-pauls-community-sports-academy": "047BADM050SH001",
+    "stevenage-arts-leisure-centre": "284BADM055SH001",
+    "stratford-leisure-centre": "001BADMINTON01",
+    "studley-leisure-centre": "033BADM055SH001",
+    "taro-leisure-centre": "168BADMINTON1",
+    "the-bewbush-centre": "200BADM055SH002",
+    "the-brentwood-centre": "259BADM055SH001",
+    "the-centre-slough": "208BADM060SH001",
+    "the-dunstable-centre": "293BADM055SH001",
+    "the-greig-leisure-centre": "246BADM060SH001",
+    "the-phoenix-centre": "072BADMINTON1",
+    "tudor-grange-leisure-centre": "193BADM060SH001",
+    "university-of-derby-sports-centre": "264BADM060SH001",
+    "uttoxeter-leisure-centre": "207BADM050SH001",
+    "vale-farm-sports-centre": "101BADMINTON1",
+    "washington-leisure-centre": "120BADMINTON1",
+    "waterlane-leisure-centre": "253BADM055SH001",
+    "watford-leisure-centre-central": "055BADMINTON",
+    "watford-leisure-centre-woodside": "056BADMINTON",
+    "wellington-sports-centre": "223BADM055SH001",
+    "wellsprings-leisure-centre": "224BADM055SH001",
+    "west-lindsey-leisure-centre": "063BADMINTON",
+    "westcroft-leisure-centre": "074BADMINTON1",
+    "westminster-lodge-leisure-centre": "083BADMINTON1",
+    "whitby-leisure-centre": "131BADMINTON1",
+    "white-oak-leisure-centre": "261BADM060SH001",
+    "whitehaven-sports-centre": "407BADM060SH001",
+    "whitwick-and-coalville-leisure-centre": "265BADM055SH001",
+    "william-penn-leisure-centre": "194BADM055SH001",
+    "willink-leisure-centre": "314BADM055SH001",
+    "winchester-sport-leisure-park": "252BADMINTON01",
+    "wisewood-sports-centre": "401BADM060SH001",
+    "woking-leisure-centre": "383BADM060SH001",
+    "woking-sportsbox": "386BADM060SH001",
+    "workington-leisure-centre": "403BADM060SH001",
+    "wythenshawe-forum": "201BADM060SH001",
+}
 
 
 class EveryoneActiveBadmintonRequestStrategy(AbstractRequestStrategy):
-    """
-    If there are multiple variations like badminton-40 / badminton-60 min, add those here
-    These should be all possible requests for a particular venue
-    """
+    """One request per venue/date; the activityId comes from the table above."""
 
     @override
     def generate_request_details(
         self, sports_venue: SportsVenue, fetch_date: date, token: Optional[str] = None
     ) -> List[RequestDetailsWithMetadata]:
-        request_generator_list = []
-        activityIds = {
-            "queen-mother-sports-centre": "155BADMINTON1",
-            "st-augustines-sports-centre": "156BADMINTON1",
-            "reynolds-sports-centre": "119BADM050SH001",
-            "moberly-sports-centre": "160BADM055SH001",
-            "little-venice-sports-centre": "158BADMINTON1",
-            "jubilee-community-leisure-centre": "282BADM060SH001",
-            "church-street-community-leisure-centre": "270BADM060SH001",
-            "academy-sport": "262BADM060SH001",
-            "vale-farm-sports-centre": "101BADMINTON1",
-            "greenford-sports-centre": "118BADM050SH001",
-            "harrow-leisure-centre": "091BADMINT001",
-            "the-centre-slough": "208BADM060SH001",
-        }
-        activityId = activityIds.get(sports_venue.slug, None)
-        from_utc, to_utc = get_utc_timestamps(fetch_date)
-        url = f"https://caching.everyoneactive.com/aws/api/activity/availability?toUTC={to_utc}&activityId={activityId}&fromUTC={from_utc}&locale=en_GB"
-        logging.debug(url)
-        headers: Dict = {
-            "Host": "caching.everyoneactive.com",
-            "AuthenticationKey": "M0bi1eProB00king$",
-        }
-        payload: Dict = {}
-        request_generator_list.append(
-            RequestDetailsWithMetadata(
-                url=url,
-                headers=headers,
-                payload=payload,
-                token=None,
-                cookies=None,
-                metadata=AdditionalRequestMetadata(
-                    category="Badminton",
-                    date=fetch_date,
-                    price="£18.0",
-                    booking_url=f"https://www.everyoneactive.com/centre/{sports_venue.slug}/",
-                    sportsCentre=sports_venue,
-                ),
+        activity_id = BADMINTON_ACTIVITY_IDS.get(sports_venue.slug)
+        if not activity_id:
+            logging.warning(
+                f"No badminton activityId mapping found for Everyone Active venue: {sports_venue.slug}"
             )
-        )
-        return request_generator_list
-
-
-class EveryoneActiveCrawler(BaseCrawler):
-    """caching.everyoneactive.com blocks GitHub Actions runner IPs specifically
-    (works fine locally). Historically this was routed through a paid rotating
-    proxy; that integration was removed in August 2026 when its bandwidth cap
-    became unsustainable. The fetch chain is now: free curl_cffi browser-TLS
-    impersonation first, then plain direct retries.
-
-    A 403 does NOT mean "this venue doesn't offer this activity" the way a 4xx
-    means for every other provider - it means "this egress IP is blocked, try
-    again". That is a genuinely different signal specific to this provider, so
-    it's handled here rather than folded into `BaseCrawler`'s shared
-    4xx-is-expected handling, which is correct for every other provider and
-    would be wrong to change.
-
-    Bypasses `BaseCrawler`'s shared fetch loop entirely (like Matchi,
-    Playtomic, CitySport) and opens a brand-new client per retry attempt.
-    See `docs/clubs/everyone-active.md`.
-    """
-
-    _MAX_RETRY_ATTEMPTS = 5
-
-    def __init__(self):
-        super().__init__(
-            request_strategy=EveryoneActiveBadmintonRequestStrategy(),
-            response_parser_strategy=EveryoneActiveResponseParserStrategy(),
-            organisation_website="https://www.everyoneactive.com/",
-        )
-
-    async def _fetch_with_retry(
-        self, request_details: RequestDetailsWithMetadata
-    ) -> List[UnifiedParserSchema]:
-        # Stage 1+2 (free): browser TLS fingerprint via curl_cffi, cycling
-        # through `next_impersonate_profile()`'s rotation on every attempt. The
-        # AWS WAF in front of caching.everyoneactive.com scores the handshake
-        # as well as the IP, and a plain-httpx retry against the same blocked
-        # IP (the old Stage 2) has no chance of succeeding once the paid
-        # rotating-proxy pool was removed - a different TLS fingerprint per
-        # attempt is the only thing that can plausibly change the outcome now.
-        last_status: Optional[int] = None
-        for attempt in range(1, self._MAX_RETRY_ATTEMPTS + 1):
-            profile = next_impersonate_profile()
-            try:
-                async with CurlAsyncSession(impersonate=profile) as impersonated:
-                    response = await impersonated.get(
-                        request_details.url, headers=request_details.headers, timeout=15
-                    )
-                if response.status_code in (403, 429):
-                    last_status = response.status_code
-                    logging.debug(
-                        f"EveryoneActive: {last_status} via TLS impersonation ({profile}), "
-                        f"attempt {attempt}/{self._MAX_RETRY_ATTEMPTS} for {request_details.url}"
-                    )
-                    continue
-                response.raise_for_status()
-                record_http_status(
-                    response.status_code,
-                    headers=response.headers,
-                    message=f"HTTP {response.status_code} for {request_details.url}",
-                )
-                content_type = response.headers.get("content-type", "")
-                validated_response = validate_api_response(
-                    response, content_type, request_details.url
-                )
-                if not validated_response:
-                    return []  # a clean connection genuinely reporting no slots - not worth retrying
-                raw_data_obj = RawResponseData(
-                    content=validated_response,
-                    status_code=response.status_code,
-                    headers=dict(response.headers),
-                    requestMetadata=request_details,
-                )
-                return self.response_parser_strategy.parse(raw_data_obj)
-            except CurlHTTPError as e:
-                status = e.response.status_code if e.response is not None else None
-                if status not in (403, 429):
-                    logging.error(
-                        f"EveryoneActive: impersonated fetch failed with HTTP {status} "
-                        f"for {request_details.url}"
-                    )
-                    if status is None:
-                        record_failure(
-                            f"EveryoneActive fetch failed for {request_details.url}",
-                            retryable=True,
-                        )
-                    else:
-                        record_http_status(status, headers=e.response.headers)
-                    return []
-                last_status = status
-                logging.debug(
-                    f"EveryoneActive: {last_status} via TLS impersonation ({profile}), "
-                    f"attempt {attempt}/{self._MAX_RETRY_ATTEMPTS} for {request_details.url}"
-                )
-            except Exception as e:
-                logging.error(
-                    f"EveryoneActive impersonated fetch failed for {request_details.url}: {type(e).__name__}: {e!r}"
-                )
-                record_failure(
-                    f"EveryoneActive fetch failed for {request_details.url}: {type(e).__name__}: {e!r}",
-                    retryable=True,
-                )
-                return []
-        logging.warning(
-            f"EveryoneActive: exhausted {self._MAX_RETRY_ATTEMPTS} TLS-impersonation retries "
-            f"(last status {last_status}) for {request_details.url} - this run's IP is "
-            f"likely blocklisted by the AWS WAF"
-        )
-        record_failure(
-            f"EveryoneActive exhausted retries for {request_details.url}",
-            status=last_status,
-            retryable=True,
-        )
-        return []
-
-    async def _fetch_venue_date(
-        self,
-        sports_venue: SportsVenue,
-        fetch_date: date,
-        semaphore: asyncio.Semaphore,
-    ) -> List[UnifiedParserSchema]:
-        request_details_list = self.request_strategy.generate_request_details(
-            sports_venue=sports_venue, fetch_date=fetch_date
-        )
-        results: List[UnifiedParserSchema] = []
-        for request_details in request_details_list:
-            async with semaphore:
-                results.extend(await self._fetch_with_retry(request_details))
-        return results
-
-    @override
-    def ScraperCoroutines(
-        self, sports_venues: List[SportsVenue], dates: List[date]
-    ) -> Coroutine[Any, Any, List[UnifiedParserSchema]]:
-        return self._crawl_async(sports_venues, dates)
-
-    async def _crawl_async(
-        self, sports_venues: List[SportsVenue], dates: List[date]
-    ) -> List[UnifiedParserSchema]:
-        parameter_sets = list(itertools.product(sports_venues, dates))
-        logging.info(
-            f"EveryoneActive: crawling {len(sports_venues)} venue(s) across {len(dates)} dates "
-            f"with TLS-impersonation-first fetch chain (up to {self._MAX_RETRY_ATTEMPTS} attempts/request). "
-            f"Total parameter sets: {len(parameter_sets)}"
-        )
-        semaphore = asyncio.Semaphore(
-            settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
-        )
-        tasks = [
-            self._fetch_venue_date(venue, fetch_date, semaphore)
-            for venue, fetch_date in parameter_sets
+            return []
+        return [
+            build_availability_request(
+                sports_venue=sports_venue,
+                fetch_date=fetch_date,
+                activity_id=activity_id,
+                category="Badminton",
+                price="£18.0",
+            )
         ]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        all_slots: List[UnifiedParserSchema] = []
-        for r in results:
-            if isinstance(r, Exception):
-                logging.error(f"EveryoneActive task raised: {r}")
-            elif r:
-                all_slots.extend(r)
-        return all_slots
-
-
-def run(
-    crawler: BaseCrawler,
-    search_dates: List[date],
-    sport_venues_composite_ids: List[str],
-) -> List[UnifiedParserSchema]:
-    sport_venues_to_crawl: List[SportsVenue] = crawler.query_sport_venues_details(
-        sport_venues_composite_ids
-    )
-    if not sport_venues_to_crawl:
-        logging.warning(
-            f"No item contexts found for identifiers: {sport_venues_composite_ids} for this crawler."
-        )
-        return []
-    return crawler.crawl(sport_venues_to_crawl, search_dates)
 
 
 def coroutines(search_dates: List[date]):
     # delta=None: EveryoneActive's API has no per-venue date window, so crawl every requested date.
-    return EveryoneActiveCrawler().coroutines(
-        search_dates, sport="badminton", delta=None
-    )
+    return EveryoneActiveCrawler(
+        request_strategy=EveryoneActiveBadmintonRequestStrategy()
+    ).coroutines(search_dates, sport="badminton", delta=None)
 
 
 if __name__ == "__main__":
@@ -279,7 +202,9 @@ if __name__ == "__main__":
         f"Running EveryoneActiveCrawler crawler for slugs: {_sport_venues_composite_ids}"
     )
     parsedResults = run(
-        crawler=EveryoneActiveCrawler(),
+        crawler=EveryoneActiveCrawler(
+            request_strategy=EveryoneActiveBadmintonRequestStrategy()
+        ),
         search_dates=_dates,
         sport_venues_composite_ids=_sport_venues_composite_ids,
     )

@@ -12,6 +12,7 @@ API request path.
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from dataclasses import dataclass, field
 from datetime import date
 from typing import Callable, Mapping, Optional
@@ -66,14 +67,32 @@ from sportscanner.crawlers.parsers.courtreserve.pickleball.scraper import (
 from sportscanner.crawlers.parsers.decathlon.pickleball.scraper import (
     DecathlonCrawler,
 )
+from sportscanner.crawlers.parsers.everyoneactive.core.crawler import (
+    EveryoneActiveCrawler,
+)
 from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
-    EveryoneActiveCrawler as EveryoneActiveBadmintonCrawler,
+    EveryoneActiveBadmintonRequestStrategy,
 )
 from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
-    EveryoneActiveCrawler as EveryoneActiveSquashCrawler,
+    EveryoneActiveSquashRequestStrategy,
+)
+from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
+    EveryoneActivePickleballRequestStrategy,
 )
 from sportscanner.crawlers.parsers.gladstonego.padel.scraper import (
     GladstoneGoPadelCrawler,
+)
+from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
+    GladstoneGoBadmintonCrawler,
+)
+from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
+    GladstoneGoPickleballCrawler,
+)
+from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
+    LeisureHubBadmintonCrawler,
+)
+from sportscanner.crawlers.parsers.padelos.padel.scraper import (
+    PadelOSPadelCrawler,
 )
 from sportscanner.crawlers.parsers.haringey.badminton.scraper import (
     HaringeyLeisureCrawler,
@@ -154,6 +173,60 @@ class ProviderSpec:
 
 KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
     ProviderSpec(
+        "leisurehub-rochdale",
+        "https://www.yourtrustrochdale.co.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-fife",
+        "https://www.fifeleisure.org.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-nlinc",
+        "https://leisure.northlincs.gov.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-teesactive",
+        "https://www.teesactive.co.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-edlc",
+        "https://www.edlc.co.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-durham",
+        "https://leisurehub.durham.gov.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-broxbourne",
+        "https://leisure.broxbourne.gov.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "leisurehub-manchester",
+        "https://sportonline.manchester.ac.uk",
+        {"badminton": LeisureHubBadmintonCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
+        "padelos",
+        "https://ukpadel.org",
+        {"padel": PadelOSPadelCrawler},
+        max_concurrent=1,
+    ),
+    ProviderSpec(
         "better",
         "https://www.better.org.uk",
         {
@@ -195,8 +268,20 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
         "everyoneactive",
         "https://www.everyoneactive.com/",
         {
-            "badminton": EveryoneActiveBadmintonCrawler,
-            "squash": EveryoneActiveSquashCrawler,
+            # The shared crawler takes the sport's request strategy; the
+            # registry calls factories with no arguments.
+            "badminton": partial(
+                EveryoneActiveCrawler,
+                request_strategy=EveryoneActiveBadmintonRequestStrategy(),
+            ),
+            "squash": partial(
+                EveryoneActiveCrawler,
+                request_strategy=EveryoneActiveSquashRequestStrategy(),
+            ),
+            "pickleball": partial(
+                EveryoneActiveCrawler,
+                request_strategy=EveryoneActivePickleballRequestStrategy(),
+            ),
         },
         max_concurrent=1,
         min_interval_seconds=1.0,
@@ -296,7 +381,11 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         "gladstonego",
         "https://www.gladstonego.cloud",
-        {"padel": GladstoneGoPadelCrawler},
+        {
+            "padel": GladstoneGoPadelCrawler,
+            "badminton": GladstoneGoBadmintonCrawler,
+            "pickleball": GladstoneGoPickleballCrawler,
+        },
         max_concurrent=1,
         min_interval_seconds=1.0,
     ),

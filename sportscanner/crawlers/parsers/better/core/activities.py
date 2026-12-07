@@ -79,6 +79,29 @@ _VENUE_OVERRIDES: Dict[Tuple[str, str], List[ActivitySlugPair]] = {
     ("pickleball", "britannia-leisure-centre"): [
         ("pickleball-60min/v2", "pickleball-drop-in/v2"),
     ],
+    # Venues whose only pickleball is a ticketed drop-in session are not tracked
+    # for pickleball at all: Better's ticketed payload carries spaces_remaining
+    # (people) instead of a court count and no price, i.e. a per-person social
+    # session, not a court booking. See docs/clubs/better-gll.md.
+    # Venues that only sell the longer squash duration, or 45min, so the default
+    # squash-40min pair 422s and no rows come back.
+    ("squash", "ballysillan-leisure-centre"): [
+        ("squash-60min/v2", "squash-60min"),
+    ],
+    ("squash", "shankill-leisure-centre"): [
+        ("squash-60min/v2", "squash-60min"),
+    ],
+    ("squash", "gosling-sports-park"): [
+        ("squash-45min/v2", "squash-45min"),
+    ],
+    # Tennis venues whose only bookable tennis has no outdoor courts, so the
+    # default tennis-court-outdoor pair 422s and no rows come back.
+    ("tennis", "indoor-tennis-centre-and-ozone-complex"): [
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
+    ("tennis", "ulverston-leisure-centre"): [
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
     # Multi-court tennis venues (indoor, outdoor, dome, clay):
     ("tennis", "islington-tennis-centre"): [
         ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
@@ -92,6 +115,29 @@ _VENUE_OVERRIDES: Dict[Tuple[str, str], List[ActivitySlugPair]] = {
         ("tennis-court-clay/v2", "tennis-court-clay"),
         ("tennis-court-dome/v2", "tennis-court-dome"),
         ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+    ],
+    # UK venues that book indoor and outdoor courts as separate activities:
+    ("tennis", "bodmin-leisure-centre"): [
+        ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
+    ("tennis", "delta-tennis-centre"): [
+        ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
+    ("tennis", "manchester-tennis-and-football-centre"): [
+        ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
+    ("tennis", "white-horse-leisure-and-tennis-centre"): [
+        ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
+    ],
+    # Gosling also books its air dome as its own court activity.
+    ("tennis", "gosling-sports-park"): [
+        ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
+        ("tennis-court-bubble/v2", "tennis-court-bubble"),
+        ("tennis-court-indoor/v2", "tennis-court-indoor"),
     ],
 }
 

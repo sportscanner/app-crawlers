@@ -1,6 +1,6 @@
 # Matchi
 
-22 padel venues + 3 tennis venues, `https://www.matchi.se`. Padel, tennis.
+63 padel venues + 3 tennis venues, `https://www.matchi.se`. Padel, tennis.
 Code: `sportscanner/crawlers/parsers/matchi/`.
 
 ## API shape
@@ -127,6 +127,40 @@ All verified anonymously viewable via `/book/listSlots` with live bookable slot 
   Parkside Southall (`game4padelparkside`, 2573).
 
 Venue entries for all 12 additions are written to `reports/venue-fragments/matchi.json`.
+
+## Venue expansion (December 2026)
+
+A UK-wide sweep of the same public facility registry added 11 more venues, all
+confirmed to return live bookable padel slots via `/book/listSlots`:
+
+| Venue | Slug | Facility ID | Location |
+|---|---|---|---|
+| Game4Padel Withdean Sports Complex | `game4padelbrighton` | 1525 | Tongdean Lane, Brighton, BN1 5JD |
+| Game4Padel Thistle Padel Club | `game4padelthistle` | 1623 | Katesmill Road, Edinburgh, EH14 1JF |
+| Game4Padel Heron Tennis Newquay | `game4padelheron` | 1874 | Trenance Park, Newquay, TR7 2LZ |
+| Game4Padel Grappenhall Village LTC | `game4padelgrappenhall` | 2383 | Stockton Lane, Warrington, WA4 3HQ |
+| Game4Padel St Andrews Tennis Club | `game4padelstandrews` | 3205 | Doubledykes Road, St Andrews, KY16 9DR |
+| Cluny Activities Padel | `clunypadel` | 3242 | Cluny, Kirkcaldy, KY2 6QU |
+| Padel House Hockley | `padelhousehockley` | 3248 | Eldon Way, Hockley, SS5 4AD |
+| BreakPoint Padel | `breakpointpadel` | 3253 | Purdeys Way, Rochford, SS4 1ND |
+| Malting Farm Padel | `maltingfarmpadel` | 3254 | Little Bentley, Colchester, CO7 8SH |
+| Game4Padel Glasgow City Padel | `g4pglasgowcity` | 3256 | Borron Street, Glasgow, G4 9XG |
+| The Club at Alswick | `theclubatalswick` | 3265 | Hare Street Road, Buntingford, SG9 0AA |
+
+The registry sweep is now the preferred discovery method: it returns every
+facility with its id, slug, postcode and coordinates in one response, so the
+only per-venue check left is the `listSlots` call itself.
+
+Facilities in the registry that are deliberately not integrated:
+
+- **Members-only** (`Only members may book sessions.`): Formby Village Padel
+  Club (3079), Formby Lawn Tennis Club (3197), Woolfox Golf & Country Club
+  (3020), The Hightown Club (3206).
+- **Not bookable** (`Not available for booking.`): Manydown Tennis Padel and
+  Pickleball Club (2380), Blazing Paddles Pickleball Centre (3246).
+- **No free inventory** across three sampled dates, but publicly bookable:
+  Padel Champions Hart Leisure Centre (3250, GU51 5HS). Recheck before adding;
+  the registry's coordinates for it are wrong (Yorkshire), so use postcodes.io.
 
 ## Tennis (updated August 2026)
 

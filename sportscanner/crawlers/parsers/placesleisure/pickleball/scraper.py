@@ -15,6 +15,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RawResponseData,
     UnifiedParserSchema,
 )
+from sportscanner.crawlers.parsers.placesleisure.core.shards import scope_venues
 from sportscanner.crawlers.parsers.placesleisure.core.strategy import (
     PLACES_LEISURE_ORGANISATION_WEBSITE,
     PlacesLeisureSlotFetcher,
@@ -63,17 +64,10 @@ class PlacesLeisurePickleballCrawler(BaseCrawler):
     async def _crawl_async(
         self, sports_venues: List[SportsVenue], dates: List[date]
     ) -> List[UnifiedParserSchema]:
-        matched = [
-            (v, SLUG_TO_SITE_ID[v.slug])
-            for v in sports_venues
-            if v.slug in SLUG_TO_SITE_ID
-        ]
-        unmatched = [v.slug for v in sports_venues if v.slug not in SLUG_TO_SITE_ID]
-        if unmatched:
-            logging.warning(
-                f"Places Leisure: {len(unmatched)} venue(s) have no siteId in "
-                f"SLUG_TO_SITE_ID - add them to core/venues.py: {unmatched}"
-            )
+        # Sharded the same way as badminton (core/shards.py). The shard is
+        # chosen from the venue slug, not the sport, so a centre's badminton
+        # and pickleball work stay in the same matrix leg.
+        matched = scope_venues(sports_venues, SLUG_TO_SITE_ID, "pickleball")
         if not matched:
             return []
 

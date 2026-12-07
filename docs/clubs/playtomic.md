@@ -1,7 +1,7 @@
 # Playtomic
 
-London and Greater London venues plus a national Playtomic inventory: padel,
-tennis and pickleball. `https://playtomic.com`.
+600 venues nationwide (595 padel, 36 pickleball, 3 tennis): London and Greater
+London plus the full UK Playtomic inventory. `https://playtomic.com`.
 Code: `sportscanner/crawlers/parsers/playtomic/`.
 
 ## API shape
@@ -97,6 +97,87 @@ The following London venues were audited and confirmed live against Playtomic av
 | Epping Golf Course | `epping-golf-course` | padel | 1 padel court, CM16 7NJ |
 
 Venue additions are saved to `app-crawlers/reports/venue-fragments/playtomic.json`.
+
+## UK coverage expansion (December 2026)
+
+The UK inventory was enumerated from `https://playtomic.com/sitemap.xml`
+(`sitemap-clubs-{0..3}.xml`, 6,979 club pages, each server-rendered with the
+full tenant object embedded), filtered on `country_code == "GB"`: 625 UK clubs,
+598 with at least one PADEL resource. `api.playtomic.io/v1/tenants` no longer
+resolves, so the sitemap is the discovery path.
+
+That took the Playtomic block in `venues.json` from 449 to 600 venues:
+
+| Sport | Venues |
+|---|---|
+| padel | 595 |
+| pickleball | 36 |
+| tennis | 3 |
+
+- **151 new venues**, all padel, added to `venues.json` and `SLUG_TO_TENANT_ID`.
+  Eight of them also list a PICKLEBALL resource and are tagged for the
+  pickleball crawler; the other 143 are padel-only.
+- **23 existing padel clubs gained `pickleball`** in `sports` because their
+  club page lists a PICKLEBALL resource. Both sports share
+  `SLUG_TO_TENANT_ID`, so neither crawler needed code changes.
+- **12 of the new venues are marketed "coming soon"** (courts configured, hours
+  and prices not live). They stay in `venues.json` so they start reporting the
+  day they open.
+- **`sebs-demo-club` was left out.** It is Playtomic's "UK Demo Club" with the
+  fake address "Privet Drive, London, C1 AAA" and coordinates in the Atlantic;
+  the venue cannot be placed on a map.
+- **Six further tenants are the same physical site as an already-covered
+  venue** and were not added: PDL Padel United Cambridge, Acorn Padel Club,
+  House of Racquet, Padel United North London Bushey (all covered on another
+  platform), plus NDOORZ Padel Club and Hybrid Fitness Wimbledon (second
+  Playtomic tenant at a postcode already covered).
+- `best` ("BEST (Barn Elms Sports Trust)", SW13 9SA) is a separate bookable
+  padel and pickleball facility from the LTA ClubSpark tennis venue at the same
+  Barn Elms site and from the Playtomic `barn-elms-sports-centre` tenant, so it
+  was kept as its own venue.
+
+Booking URLs need no override for these additions: the public club-page slug
+equals `venue.slug` for all 151, read straight off the club page.
+
+### Existing padel slugs with no live padel tenant
+
+These ten are kept in `venues.json` and `SLUG_TO_TENANT_ID` (nothing is deleted
+and no favourites break). They simply write no padel rows until the tenant is
+re-enabled or replaced:
+
+| Slug | Status |
+|---|---|
+| `wembley-padel` | tenant absent from Playtomic (S3 Padel Wembley) |
+| `hastings-padel-freedom-leisure` | tenant absent from Playtomic |
+| `padel-people-wimbledon` | tenant absent; replaced at the same postcode by Hybrid Fitness Wimbledon, which was not added as a duplicate site |
+| `brent-x` | page reads "S3 Padel Brent Cross (Closed. See S3 Padel Finchley Road)"; zero PADEL resources |
+| `boxx-padel` | tenant present, zero PADEL resources |
+| `trumpington-padel` | tenant present, zero PADEL resources |
+| `west-london-pickleball-club` | pickleball-only by design |
+| `kensington-pickleball-club-indoors-outdoors` | pickleball-only by design |
+| `kensington-tennis-club-holland-park-villas-indoors-outdoors` | tennis-only by design |
+| `kensington-tennis-club-kings-road` | tennis-only by design |
+
+### Availability check from a residential connection
+
+A throwaway probe (not the crawler path) reproduced the technique the
+pickleball research used: one `curl_cffi` `chrome136` session that first loaded
+the club page, then called availability with the full `sec-fetch-*` header set
+and 4.5 s pacing. From this machine that returns HTTP 200 with real court
+resources, where plain `httpx`/`curl` and cold `curl_cffi` sessions get the
+CloudFront 403 described above. With a warmed session, 8 of 11 new padel venues
+and all 8 new pickleball venues returned parsed `UnifiedParserSchema` rows on
+2026-12-08, and the existing `racketeer` control returned 64 rows. The three
+padel misses (`powerleague-enfield`, `pure-padel-croydon`, `pure-padel-glasgow`)
+are not WAF blocks: their club pages list 4, 6 and 10 PADEL resources, but
+availability returns an empty array for every date from today to +5, so the
+courts are configured without bookable hours yet and will start reporting when
+the operator opens them. Details in
+`.coverage-research/integrate-playtomic/HANDOFF.md`.
+
+This does not change the production request path. The crawler's own pacing,
+proxy fallback and TLS rotation stay as documented above; the club-page-first
+warm-up is only a research technique.
 
 ## Audited but not added on Playtomic
 

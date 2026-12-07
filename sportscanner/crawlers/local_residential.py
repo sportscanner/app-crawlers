@@ -98,8 +98,17 @@ from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
 from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
     coroutines as EveryoneActiveSquashScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
+    coroutines as EveryoneActivePickleballScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.gladstonego.padel.scraper import (
     coroutines as GladstoneGoPadelScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
+    coroutines as GladstoneGoBadmintonScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
+    coroutines as GladstoneGoPickleballScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.matchi.padel.scraper import (
     coroutines as MatchiPadelScraperCoroutines,
@@ -186,6 +195,7 @@ PROVIDER_SCRAPERS = {
         "scrapers": {
             "badminton": EveryoneActiveBadmintonScraperCoroutines,
             "squash": EveryoneActiveSquashScraperCoroutines,
+            "pickleball": EveryoneActivePickleballScraperCoroutines,
         },
     },
     "uelsportsdock": {
@@ -213,6 +223,8 @@ PROVIDER_SCRAPERS = {
         "label": "Gladstone Go",
         "scrapers": {
             "padel": GladstoneGoPadelScraperCoroutines,
+            "badminton": GladstoneGoBadmintonScraperCoroutines,
+            "pickleball": GladstoneGoPickleballScraperCoroutines,
         },
     },
     "clubspark": {

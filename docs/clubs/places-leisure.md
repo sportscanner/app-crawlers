@@ -1,8 +1,9 @@
 # Places Leisure
 
-8 venues, `https://www.placesleisure.org`. Badminton (8 venues), pickleball (6 venues). No padel found anywhere in the operator's estate.
+57 centres, `https://www.placesleisure.org`. Badminton (57 centres), pickleball
+(47). No padel anywhere in the operator's estate.
 Code: `sportscanner/crawlers/parsers/placesleisure/`.
-Added July 2026.
+Added July 2026 with 8 London centres, expanded UK-wide in December 2026.
 
 ## API shape: two-phase, unlike every other provider
 
@@ -73,7 +74,7 @@ per-centre price is obtainable, so `price` is a hardcoded
 `"£12.00"` London leisure-centre figure (see the comment in
 `core/strategy.py`), not a scraped value. Revisit if a pricing source turns up.
 
-## Venues confirmed live (July 2026)
+## Venues confirmed live (July 2026, the original London eight)
 
 Facility tags on the centre-search API (`/umbraco/api/centre/search`) proved
 unreliable for finding badminton/pickleball (several venues with real
@@ -100,6 +101,91 @@ Sutton, Lewisham, or Bromley - checked the full centre list
 (`/umbraco/api/centre/search`), this operator simply doesn't have a presence
 in those boroughs. Wandsworth and Kingston upon Thames are well covered by
 this one addition, the others aren't solved by Places Leisure specifically.
+
+## UK-wide estate (December 2026)
+
+The operator runs 89 centres nationally, all behind the same two-phase public
+API, so the London eight became 57 crawled centres: 57 with badminton, 47 with
+pickleball, 49 of them new and all outside the original London boroughs
+(Northumberland, Berkshire, Hampshire, Kent, Sussex, Derbyshire, Rotherham,
+Buckinghamshire, Suffolk, Somerset, Dorset, Lincolnshire, West Midlands). The
+estate also has squash and tennis courts at many centres; those sports are not
+crawled here, so the venue rows only carry badminton and pickleball rather than
+advertising a sport that can never produce slots.
+
+`core/venues.py` holds one `slug -> siteId` line per centre, 57 in total, and
+`siteId` is the whole configuration: activity IDs are still discovered per
+crawl (see above). One duplicate was deliberately left out: The Triangle
+(RH15 8WA) is already in `venues.json` as a Gladstone Go padel venue for the
+same centre, and adding it here would show the centre twice.
+
+Measured 2026-12-07 with the production code path, from a residential IP: 23
+venue-sport probes across 22 venues (10 badminton, 10 pickleball, 3 of the
+original London eight).
+
+## Sharding the job (December 2026)
+
+A 57 centre estate does not fit one container. Both sports for a 3 day window
+is roughly 4,300 availability calls, and at the pacer's 2.1 to 3.0 seconds
+that is 2.5 to 3.5 hours, well past the workflow timeout. Shortening the window
+instead would cut below the 3 day freshness the product already ships, so the
+estate is split across a GitHub Actions matrix.
+
+- `core/shards.py` owns the selection. `PLACES_SHARD=i/N` crawls only venues
+  where `md5(slug) % N == i` (a `--shard i/N` pipeline flag sets the same
+  variable). MD5 rather than `hash()`: Python randomises that per process,
+  which would move venues between legs on every run. Selection is by slug, not
+  by (slug, sport), so a centre's badminton and pickleball work always rides in
+  the same container.
+- `SLUG_TO_SITE_ID` and `scope_venues()` are the only places that know about
+  it. Both scrapers call `scope_venues()`, so the shared fetch loop is
+  untouched.
+- No shard deletes another's rows. This pipeline writes with
+  `insert_records_to_table`, whose stale-row `UPDATE` is scoped to the
+  `composite_key`s in the batch it was handed, plus
+  `record_slot_history(refreshed_since=run_started)`. Neither truncates by
+  organisation, so a leg only ever touches its own venues.
+- N is 8, with each leg on its own runner and therefore its own egress IP.
+  Shard sizes are uneven (venue count is not the unit of work), so N was
+  picked from measured request counts per shard rather than venues per shard.
+- `tests/crawlers/test_placesleisure.py` asserts the matrix in
+  `.github/workflows/places-leisure-pipeline.yml` matches
+  `DEFAULT_SHARD_COUNT`, that the assignment is stable, and that no shard is
+  empty. An empty leg returns no slots and the job would go red on every run.
+
+Measured 2026-12-07 with the production code path, from a residential IP, over
+19 venues (10 badminton, 10 pickleball, 3 of the original London eight) and
+104 venue-sport pairs:
+
+| Quantity | Measured |
+|---|---|
+| Availability calls, 1 day window, per venue | 10 to 23 |
+| Availability calls, 3 day window, per venue-sport pair | 14 to 82, median 42 |
+| Total calls, whole estate, 3 day window | ~4,300 |
+| Per-request wall time including pacer wait | p50 2.31s (pacer settled at 2.10s, ~0.2s network) |
+| Busiest shard, N=8 | ~756 calls, ~34 minutes at 2.7s |
+| Mean shard | ~25 minutes |
+
+The leg timeout is 75 minutes, which absorbs a 429 storm pushing the pacer
+towards 4.5s. The workflow keeps `fail-fast: false` and a per-shard concurrency
+group, so one slow leg cannot cancel a healthy one and two runs of the same
+shard never overlap.
+
+One venue quirk the expansion surfaced: at centres where badminton and
+pickleball share the same hall (confirmed at Arborfield Green, activities
+`197A000301` and `197A000303`), both activities return the same physical court
+IDs for the same timeslot, so a court can read as available under both sports.
+That is the provider's data shape, not a parser bug, and it predates the
+expansion.
+
+Live re-verification on 2026-12-07, through the real `PlacesLeisureSlotFetcher`
+against the public endpoints, writes stubbed: 10 badminton and 9 pickleball
+centres all returned `UnifiedParserSchema` rows with genuine mixed availability
+(for example Ashington 5 of 6 sampled badminton slots available, Wycombe 0, 6, 0
+and 7 court counts within one day). A tenth pickleball probe deliberately hit a
+badminton-only centre, Ferndown, which correctly produced no pickleball rows.
+Two venues were crawled end to end for a full day: Alfreton Leisure Centre, 23
+badminton rows, and Arborfield Green, 11 badminton and 11 pickleball rows.
 
 ## Status (October 2026)
 
@@ -169,23 +255,16 @@ budget. Already-started sessions are skipped before any availability call
 (they were ~15% of a 3 day window when measured at midday), and half of the
 sampled slots at Chessington returned zero availability.
 
-**Current shape:** `python sportscanner/crawlers/pipeline.py --task placesleisure`
-runs both sports in one process (so they share the single `_paced_get` rate
+**Shape from October 2026** (superseded by the sharded job above, kept for the
+pacing measurements): `python sportscanner/crawlers/pipeline.py --task placesleisure`
+ran both sports in one process (so they share the single `_paced_get` rate
 limiter) over a 3 day window, and
-`.github/workflows/places-leisure-pipeline.yml` triggers it every 2 hours with
+`.github/workflows/places-leisure-pipeline.yml` triggered it every 2 hours with
 its own concurrency group and a 90 minute timeout. Three days is the freshness
 trade: it covers everything bookable this week while keeping a run around 35
 to 45 minutes. The job exits non-zero if either sport returns no slots.
 Verified end-to-end on 2026-10-28 with writes stubbed: 153 badminton and 89
 pickleball slots for a single day, routed to their own master tables.
-
-**Current shape:** `python sportscanner/crawlers/pipeline.py --task placesleisure`
-runs both sports in one process (so they share the single `_paced_get` rate
-limiter) over a 3 day window, and
-`.github/workflows/places-leisure-pipeline.yml` triggers it every 2 hours with
-its own concurrency group and a 90 minute timeout. Three days is the freshness
-trade: it covers everything bookable this week while keeping a run near ~35
-minutes. The job exits non-zero if either sport returns no slots.
 
 Two caveats found while re-testing:
 

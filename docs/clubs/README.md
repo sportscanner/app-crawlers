@@ -14,15 +14,15 @@ detail that sits underneath it.
 
 | Provider | File | Sports | Venues | Status |
 |---|---|---|---|---|
-| Better / GLL | [better-gll.md](better-gll.md) | badminton, squash, pickleball, tennis | 35 | healthy (3 known venue-level gaps); tennis added Aug 2026, 5 of 35 venues confirmed so far, verified end-to-end (343 real slots landed in `tennis` table on first full pipeline run) |
+| Better / GLL | [better-gll.md](better-gll.md) | badminton, squash, pickleball, tennis | 133 (52 London, 81 rest of UK) | healthy; 81 non-London venues added Dec 2026 (69 badminton, 30 squash, 56 pickleball, 13 tennis new), verified with the real crawler against live endpoints |
 | Active Lambeth | [active-lambeth.md](active-lambeth.md) | badminton, squash | 4 | healthy |
 | Haringey Council | [haringey.md](haringey.md) | badminton | 2 | healthy |
-| Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash | 15 (12 badminton, 6 squash) | healthy (proxy with retry-on-403) |
+| Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball | 144 (139 badminton, 98 pickleball, 6 squash) | code healthy, egress-limited in CI; 129 UK centres added Dec 2026 (127 badminton, 95 new pickleball), verified live from residential IP |
 | Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton | 4 | healthy (fragile auth pattern) |
 | CitySport (City St George's, University of London) | [citysport.md](citysport.md) | badminton | 1 | healthy (fixed via `curl_cffi` TLS impersonation) |
 | Southwark Leisure | [southwark-leisure.md](southwark-leisure.md) | badminton, pickleball | 2 | healthy |
 | Decathlon | [decathlon.md](decathlon.md) | pickleball | 1 | healthy |
-| Matchi | [matchi.md](matchi.md) | padel, tennis | 22 padel + 3 tennis | healthy (2 padel venues genuinely unbookable): 12 new London/commuter padel venues added Aug 2026, tennis confirmed live with populated slots at Down Hall Hotel |
+| Matchi | [matchi.md](matchi.md) | padel, tennis | 63 padel + 3 tennis | healthy (2 padel venues genuinely unbookable): 11 UK venues added Dec 2026 from the public facility registry, tennis confirmed live with populated slots at Down Hall Hotel |
 | Playtomic | [playtomic.md](playtomic.md) | padel, tennis, pickleball | 74 London + national list | padel runs from the residential worker on a paced London-first rotation; tennis and pickleball stay on the shared pipeline. Deduplicated legacy venue slugs Oct 2026 |
 | South Croydon Sports Club | [south-croydon-sports-club.md](south-croydon-sports-club.md) | (none implemented) | 1 | **not implemented** |
 | UEL SportsDock | [uel-sportsdock.md](uel-sportsdock.md) | badminton | 1 | healthy (added July 2026) |
@@ -30,9 +30,12 @@ detail that sits underneath it.
 | Vision RCL (Redbridge) | [vision-rcl.md](vision-rcl.md) | badminton, squash | 3 | healthy (added Aug 2026, flow.onl v2 Gladstone tenant) |
 | CourtReserve (Lemon Pickleball) | [courtreserve.md](courtreserve.md) | pickleball | 19 | healthy (added Aug 2026, 19 London venues on orgId 13469) |
 | Stratford Padel Club | [stratford-padel.md](stratford-padel.md) | padel | 1 | healthy (added Aug 2026, TPC-MatchPoint ASP.NET grid) |
-| Padel Mates | [padel-mates.md](padel-mates.md) | padel | 15 | healthy (added Aug 2026, 15 London/commuter venues verified) |
+| TPC-MatchPoint | [matchpoint.md](matchpoint.md) | padel | 11 (+ Stratford Padel Club) | healthy (4 PadelStars venues added Dec 2026; one shared grid mixes pickleball and is filtered by court name) |
+| Padel Mates | [padel-mates.md](padel-mates.md) | padel | 74 | healthy (added Aug 2026; 14 UK clubs added Dec 2026 from the public club registry) |
 | Mytime Active (Bromley) | [mytime-active.md](mytime-active.md) | badminton, squash | 2 | healthy (added Aug 2026, Gladstone Go tenant) |
 | LTA ClubSpark | [clubspark.md](clubspark.md) | tennis | 6 (starting seed) | new (added Aug 2026); API confirmed live in research, but got Cloudflare 403 on re-verification from a different IP: needs a real scheduled run checked before calling this healthy |
+| PadelOS (UK Padel) | [padelos.md](padelos.md) | padel | 5 | healthy (added Dec 2026, all 5 UK PADEL clubs verified live on 2 dates, 249 60-minute slots) |
+| Leisure Hub (LhWeb tenants) | [leisure-hub.md](leisure-hub.md) | badminton | 34 (8 operators) | healthy (added Dec 2026; same engine as CitySport/UEL but one tenant per operator, all 34 venues verified live on 2 dates, 566 slots) |
 
 Better / GLL, Active Lambeth, and Haringey all run on the same underlying
 Gladstone booking engine (Better's is at `better-admin.org.uk`; the other two are

@@ -1,4 +1,7 @@
 from datetime import date
+import json
+import re
+from pathlib import Path
 
 from sportscanner.crawlers.parsers.playtomic.core.schema import (
     PlaytomicResource,
@@ -7,11 +10,23 @@ from sportscanner.crawlers.parsers.playtomic.core.schema import (
 from sportscanner.crawlers.parsers.playtomic.core.strategy import (
     _RESOURCE_FEATURES_PATTERN,
     _resources_to_unified,
+    SLUG_TO_TENANT_ID,
 )
 from sportscanner.storage.postgres.tables import SportsVenue
 from sportscanner.storage.postgres.utils import generate_composite_key
 
 ORGANISATION_WEBSITE = "https://playtomic.com"
+VENUES_JSON = Path(__file__).resolve().parents[2] / "sportscanner" / "venues.json"
+_TENANT_ID_RE = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
+
+
+def _playtomic_venues() -> list:
+    data = json.loads(VENUES_JSON.read_text())
+    block = next(b for b in data if b["organisation"] == "Playtomic")
+    return block["venues"]
+
 
 
 def _make_venue(slug: str) -> SportsVenue:
@@ -125,3 +140,29 @@ def test_resource_features_pattern_extracts_indoor_outdoor():
         ("abc-123", '"indoor","single","turf"'),
         ("def-456", '"outdoor","single","concrete"'),
     ]
+
+
+def test_every_playtomic_venue_has_a_tenant_id():
+    # A venue added to venues.json without a SLUG_TO_TENANT_ID entry is silently
+    # skipped by the padel, tennis and pickleball crawlers (they log a warning
+    # and crawl nothing for it), so this pairing is the real contract.
+    venues = {v["slug"] for v in _playtomic_venues()}
+    assert sorted(venues - set(SLUG_TO_TENANT_ID)) == []
+
+
+def test_no_orphan_tenant_ids():
+    venues = {v["slug"] for v in _playtomic_venues()}
+    assert sorted(set(SLUG_TO_TENANT_ID) - venues) == []
+
+
+def test_tenant_ids_are_uuid_shaped_and_unique():
+    bad = {s: t for s, t in SLUG_TO_TENANT_ID.items() if not _TENANT_ID_RE.match(t)}
+    assert bad == {}
+    assert len(set(SLUG_TO_TENANT_ID.values())) == len(SLUG_TO_TENANT_ID)
+
+
+def test_playtomic_sports_are_known_values():
+    allowed = {"badminton", "squash", "pickleball", "padel", "tennis"}
+    for venue in _playtomic_venues():
+        assert venue["sports"], venue["slug"]
+        assert set(venue["sports"]) <= allowed, venue["slug"]

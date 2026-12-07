@@ -1,28 +1,73 @@
 # Everyone Active
 
-15 venues (12 badminton, 6 squash, 3 offering both), `https://www.everyoneactive.com/`. Badminton and Squash.
+144 venues (139 badminton, 98 pickleball, 6 squash), `https://www.everyoneactive.com/`.
 Code: `sportscanner/crawlers/parsers/everyoneactive/`.
+
+The 15 original London venues (12 badminton, 6 squash, 3 both) were joined in
+December 2026 by 129 centres from the UK-wide expansion: 127 with badminton and
+95 new with pickleball. Three existing London venues (Queen Mother, Vale Farm,
+Church Street) already had verified pickleball activity ids and only needed the
+sport added to their `venues.json` entry.
 
 ## API shape
 
-Per-venue hardcoded `activityId` strings in dict literals:
-- Badminton: `EveryoneActiveBadmintonRequestStrategy.generate_request_details`
-- Squash: `EveryoneActiveSquashRequestStrategy.generate_request_details`
+Per-venue hardcoded `activityId` strings, one table per sport:
 
-Dates are passed as UTC timestamp ranges (`get_utc_timestamps(fetch_date)` in `everyoneactive/core/utils.py`), not a plain date string.
+- Badminton: `BADMINTON_ACTIVITY_IDS` in `badminton/scraper.py` (139 entries)
+- Pickleball: `PICKLEBALL_ACTIVITY_IDS` in `pickleball/scraper.py` (98 entries)
+- Squash: `SQUASH_ACTIVITY_IDS` in `squash/scraper.py` (6 entries)
+
+Dates are passed as UTC timestamp ranges (`get_utc_timestamps(fetch_date)` in
+`everyoneactive/core/utils.py`), not a plain date string. Each sport's request
+strategy builds its request through `build_availability_request()` in the same
+file, so the URL, host header and `AuthenticationKey` exist once.
 
 Endpoints:
 - Availability: `GET https://caching.everyoneactive.com/aws/api/activity/availability?toUTC={to_utc}&activityId={activityId}&fromUTC={from_utc}&locale=en_GB`
 - Activity discovery: `GET https://caching.everyoneactive.com/aws/api/activity/list`
 - Header for both: `AuthenticationKey: M0bi1eProB00king$`
 
-The discovery endpoint returns all activity types across all centres in a single JSON payload (`types[].sites[].acts[]`). Filter by activity name (such as "Squash 45 Min") and site name to retrieve the `activityId` and duration for any venue.
+The discovery endpoint returns every activity type across every centre in one
+JSON payload (`types[].sites[].acts[]`). Filter by activity name (such as
+"Pickleball (55 Mins)") and site name to retrieve the `activityId` and duration
+for any venue.
+
+The fetch loop lives once in `core/crawler.py` (`EveryoneActiveCrawler`). Each
+sport module passes its request strategy into that class, and the WAF-aware
+retry chain below is shared by all three sports. Adding a fourth sport is a new
+`{sport}/scraper.py` plus an entry in `pipeline.py`, not another copy of the
+retry loop.
+
+## Slug to activity id mapping
+
+The `slug` is the everyoneactive.com centre slug (`/centre/{slug}/`), which is
+also what the centre page and `venues.json` use.
+
+An `activityId` always starts with the numeric booking site id, so the mapping
+is verifiable even when the public slug changes:
+
+- `166BADMINTON1` and `166PICK060SH001` belong to site `0166` (Alton)
+- `334PICK055SH001` belongs to site `0334` (Greenbank)
+
+To add a centre, or to fix a mapping when a centre is renamed:
+
+1. `GET /api/activity/list` with the header above and find the site and activity.
+2. Open `https://www.everyoneactive.com/centre/{slug}/` and confirm
+   `<section id="activities" data-id="0123">` matches the activityId prefix.
+   Centre names repeat across the estate (Houghton Sports Centre vs Houghton
+   Regis, The Grange vs Grange Paddocks), so the embedded site id is the only
+   reliable link. Do not match on name alone.
+3. Add `slug: activityId` to the sport's table. A slug missing from the table
+   logs a warning and emits no request, it does not fail the run.
+
+Where a site splits courts across several activityIds (Greenbank has two
+pickleball blocks, for example) the table keeps one, matching the
+one-activityId-per-venue convention of badminton and squash.
 
 ## Squash Activity Identifiers
 
-Squash sessions run for 45 minutes. The availability response does not include pricing, so slots are stamped with `price="N/A"`.
-
-Verified London squash venues and activity codes:
+Squash sessions run for 45 minutes. The availability response does not include
+pricing, so slots are stamped with `price="N/A"`.
 
 | Venue | slug | activityId | Courts |
 |---|---|---|---|
@@ -34,6 +79,8 @@ Verified London squash venues and activity codes:
 | Westway Sports & Fitness Centre | `westway-sports-fitness-centre` | `163SQUASH` | 2 |
 
 ## Badminton Activity Identifiers
+
+The full table is in `badminton/scraper.py`. The original London venues:
 
 | Venue | slug | activityId |
 |---|---|---|
@@ -50,16 +97,86 @@ Verified London squash venues and activity codes:
 | Harrow Leisure Centre | `harrow-leisure-centre` | `091BADMINT001` |
 | The Centre (Slough) | `the-centre-slough` | `208BADM060SH001` |
 
+## Pickleball Activity Identifiers
+
+Availability carries no pricing, so pickleball slots are stamped `price="N/A"`
+like squash. Durations are per activity (`duration` in the response, 55 or 60
+minutes) and are applied when parsing.
+
+The full table is in `pickleball/scraper.py`. A sample:
+
+| Venue | slug | activityId |
+|---|---|---|
+| Queen Mother Sports Centre | `queen-mother-sports-centre` | `155PICK055SH001` |
+| Vale Farm Sports Centre | `vale-farm-sports-centre` | `101PICK055SH001` |
+| Church Street Community Leisure Centre | `church-street-community-leisure-centre` | `270PICK055SH001` |
+| Alton Sports Centre | `alton-sports-centre` | `166PICK060SH001` |
+| Batchwood Golf and Sports Centre | `batchwood-golf-and-sports-centre` | `278PICK060SH002` |
+| Green Bank Leisure Centre | `greenbank-leisure-centre` | `334PICK055SH001` |
+
 ## WAF: total outage from GitHub Actions (September 2026)
 
-`caching.everyoneactive.com` sits behind Cloudflare (`server: cloudflare`, confirmed via a live header check) and blocks 100% of requests from GitHub Actions runner IPs — residential/local IP connections succeed directly. Confirmed live via full CI logs (2026-09-14): **all 120 badminton requests in a run (12 venues × ~10 dates) exhausted every retry stage and got 403 every single time.** This is not new; the same 100% failure rate was already true before the fingerprint-rotation change below.
+`caching.everyoneactive.com` sits behind Cloudflare (`server: cloudflare`,
+confirmed via a live header check) and blocks 100% of requests from GitHub
+Actions runner IPs. Residential/local IP connections succeed directly.
+Confirmed live via full CI logs (2026-09-14): all 120 badminton requests in a
+run (12 venues x about 10 dates) exhausted every retry stage and got 403 every
+single time. This was already true before the fingerprint-rotation change
+below.
 
-The paid rotating-proxy pool that used to sit in front of this was removed in August 2026 (see `anonymize/proxies.py`) — its exits were blocklisted by the same WAF as the runner range, so it was burning budget for no benefit. `EveryoneActiveCrawler._fetch_with_retry` now retries entirely through `curl_cffi`, cycling through `next_impersonate_profile()`'s rotation (`chrome136`, `safari180`, `firefox135`, `chrome124`) on each of its up to 5 attempts per request, replacing what used to be a plain-httpx retry with no fingerprint at all (which had no chance of getting past a WAF that already scored the handshake). **This is a real improvement in principle but made no measurable difference here** — every request still fails, same as before the change. Combined with the identical result for ClubSpark and mytimeactive (same Cloudflare WAF, same GitHub Actions IP range - see `clubspark.md`, `mytime-active.md`), including a live FlareSolverr (real headless browser) test that also made no difference for ClubSpark, the working theory is that this specific IP range is scored badly enough that no client-side technique (TLS fingerprint or real JS execution) gets past it. The only fix that would plausibly work is a non-datacenter egress IP for these three providers specifically (residential proxy, or a self-hosted runner) - a cost/infra decision, not a code fix.
+The paid rotating-proxy pool that used to sit in front of this was removed in
+August 2026 (see `anonymize/proxies.py`): its exits were blocklisted by the same
+WAF as the runner range, so it was burning budget for no benefit. There is
+currently **no proxy stage** in the Everyone Active path.
+`EveryoneActiveCrawler._fetch_with_retry` retries entirely through `curl_cffi`,
+cycling through `next_impersonate_profile()`'s rotation (`chrome136`,
+`safari180`, `firefox135`, `chrome124`) on each of its up to 5 attempts per
+request, with a fresh client per attempt. This made no measurable difference
+from CI: every request still fails, same as before. Combined with the identical
+result for ClubSpark and mytimeactive (same Cloudflare WAF, same GitHub Actions
+IP range, see `clubspark.md`, `mytime-active.md`), including a live FlareSolverr
+(real headless browser) test that also made no difference for ClubSpark, the
+working theory is that this IP range is scored badly enough that no client-side
+technique (TLS fingerprint or real JS execution) gets past it. The only fix that
+would plausibly work is a non-datacenter egress IP for these providers,
+residential proxy or self-hosted runner, a cost/infra decision rather than a
+code fix.
 
-## Status (August 2026, superseded)
+The scale of the December 2026 expansion makes this an operational
+prerequisite: 144 venues times about 15 dates times up to 5 attempts is roughly
+10,800 requests per run from an IP that is blocked. Everyone Active is served
+by the residential worker (`crawlers/local_residential.py`) and the badminton,
+squash and pickleball mappings all share the same fetch chain, so one egress
+change covers every sport. Pickleball must be registered for that worker and for
+the scheduler; the snippets are in the integration handoff rather than applied
+here.
 
-Verified live:
-- Badminton: 12 venues verified.
-- Squash: 6 London venues verified (155 slots returned across 6 centres on test date, genuine mixed availability).
+## Status (December 2026)
 
-This was true from a residential IP at the time. As of September 2026 it does not reflect production (GitHub Actions) behavior - see "WAF: total outage from GitHub Actions" above.
+Verified live from a residential connection on 2026-12-10, calling the real
+request strategies and the shared parser through `core/crawler.py`:
+
+- Badminton: 10 of 10 sampled new venues returned rows, 153 rows total, with
+  genuine mixed availability (for example Redcar 29 rows, 23 free; Alton 13
+  rows, 12 free). Existing Queen Mother returned 15 rows, 6 free.
+- Pickleball: 10 of 10 sampled new venues returned rows, 162 rows total
+  (Batchwood 15 rows, 6 free; Northcroft 16 rows, 14 free). Existing Queen
+  Mother returned 15 rows, 6 free.
+- Squash: unchanged mapping, covered by the shared code path.
+
+This is a residential result. As in September 2026 it does not predict
+production (GitHub Actions) behaviour; see the WAF section.
+
+## Excluded
+
+- Westgate Leisure Centre (site 0142, `142PICK060SH001`) and The Grange Leisure
+  Centre (site 0144, `144PICK055SH001`): the activity ids answer with live
+  slots, but their everyoneactive.com centre pages now redirect to the generic
+  centre finder, so neither a stable centre slug nor a publishable
+  address/postcode can be established.
+- Six badminton sites the expansion research found advertising badminton but
+  with zero free slots across three test dates: Bourne, Dormers Wells,
+  Fakenham, Lings Forum, The Grange, Westgate. No venue row was created for
+  them.
+- Squash and tennis activity ids exist for most of the new centres but are not
+  mapped yet; those sports keep their existing London mappings only.

@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import itertools
 from datetime import date
-from typing import Any, Coroutine, Dict, List
+from typing import Any, Coroutine, Dict, List, Optional
 
 import httpx
 
@@ -42,6 +42,25 @@ from sportscanner.variables import settings
 MATCHPOINT_ORGANISATION_WEBSITE = "https://tpcmatchpoint.com"
 
 
+def _drop_excluded_courts(payload: dict, patterns: List[str]) -> dict:
+    """Remove columns whose name matches one of the given substrings.
+
+    Some tenants publish several sports on the grid the crawler reads, so a
+    padel crawl must drop e.g. the pickleball columns or it reports the wrong
+    sport's availability under the venue."""
+    lowered = [p.lower() for p in patterns]
+    return {
+        **payload,
+        "Columnas": [
+            column
+            for column in payload.get("Columnas", [])
+            if not any(
+                p in (column.get("TextoPrincipal") or "").lower() for p in lowered
+            )
+        ],
+    }
+
+
 class MatchpointPadelCrawler(BaseCrawler):
     def __init__(self):
         super().__init__(
@@ -58,6 +77,7 @@ class MatchpointPadelCrawler(BaseCrawler):
         fetch_date: date,
         host: str,
         grid_id: int,
+        exclude_courts: Optional[List[str]] = None,
     ) -> List[UnifiedParserSchema]:
         grid_url = f"https://{host}/Booking/Grid.aspx"
         raw_payload = await fetch_cuadro_raw(
@@ -77,6 +97,8 @@ class MatchpointPadelCrawler(BaseCrawler):
                 f"the bookable window or no inventory"
             )
             return []
+        if exclude_courts:
+            raw_payload = _drop_excluded_courts(raw_payload, exclude_courts)
         request_details = RequestDetailsWithMetadata(
             url=grid_url,
             headers=BROWSER_HEADERS,
@@ -167,6 +189,7 @@ class MatchpointPadelCrawler(BaseCrawler):
                         fetch_date,
                         tenant["host"],
                         tenant["grid_id"],
+                        tenant.get("exclude_courts"),
                     )
 
             results = await asyncio.gather(

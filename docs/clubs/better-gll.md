@@ -1,6 +1,7 @@
 # Better / GLL (Greenwich Leisure Limited)
 
-52 London venues, `https://www.better.org.uk`. Badminton (43 venues), squash (14 venues), pickleball (40 venues), tennis (15 venues).
+133 UK venues, `https://www.better.org.uk`: 52 London and 81 elsewhere in the UK.
+Badminton (112 venues), squash (44), pickleball (96), tennis (28).
 Code: `sportscanner/crawlers/parsers/better/`.
 
 ## API shape
@@ -109,8 +110,21 @@ postcodes, coordinates, and metadata.
   - `islington-tennis-centre`: indoor and outdoor courts (`tennis-court-outdoor/v2`, `tennis-court-indoor/v2`).
   - `lee-valley-hockey-and-tennis-centre`: indoor and outdoor courts (`tennis-court-outdoor/v2`, `tennis-court-indoor/v2`).
   - `sutton-sports-village`: clay, dome, and outdoor courts (`tennis-court-clay/v2`, `tennis-court-dome/v2`, `tennis-court-outdoor/v2`).
+- **Squash, longer or odd durations** (default `squash-40min` 422s and returns no rows):
+  - `ballysillan-leisure-centre` and `shankill-leisure-centre`: 60-minute squash only (`squash-60min/v2`).
+  - `gosling-sports-park`: 45-minute squash (`squash-45min/v2`).
+- **Tennis, indoor only** (no outdoor court activity at all, so the default
+  `tennis-court-outdoor` 422s): `indoor-tennis-centre-and-ozone-complex`,
+  `ulverston-leisure-centre` (both `tennis-court-indoor/v2`).
+- **Tennis, indoor plus outdoor**: `bodmin-leisure-centre`, `delta-tennis-centre`,
+  `manchester-tennis-and-football-centre`, `white-horse-leisure-and-tennis-centre`.
+- **`gosling-sports-park` / tennis**: outdoor, air dome and indoor are three separate
+  activities (`tennis-court-outdoor/v2`, `tennis-court-bubble/v2`, `tennis-court-indoor/v2`).
 
-## Squash coverage (14 London venues)
+Venue-specific lesson-slots, coaching activities, and social sessions are never
+requested: they are `v2_type: "ticketed"` per person sessions, not court bookings.
+
+## Squash coverage (14 London venues, 44 UK-wide)
 
 Squash availability verified live across London Better centres:
 - Britannia Leisure Centre
@@ -128,7 +142,7 @@ Squash availability verified live across London Better centres:
 - Walthamstow Leisure Centre
 - Woolwich Waves (formerly Waterfront Leisure Centre)
 
-## Tennis coverage (15 London venues)
+## Tennis coverage (15 London venues, 28 UK-wide)
 
 Discovered via `GET /api/activities/venue/{slug}/categories/tennis` (requires `origin`/`referer` headers):
 - `barnet-burnt-oak-leisure-centre` (outdoor)
@@ -174,6 +188,35 @@ Full sweep across all 256 Better/GLL UK venues filtered to Greater London boroug
   - `whitton-sports-and-fitness-centre` (Richmond): badminton, pickleball, tennis
 
 All venue additions and updates are output in `reports/venue-fragments/better.json`.
+
+## UK expansion (December 2026)
+
+Full sweep of Better's 256 UK venues outside London, merged with the pickleball
+census of the same estate:
+- 81 net-new UK venues, taking Better from 52 to 133 venues. Per sport:
+  69 badminton, 30 squash, 56 pickleball, 13 tennis (counts are venues carrying
+  the sport, not requests).
+- Every venue's sport was confirmed with a real
+  `/activity/{slug}/times?date=` call returning slots before it went into
+  `venues.json`. Sports that were only "category exists" (no slots on any test
+  date) were left out, as were venues whose postcode or coordinates could not be
+  established.
+- 5 of the new venues needed a `_VENUE_OVERRIDES` entry because their only
+  bookable activity was outside the per-sport default (60min or 45min squash,
+  indoor-only tennis). A further 5 needed their indoor court activity added
+  alongside the default outdoor one. See the overrides section above.
+- 9 venues list pickleball, but only as a ticketed drop-in session ("Adult Drop-In
+  Pickleball", 70 to 90 minutes, `spaces_remaining` = people).
+  That is a per-person social session, not a court booking, so those venues are
+  tracked for their other sports and not for pickleball. This is the same
+  reason `spaces` on a ticketed payload cannot be mapped to the pickleball
+  master table: the field is people, not courts, and there is no `price` at all.
+
+Verification: the real crawler request strategy and parser were run for a
+10-venue sample covering all four sports plus one existing London venue
+(`barking-sporthouse-and-gym`), across 2026-12-10 and 2026-12-12. Every
+venue/sport pair produced parsed `UnifiedParserSchema` rows (22 to 58 rows per
+pair on the busy venues, 3 to 5 on the quiet ones).
 
 ## Design decisions worth preserving
 

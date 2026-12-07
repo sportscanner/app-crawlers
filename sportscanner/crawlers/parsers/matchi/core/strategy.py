@@ -146,6 +146,20 @@ SLUG_TO_FACILITY_ID: Dict[str, int] = {
     "utopia": 2904,
     "warehousepadelroyston": 3216,
     "wysallpadelbarn": 3236,
+    # Added December 2026 from the public facility registry
+    # (POST /facilities/findFacilities, UK-wide sweep). Every entry below was
+    # confirmed to return live bookable padel slots via /book/listSlots.
+    "game4padelbrighton": 1525,
+    "game4padelthistle": 1623,
+    "game4padelheron": 1874,
+    "game4padelgrappenhall": 2383,
+    "game4padelstandrews": 3205,
+    "clunypadel": 3242,
+    "padelhousehockley": 3248,
+    "breakpointpadel": 3253,
+    "maltingfarmpadel": 3254,
+    "g4pglasgowcity": 3256,
+    "theclubatalswick": 3265,
 }
 
 

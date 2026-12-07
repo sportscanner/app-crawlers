@@ -15,6 +15,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RawResponseData,
     UnifiedParserSchema,
 )
+from sportscanner.crawlers.parsers.placesleisure.core.shards import scope_venues
 from sportscanner.crawlers.parsers.placesleisure.core.strategy import (
     PLACES_LEISURE_ORGANISATION_WEBSITE,
     PlacesLeisureSlotFetcher,
@@ -68,17 +69,10 @@ class PlacesLeisureBadmintonCrawler(BaseCrawler):
     async def _crawl_async(
         self, sports_venues: List[SportsVenue], dates: List[date]
     ) -> List[UnifiedParserSchema]:
-        matched = [
-            (v, SLUG_TO_SITE_ID[v.slug])
-            for v in sports_venues
-            if v.slug in SLUG_TO_SITE_ID
-        ]
-        unmatched = [v.slug for v in sports_venues if v.slug not in SLUG_TO_SITE_ID]
-        if unmatched:
-            logging.warning(
-                f"Places Leisure: {len(unmatched)} venue(s) have no siteId in "
-                f"SLUG_TO_SITE_ID - add them to core/venues.py: {unmatched}"
-            )
+        # Sharding lives in core/shards.py: a GitHub Actions matrix runs N
+        # containers, each crawling only its own stable subset of venues
+        # (see docs/clubs/places-leisure.md). No shard selected = whole estate.
+        matched = scope_venues(sports_venues, SLUG_TO_SITE_ID, "badminton")
         if not matched:
             return []
 

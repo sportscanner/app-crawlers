@@ -1,16 +1,22 @@
 name: Run Places Leisure Pipeline
 
 # Places Leisure runs outside the 15-minute matrix in crawler-pipeline.yml.
-# Its availability API is one request per scheduled timeslot (no bulk mode),
-# so a 3 day window across both sports is ~700 paced requests, roughly 45
-# minutes at the WAF-safe 3s interval. That cannot fit the fast pipeline's
-# budget, and putting it there previously stacked overlapping runs and took
-# down the production search API (2026-08-30). See
-# docs/clubs/places-leisure.md.
+# Its availability API is one request per scheduled timeslot (no bulk mode) and
+# the provider enforces an IP-scoped sliding window of ~30 requests/minute, so
+# the estate is split across a shard matrix here. Each leg runs on its own
+# runner (therefore its own egress IP) and crawls only the venues whose stable
+# md5(slug) % N equals the leg index, so legs never share a rate budget and
+# never write outside their own venue set. See docs/clubs/places-leisure.md.
 #
-# Both sports run in one job on purpose: they share a single process-wide rate
-# limiter. Two parallel containers would each pace at 3s and double the real
-# request rate against the same egress IP.
+# Both sports are crawled in the same leg on purpose: they share one
+# process-wide pacer, and shard selection is by venue slug, so a centre's
+# badminton and pickleball work always land in the same container.
+#
+# N is the `shard:` matrix list and the trailing number in
+# PLACES_SHARD=<index>/<N> below; it must match DEFAULT_SHARD_COUNT in
+# sportscanner/crawlers/parsers/placesleisure/core/shards.py.
+# tests/crawlers/test_placesleisure.py asserts the three agree and that no shard
+# is empty. Re-measure the request volume before changing either.
 on:
   workflow_dispatch:
   schedule:
@@ -20,14 +26,25 @@ on:
 
 jobs:
   crawl:
-    name: "places leisure crawler"
+    name: "places leisure shard ${{ matrix.shard }}"
     permissions:
       contents: read
       packages: read
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Measured: the busiest shard is ~756 availability requests for a 3 day
+    # window (~34 minutes at the settled 2.7s). 75 minutes leaves room for a
+    # 429 storm pushing the pacer to ~4.5s without a leg being killed.
+    timeout-minutes: 75
+    strategy:
+      # A failing leg must not cancel the others: each shard owns a disjoint
+      # set of venues, and cancelling mid-run is what leaves partial rows.
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
     concurrency:
-      group: crawler-placesleisure
+      # Per shard, so legs run in parallel but two runs of the same shard never
+      # overlap.
+      group: crawler-placesleisure-${{ matrix.shard }}
       # Never cancel a paced run halfway: the retry costs another full window
       # and leaves partial rows in the master tables.
       cancel-in-progress: false
@@ -52,6 +69,7 @@ jobs:
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
             -e DB_POOL_SIZE=1 \
             -e DB_MAX_OVERFLOW=1 \
+            -e PLACES_SHARD=${{ matrix.shard }}/8 \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             ghcr.io/sportscanner/app-crawlers:latest \
             python sportscanner/crawlers/pipeline.py --task placesleisure

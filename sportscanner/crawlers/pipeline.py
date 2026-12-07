@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import itertools
+import os
 import sys
 from datetime import date, datetime, timedelta
 from typing import Any, List, Optional, Tuple, Union
@@ -117,6 +118,26 @@ from sportscanner.crawlers.parsers.visionrcl.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.mytimeactive.badminton.scraper import (
     coroutines as MytimeActiveBadmintonScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
+    coroutines as GladstoneGoBadmintonScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
+    coroutines as GladstoneGoPickleballScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
+    coroutines as EveryoneActivePickleballScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
+    coroutines as LeisureHubBadmintonScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.padelos.padel.scraper import (
+    coroutines as PadelOSPadelScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.placesleisure.core.shards import (
+    SHARD_ENV_VAR as PLACES_SHARD_ENV_VAR,
+    describe as describe_places_leisure_shard,
+    resolve_shard as resolve_places_leisure_shard,
 )
 
 
@@ -245,6 +266,7 @@ def badminton_scraping_pipeline():
             SouthwarkLeisureBadmintonScraperCoroutines(dates),
             HaringeyCouncilBadmintonScraperCoroutines(dates),
             UELSportsDockBadmintonScraperCoroutines(dates),
+            LeisureHubBadmintonScraperCoroutines(dates),
             # Places Leisure runs as its own slower job (see
             # places_leisure_scraping_pipeline below and
             # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
@@ -252,6 +274,7 @@ def badminton_scraping_pipeline():
             # which cannot fit this pipeline's 15 minute budget.
             VisionRclBadmintonScraperCoroutines(dates),
             MytimeActiveBadmintonScraperCoroutines(dates),
+            GladstoneGoBadmintonScraperCoroutines(dates),
         )
     )
     responses_for_reload: List[UnifiedParserSchema] = asyncio.run(
@@ -348,6 +371,8 @@ def pickleball_scraping_pipeline():
             # per-timeslot fan-out as the badminton pipeline.
             PlaytomicPickleballScraperCoroutines(dates),
             CourtReservePickleballScraperCoroutines(dates),
+            GladstoneGoPickleballScraperCoroutines(dates),
+            EveryoneActivePickleballScraperCoroutines(dates),
         )
     )
     # Flatten nested list structure and remove empty or failed responses
@@ -385,6 +410,7 @@ def padel_scraping_pipeline():
         MatchpointPadelScraperCoroutines(dates),
         GladstoneGoPadelScraperCoroutines(dates),
         ClubSparkPadelScraperCoroutines(dates),
+        PadelOSPadelScraperCoroutines(dates),
     ]
     if settings.PLAYTOMIC_PADEL_ENABLED:
         padel_sources.insert(1, PlaytomicPadelScraperCoroutines(dates))
@@ -471,6 +497,8 @@ def places_leisure_scraping_pipeline():
     egress IP, which is what the 2026-08-30 outage looked like.
     """
     logging.warning(f"Running Places Leisure refresh for environment: `{settings.ENV}`")
+    shard = resolve_places_leisure_shard()
+    logging.info(f"Places Leisure sharding: {describe_places_leisure_shard(shard)}")
     run_started = datetime.now()
     today = date.today()
     dates = [today + timedelta(days=i) for i in range(_PLACES_LEISURE_HORIZON_DAYS)]
@@ -496,19 +524,33 @@ def places_leisure_scraping_pipeline():
         ("badminton", responses[0], BadmintonMasterTable),
         ("pickleball", responses[1], PickleballMasterTable),
     )
+    collected_any = False
     for label, response, master_table in targets:
         all_slots: List[UnifiedParserSchema] = fill_estimated_prices(
             [slot for slot in response if slot]
         )
         if not all_slots:
-            logging.warning(
-                f"Places Leisure {label}: no slots returned, table left untouched"
-            )
-            completed = False
+            # A shard with no centres for one sport is a normal outcome; only an
+            # empty unsharded run means the provider is broken.
+            if shard is None:
+                logging.warning(
+                    f"Places Leisure {label}: no slots returned, table left untouched"
+                )
+                completed = False
+            else:
+                logging.warning(
+                    f"Places Leisure {label}: no slots in this shard, table left untouched"
+                )
             continue
+        collected_any = True
         logging.success(f"Places Leisure {label}: {len(all_slots)} slot(s) collected")
         insert_records_to_table(all_slots, master_table)
         record_slot_history(master_table, run_started)
+    if shard is not None and not collected_any:
+        logging.error(
+            f"Places Leisure: {describe_places_leisure_shard(shard)} collected nothing"
+        )
+        completed = False
     return completed
 
 
@@ -530,6 +572,12 @@ if __name__ == "__main__":
         required=False,
         help="Which pipeline to run",
     )
+    parser.add_argument(
+        "--shard",
+        metavar="INDEX/COUNT",
+        default=None,
+        help="Places Leisure only: crawl venues where md5(slug) %% count == index, e.g. '3/8'",
+    )
     args = parser.parse_args()
 
     if args.task == "badminton":
@@ -549,6 +597,8 @@ if __name__ == "__main__":
         tennis_scraping_pipeline()
     elif args.task == "placesleisure":
         logging.info("Starting Places Leisure scraping pipeline...")
+        if args.shard:
+            os.environ[PLACES_SHARD_ENV_VAR] = args.shard
         # Exit non-zero on a partial or empty run so the dedicated workflow
         # goes red instead of leaving a silent hole in badminton/pickleball.
         sys.exit(0 if places_leisure_scraping_pipeline() else 1)

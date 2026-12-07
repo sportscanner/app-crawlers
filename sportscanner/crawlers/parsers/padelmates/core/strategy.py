@@ -125,6 +125,23 @@ CLUB_SLUG_TO_CLUB_ID: Dict[str, str] = {
     "vallumpadel": "86bc7a49b6784046a12072df26420a1a",
     "whiteheronwhitternfarms": "dec1a2a1f6d14130a710a78e120fe7f3",
     "wpamansfield": "e0e00aa53ff24f0d83072327147535ef",
+    # Added December 2026 from the public club registry
+    # (search_nearby_clubs, UK filter). Each club below returned live bookable
+    # padel slots anonymously via all_courts_slot_prices_v3.
+    "welwyngardencitypadelclub": "50259731ad9947b9afd6adaadbc8c61d",
+    "padel76": "44b141ab942f4848a66ad41598fa962c",
+    "toppadelclub": "bd63336f12e146b4b3df7924dad42b89",
+    "allstarspadel": "499bf693cca24adca54924f95febf9c3",
+    "pjspadelclubrutland": "41fb186ec9be4dd0be46ed875ecbadb9",
+    "tallingtonlakesleisurepark": "abf6b0a2c1f643329415abd972bc01aa",
+    "advantagepadelchristchurch": "94faca3375f44022afc466acb55196b2",
+    "loughboroughpadelcentre": "50a31381d75f4e81ac70042bad584abb",
+    "pacepadelnorfolk": "723c7e63b59d46a08e6c0931a9b61aed",
+    "churchfieldspadelclub": "54f0a02495ea4d1e8eaa568a1f6a9f67",
+    "norfolkpremiergolfpadel": "5d319b994024439eaa94ac117289a2a7",
+    "marcoitsmartuk": "f60ee6ac612a4ad9a2d178b7ea7c2a63",
+    "telfordtennispadelcentre": "c54874ca479d436fb41d855ef697c655",
+    "batleysportstenniscentrepadel": "26a6c2b68fd94e25ac4b8cce005c2900",
 }
 
 _LONDON_TZ = ZoneInfo("Europe/London")
