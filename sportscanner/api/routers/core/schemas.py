@@ -39,11 +39,14 @@ class PostcodeResult(BaseModel):
     Represents the detailed geographical and administrative information for a postcode.
     """
     postcode: str
-    region: str
+    # postcodes.io returns region (and, for some postcodes, the grid refs) as
+    # null outside England, so these must be optional or every Scottish, Welsh
+    # and Northern Irish postcode is rejected as invalid.
+    region: Optional[str] = None
     longitude: float
     latitude: float
-    northings: int
-    eastings: int
+    northings: Optional[int] = None
+    eastings: Optional[int] = None
 
 # Model for the top-level JSON structure
 class PostcodeAPIResponse(BaseModel):
