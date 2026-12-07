@@ -101,26 +101,10 @@ public market reports built from `slot_history`. Definitions live in
   UI can show the snapshot date.
 - Venue rows also carry `address`, `website` (the booking platform's site), `min_price_per_hour`/`max_price_per_hour` (listed range), `avg_booked_price` (listed price of the hours actually booked) and `est_yearly_value` (28-day run-rate x 365/28, not seasonally adjusted); the summary carries market `est_yearly_value` and `avg_booked_price`. Heatmap cells include `booking_value` (average per occurrence) and `avg_price`.
 - `/insights/planning` adds `top_agents`, `courts_by_setting`, `approved_courts_by_year`, and per application `documents_url`, `decided_by`, `agent` and `applicant`. Agent and applicant are only set when the register names an organisation (`_organisation()`); private individuals are dropped, never republished.
-- Market and catchment reports include `opportunity`, a 0-100 heuristic for
-  comparing areas, not a forecast. Four components are clamped to 0-100 and
-  combined with fixed weights: supply gap (0.35) = 100 x (1 - courts per 100k
-  / 10); demand (0.25) = 100 x share of the next 7 days already booked;
-  occupancy headroom (0.20) = 100 x (1 - occupancy); price headroom (0.20) =
-  100 x (1 - area median price / London median price). The score is the
-  weighted mean rounded to an integer. If any input is missing, `score` is
-  null, `components` is empty and `reason` names what is missing. The market
-  basis is `{area} · all venues`; catchment uses `{radius} miles` and medians
-  across nearby venues.
-- Market and catchment reports include `capacity`, comparing observed public
-  courts with a target of one court per 10,000 people (10 per 100k):
-  `courts`, `target_courts`, `headroom_courts` (negative when observed supply
-  exceeds target), `saturation_pct` and `target_basis`. Target fields are null
-  when population is unknown.
 - Market and venue reports include `metric_definitions` with the label and
-  definition used by inline tooltips for `gbv`, `occupancy`, `revpah`,
-  `gbv_per_court` and `courts_per_100k`.
-- Venue rows carry `est_monthly_value_per_court` and its alias `gbv_per_court`
-  (the same computation), plus `est_monthly_value`, `revpah`, `occupancy` and
+  definition used by inline tooltips for `booking_value`, `occupancy`, `revpah`,
+  `booking_value_per_court` and `courts_per_100k`.
+- Venue rows carry `est_monthly_value_per_court`, plus `est_monthly_value`, `revpah`, `occupancy` and
   `courts`; catchment rows add `distance_miles`.
 - Venue reports add `timeline` (availability first tracked plus the first
   submitted and first approved planning application near the venue) and
@@ -159,9 +143,6 @@ public market reports built from `slot_history`. Definitions live in
   Irish pins return no small areas and `demographics.coverage` says why.
   Refresh both references with
   `python -m sportscanner.insights.refresh_demographics`.
-- `GET /insights/{sport}/constraints?latitude=...&longitude=...`: public government
-  Planning Data point intersections for green belt, flood risk, conservation areas
-  and Article 4 directions. England coverage; external failures return 503.
 - Planning keyword searches support all five sports. Results can include
   alterations and removals, so court mentions are not a confirmed opening pipeline.
 

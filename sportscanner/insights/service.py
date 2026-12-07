@@ -36,11 +36,9 @@ from sportscanner.insights.metrics import (
     RUN_RATE_DAYS,
     Tally,
     VenueStats,
-    capacity,
     hourly_profile,
     mean_or_none,
     median_or_none,
-    opportunity_score,
     venue_stats,
 )
 
@@ -306,27 +304,6 @@ def _round(value: Optional[float], digits: int = 2) -> Optional[float]:
     return round(value, digits) if value is not None else None
 
 
-def _opportunity(
-    *,
-    basis: str,
-    courts: Optional[int],
-    population: Optional[int],
-    forward_booked: Optional[float],
-    occupancy: Optional[float],
-    avg_price_per_hour: Optional[float],
-    reference_price_per_hour: Optional[float],
-) -> dict:
-    return opportunity_score(
-        courts_per_100k=(
-            courts / population * 100_000 if courts is not None and population else None
-        ),
-        forward_booked=forward_booked,
-        occupancy=occupancy,
-        avg_price_per_hour=avg_price_per_hour,
-        reference_price_per_hour=reference_price_per_hour,
-        basis=basis,
-    )
-
 
 def _venue_row(
     venue: dict, stats: Optional[VenueStats], borough: Optional[str], sport: str
@@ -366,7 +343,6 @@ def _venue_row(
             else None
         ),
         "est_monthly_value_per_court": _round(per_court, 0),
-        "gbv_per_court": _round(per_court, 0),
         "revpah": _round(s.realised.revpah),
         "observed_days": len(s.realised.days),
         "measured": s.realised.occupancy is not None,
@@ -602,16 +578,6 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
             if borough
             else london_population()
         )
-        report["capacity"] = capacity(None, local_population)
-        report["opportunity"] = _opportunity(
-            basis=f"{area_name} · all venues",
-            courts=None,
-            population=local_population,
-            forward_booked=None,
-            occupancy=None,
-            avg_price_per_hour=None,
-            reference_price_per_hour=None,
-        )
         report["metric_definitions"] = METRIC_DEFINITIONS
         return report
 
@@ -638,21 +604,6 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
     )
     density_courts = sum(r["courts"] or 0 for r in rows if r["borough"] in population)
     summary["courts_per_100k"] = _round(density_courts / local_population * 100_000)
-    reference_price = (
-        summary["median_price_per_hour"]
-        if not borough
-        else market_report(sport)["summary"].get("median_price_per_hour")
-    )
-    capacity_payload = capacity(density_courts, local_population)
-    opportunity = _opportunity(
-        basis=f"{area_name} · all venues",
-        courts=density_courts,
-        population=local_population,
-        forward_booked=summary["forward_booked"],
-        occupancy=summary["occupancy"],
-        avg_price_per_hour=summary["median_price_per_hour"],
-        reference_price_per_hour=reference_price,
-    )
     daily = defaultdict(Tally)
     for bucket in buckets:
         if bucket.realised and bucket.day < now.date():
@@ -664,8 +615,6 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
         "history_started": min(first_seen) if first_seen else None,
         "summary": summary,
         "area": {"name": area_name, "slug": borough},
-        "opportunity": opportunity,
-        "capacity": capacity_payload,
         "metric_definitions": METRIC_DEFINITIONS,
         "daily": [
             {

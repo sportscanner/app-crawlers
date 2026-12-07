@@ -46,7 +46,7 @@ def planning_applications(
     Without coordinates the summary covers London planning authorities, which
     is what the London market reports use. Supplying latitude and longitude
     searches the same UK-wide registers around that point, so a site outside
-    London still gets nearby applications and constraints.
+    London still gets nearby applications.
     """
     if topic not in PLANNING_TOPICS:
         raise HTTPException(
@@ -119,20 +119,6 @@ def catchment_report(
         request,
         _CACHE_HEADER,
     )
-
-
-@router.get("/{sport}/constraints")
-def site_constraints(
-    sport: SportscannerSupportedSports = Path(...),
-    latitude: float = Query(..., ge=49, le=61),
-    longitude: float = Query(..., ge=-8, le=2),
-):
-    try:
-        return planner.constraints(latitude, longitude)
-    except Exception:
-        raise HTTPException(
-            status_code=503, detail="Planning Data is temporarily unavailable"
-        )
 
 
 @router.get("/{sport}/venues/{composite_key}")

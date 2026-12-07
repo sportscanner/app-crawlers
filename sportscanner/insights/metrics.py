@@ -11,20 +11,6 @@ Definitions (kept in step with the methodology copy on the frontend):
   hire only, at listed prices, before any discounts. It is not revenue.
 - Peak = weekdays 07:00-09:00 and 17:00-22:00 plus all weekend hours, matching
   the convention other UK court market reports use so figures compare.
-
-Opportunity score (0-100) is a heuristic for comparing areas, not a forecast.
-Four components are scored 0-100 and combined with fixed weights:
-- supply_gap (0.35) = 100 x (1 - courts per 100k / 10), clamped to 0-100.
-- demand (0.25) = 100 x share of the next 7 days already booked, clamped.
-- occupancy (0.20) = 100 x (1 - occupancy), clamped. More spare capacity scores higher.
-- pricing (0.20) = 100 x (1 - area price / London median price), clamped.
-The score is the weighted mean, rounded to an integer. It is null with an empty
-component list and a reason when any input, or the price reference, is missing.
-Higher means more apparent scope for courts, demand or price headroom; it says
-nothing about profitability.
-
-Capacity compares observed public courts with a target of one court per 10,000
-people (10 per 100k). Headroom is negative when observed supply exceeds target.
 """
 
 from dataclasses import dataclass, field
@@ -45,18 +31,9 @@ MIN_PRICED_SHARE_FOR_VALUE = 0.8
 RUN_RATE_DAYS = 28
 _WEEKDAY_PEAK_HOURS = frozenset({7, 8, 17, 18, 19, 20, 21})
 
-TARGET_COURTS_PER_100K = 10.0
-COURTS_PER_PERSON_TARGET = 10_000
-CAPACITY_TARGET_BASIS = "1 court per 10,000 people"
-OPPORTUNITY_WEIGHTS = {
-    "supply_gap": 0.35,
-    "demand": 0.25,
-    "occupancy": 0.20,
-    "pricing": 0.20,
-}
 METRIC_DEFINITIONS = {
-    "gbv": {
-        "label": "Gross booking value",
+    "booking_value": {
+        "label": "Booking value",
         "definition": "Court hire at listed prices, including VAT, before platform commission.",
     },
     "occupancy": {
@@ -65,11 +42,11 @@ METRIC_DEFINITIONS = {
     },
     "revpah": {
         "label": "RevPAH",
-        "definition": "Gross booking value per available court-hour.",
+        "definition": "Booking value per available court-hour.",
     },
-    "gbv_per_court": {
-        "label": "GBV per court",
-        "definition": "Monthly gross booking value divided by courts.",
+    "booking_value_per_court": {
+        "label": "Booking value per court",
+        "definition": "Monthly booking value divided by courts.",
     },
     "courts_per_100k": {
         "label": "Courts per 100k",
@@ -106,102 +83,6 @@ def is_peak(dow: int, hour: int) -> bool:
 def _ratio(numerator: float, denominator: float) -> Optional[float]:
     return numerator / denominator if denominator > 0 else None
 
-
-def _clamp_score(value: float) -> float:
-    return max(0.0, min(100.0, value))
-
-
-def capacity(courts: Optional[float], population: Optional[int]) -> dict:
-    """Observed public courts against a population-based target.
-
-    Target = population / 10,000, which is 10 courts per 100,000 people.
-    Population-unknown responses leave the target, headroom and saturation null.
-    """
-    observed = int(round(courts)) if courts is not None else None
-    if not population or population <= 0:
-        return {
-            "courts": observed,
-            "target_courts": None,
-            "headroom_courts": None,
-            "saturation_pct": None,
-            "target_basis": CAPACITY_TARGET_BASIS,
-        }
-    target = population / COURTS_PER_PERSON_TARGET
-    target_courts = int(round(target))
-    return {
-        "courts": observed,
-        "target_courts": target_courts,
-        "headroom_courts": target_courts - observed if observed is not None else None,
-        "saturation_pct": round(observed / target * 100, 1) if observed is not None and target > 0 else None,
-        "target_basis": CAPACITY_TARGET_BASIS,
-    }
-
-
-def opportunity_score(
-    *,
-    courts_per_100k: Optional[float],
-    forward_booked: Optional[float],
-    occupancy: Optional[float],
-    avg_price_per_hour: Optional[float],
-    reference_price_per_hour: Optional[float],
-    basis: str,
-) -> dict:
-    """Explainable 0-100 opportunity heuristic for comparing areas.
-
-    Every input is a plain number from the report already being built; no
-    extra data is loaded. See the module docstring for the formula. Missing
-    inputs return a null score, no components and a reason instead of a
-    partial score that would look more certain than the data supports.
-    """
-    missing = []
-    if courts_per_100k is None:
-        missing.append("courts per 100k")
-    if forward_booked is None:
-        missing.append("forward bookings")
-    if occupancy is None:
-        missing.append("occupancy")
-    if avg_price_per_hour is None:
-        missing.append("price per hour")
-    if reference_price_per_hour is None or reference_price_per_hour <= 0:
-        missing.append("a London median price")
-    if missing:
-        return {
-            "score": None,
-            "basis": basis,
-            "components": [],
-            "reason": f"Not enough data for {', '.join(missing)}.",
-        }
-
-    raw = {
-        "supply_gap": _clamp_score(100 * (1 - courts_per_100k / TARGET_COURTS_PER_100K)),
-        "demand": _clamp_score(100 * forward_booked),
-        "occupancy": _clamp_score(100 * (1 - occupancy)),
-        "pricing": _clamp_score(100 * (1 - avg_price_per_hour / reference_price_per_hour)),
-    }
-    details = {
-        "supply_gap": f"{courts_per_100k:.1f} courts per 100k vs a {TARGET_COURTS_PER_100K:.0f} per 100k target",
-        "demand": f"{forward_booked:.0%} of the next 7 days already booked",
-        "occupancy": f"{occupancy:.0%} of realised court-hours booked",
-        "pricing": f"£{avg_price_per_hour:.2f}/hr vs a London median of £{reference_price_per_hour:.2f}/hr",
-    }
-    labels = {
-        "supply_gap": "Supply gap",
-        "demand": "Demand",
-        "occupancy": "Occupancy headroom",
-        "pricing": "Price headroom",
-    }
-    components = [
-        {
-            "key": key,
-            "label": labels[key],
-            "score": int(round(raw[key])),
-            "weight": weight,
-            "detail": details[key],
-        }
-        for key, weight in OPPORTUNITY_WEIGHTS.items()
-    ]
-    score = int(round(sum(raw[key] * weight for key, weight in OPPORTUNITY_WEIGHTS.items())))
-    return {"score": score, "basis": basis, "components": components}
 
 
 @dataclass
