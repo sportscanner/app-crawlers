@@ -11274,9 +11274,9 @@
         "slug": "daisy-bank-hall",
         "location": {
           "postcode": "S33 7ZQ",
-          "address": "Daisy Bank Road, Nantwich, S33 7ZQ",
-          "latitude": 53.3961042,
-          "longitude": -1.8615333
+          "address": "Edale, Hope Valley, Derbyshire, S33 7ZQ",
+          "latitude": 53.36412,
+          "longitude": -1.815036
         },
         "sports": [
           "padel"
@@ -15834,9 +15834,9 @@
         "slug": "pjspadelclubrutland",
         "location": {
           "postcode": "LE15 8HX",
-          "address": "Oakham, LE15 8HX",
-          "latitude": 52.591239044813356,
-          "longitude": -0.607733402891653
+          "address": "Gunthorpe Hall, Uppingham Road, Gunthorpe, Oakham, LE15 8HX",
+          "latitude": 52.642214,
+          "longitude": -0.716671
         },
         "sports": [
           "padel"
