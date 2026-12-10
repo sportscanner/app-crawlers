@@ -85,6 +85,7 @@ class UnifiedParserSchema:
 - **GET /search/{sport}**: Main search endpoint with postcode/distance filtering
 - **GET /venues/near**: Find venues within radius of postcode
 - **GET /venues/**: List all venues
+- **GET /demand/{sport}/{composite_key}**: Weekly sell-out forecast grid for a venue (search results also carry a per-slot `demand` object; see `docs/demand-forecast.md`)
 - **POST /notifications/**: User notification system
 
 #### Search Flow:

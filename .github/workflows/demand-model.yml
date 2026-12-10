@@ -1,0 +1,43 @@
+name: Rebuild Demand Model
+
+# Nightly build of slot_demand_profile (sell-out chance per venue, weekday and
+# hour) from slot_history. Runs here, not in the API: the API box has 512MB and
+# the model is a handful of heavy SQL aggregates. See docs/demand-forecast.md.
+#
+# Writes only slot_demand_profile and demand_model_run, replacing one sport at a
+# time in a single transaction, so search never sees a half-built sport.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "40 3 * * *"
+
+jobs:
+  build:
+    name: "demand model"
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: demand-model
+      cancel-in-progress: false
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Docker and log in to GitHub Container Registry
+        run: |
+          echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Create .env file from secret
+        run: |
+          echo "${{ secrets.ENV_FILE_CONTENT }}" > .env
+
+      - name: Run demand model build
+        run: |
+          docker run --rm --platform=linux/amd64 --network=host --env-file .env \
+            -e DB_POOL_SIZE=1 \
+            -e DB_MAX_OVERFLOW=0 \
+            ghcr.io/sportscanner/app-crawlers:latest \
+            python -m sportscanner.demand.refresh

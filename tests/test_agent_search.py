@@ -34,9 +34,11 @@ def test_mcp_and_rest_share_court_filters_and_response(monkeypatch, sport):
         {"date": "Sun, Oct 18", "distance": 1.5, "price": "£10", "availability": []}
     ]
     monkeypatch.setattr(endpoints, "get_venues_near_postcode", nearby)
+    # No profile database in this test; demand lookup is covered in tests/demand.
+    monkeypatch.setattr(endpoints, "build_demand_lookup", lambda *_: None)
     monkeypatch.setattr(endpoints.db, "get_all_rows", rows)
     monkeypatch.setattr(
-        endpoints, "sort_and_format_grouped_slots_for_ui", lambda *_: result
+        endpoints, "sort_and_format_grouped_slots_for_ui", lambda *_, **__: result
     )
     app = FastAPI()
     app.include_router(endpoints.router, prefix="/search")

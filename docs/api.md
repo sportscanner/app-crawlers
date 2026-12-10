@@ -63,6 +63,51 @@ Three things dominated search latency, all fixed:
 Database round trips per search: 3 on a cold process, 1 once venue metadata is
 cached, 0 on a response cache hit.
 
+## Demand forecast
+
+Every availability entry in `POST /search/{sport}` and every row from
+`POST /search/{sport}/{composite_key}` carries a `demand` object, or `null` when
+the venue and hour have no forecast. Shape:
+
+```json
+{
+  "level": "high",
+  "sellOutChance": 0.84,
+  "nextHourChance": null,
+  "typicalSellOutLeadMinutes": null,
+  "basis": "history",
+  "samples": 11
+}
+```
+
+- `level`: `high` (chance >= 0.6), `medium` (>= 0.35) or `low`.
+- `sellOutChance`: calibrated chance a slot at this venue, weekday and hour
+  books out before it starts. With `basis: "timing"` it is conditional on the
+  slot still being free this far ahead.
+- `nextHourChance`: chance it goes within the next hour. Only for `timing`.
+- `typicalSellOutLeadMinutes`: typical time before start that these slots go.
+- `samples`: effective number of past slots behind the estimate.
+
+`GET /demand/{sport}/{composite_key}` (`api/routers/demand`) returns the whole
+weekly grid for a venue:
+
+```json
+{
+  "sport": "badminton",
+  "compositeKey": "f12de0db",
+  "updatedAt": "2026-12-10T11:26:31",
+  "grid": [{"dow": 5, "hour": 18, "sellOutChance": 0.84, "level": "high", "samples": 11}],
+  "typicalSellOutLeadMinutes": null
+}
+```
+
+`dow` is ISO (1 = Monday). `level` is `null` where there is too little history.
+Unknown venue is a 404, a venue with no forecast an empty `grid`. Both read only
+`slot_demand_profile` through `sportscanner/demand/serve.py`, which caches rows
+in process for 10 minutes and returns nothing (never an error) if the table is
+missing. Search stays at one extra indexed query at most. See
+`docs/demand-forecast.md`.
+
 ## Insights
 
 `/insights/*` (`api/routers/insights`, logic in `sportscanner/insights/`) serves
