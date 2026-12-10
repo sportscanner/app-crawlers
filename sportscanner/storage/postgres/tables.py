@@ -223,6 +223,14 @@ class SlotHistory(SQLModel, table=True):
     first_seen: datetime
     last_seen: datetime
     observations: int = 1
+    # Sell-out timing (demand forecast). `last_available_at` is the last run that
+    # saw spaces > 0; `sold_out_at` is the run that first saw an available slot
+    # at 0 (so the true sell-out lies between the two). Cleared if the slot
+    # reopens (a cancellation), which bumps `reopened`. Slots first seen at 0
+    # never get a `sold_out_at`: the transition was not observed.
+    last_available_at: Optional[datetime] = None
+    sold_out_at: Optional[datetime] = None
+    reopened: int = Field(default=0, sa_column_kwargs={"server_default": "0"})
 
     __tablename__ = "slot_history"
     __table_args__ = {"schema": "public"}

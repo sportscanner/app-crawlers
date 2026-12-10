@@ -514,6 +514,14 @@ def ensure_slot_history_table(engine):
                     "ALTER TABLE public.slot_history "
                     "ADD COLUMN IF NOT EXISTS spaces_unit varchar(8) NOT NULL DEFAULT 'court'"
                 ))
+                # Sell-out timing columns (demand forecast). Additive, nullable
+                # or defaulted, so old rows and old code keep working.
+                conn.execute(text(
+                    "ALTER TABLE public.slot_history "
+                    "ADD COLUMN IF NOT EXISTS last_available_at timestamp, "
+                    "ADD COLUMN IF NOT EXISTS sold_out_at timestamp, "
+                    "ADD COLUMN IF NOT EXISTS reopened integer NOT NULL DEFAULT 0"
+                ))
                 conn.execute(text(
                     "CREATE INDEX IF NOT EXISTS ix_slot_history_sport_starts_at "
                     "ON public.slot_history (sport, starts_at)"
@@ -567,7 +575,8 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
         INSERT INTO public.slot_history AS h (
             sport, composite_key, date, starting_time, ending_time, starts_at,
             duration_min, price, price_gbp, first_spaces, last_spaces, max_spaces,
-            spaces_unit, capacity, indoor, first_seen, last_seen, observations
+            spaces_unit, capacity, indoor, first_seen, last_seen, observations,
+            last_available_at, sold_out_at, reopened
         )
         SELECT
             :sport, composite_key, date, starting_time, ending_time,
@@ -579,7 +588,9 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
             CASE WHEN price ~ '^[£ ]*[0-9]+([.][0-9]+)?[ ]*$'
                  THEN regexp_replace(price, '[£ ]', '', 'g')::numeric END,
             spaces, spaces, spaces, spaces_unit, capacity, {indoor_expr},
-            :now_london, :now_london, 1
+            :now_london, :now_london, 1,
+            -- Timing: a slot first seen at 0 was never observed selling out.
+            CASE WHEN spaces > 0 THEN CAST(:now_london AS timestamp) END, NULL, 0
         FROM public.{sport}
         WHERE last_refreshed >= :refreshed_since
           AND (date + starting_time) > :now_london
@@ -596,7 +607,18 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
             capacity = COALESCE(EXCLUDED.capacity, h.capacity),
             indoor = COALESCE(EXCLUDED.indoor, h.indoor),
             last_seen = EXCLUDED.last_seen,
-            observations = h.observations + 1
+            observations = h.observations + 1,
+            -- Timing. Every expression below reads the OLD row (h.*), because
+            -- ON CONFLICT DO UPDATE evaluates all SET expressions against the
+            -- pre-update row, regardless of the order of the assignments.
+            last_available_at = CASE WHEN EXCLUDED.last_spaces > 0
+                                     THEN EXCLUDED.last_seen ELSE h.last_available_at END,
+            sold_out_at = CASE WHEN EXCLUDED.last_spaces > 0 THEN NULL
+                               WHEN h.last_spaces > 0 THEN EXCLUDED.last_seen
+                               ELSE h.sold_out_at END,
+            reopened = CASE WHEN EXCLUDED.last_spaces > 0 AND h.last_spaces = 0
+                                 AND h.sold_out_at IS NOT NULL
+                            THEN h.reopened + 1 ELSE h.reopened END
     """)
     retention = text(
         "DELETE FROM public.slot_history WHERE sport = :sport AND starts_at < :cutoff"
