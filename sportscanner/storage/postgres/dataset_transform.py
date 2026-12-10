@@ -83,8 +83,13 @@ def group_slots_by_attributes(slots, attributes):
 
 
 def sort_and_format_grouped_slots_for_ui(
-        grouped_slots, distance_from_venues_reference, venue_lookup=None
+        grouped_slots, distance_from_venues_reference, venue_lookup=None,
+        demand_lookup=None,
         ) -> List[dict]:
+    """`demand_lookup(composite_key, starts_at) -> dict | None` adds a sell-out
+    forecast to each availability entry (see `sportscanner.demand.serve`). It is
+    passed in already loaded so no per-item queries happen here; without one
+    every entry carries `"demand": None`."""
     processed_slots: List = []
     # Was called once per group inside the loop below: a full `SELECT * FROM
     # sportsvenue` re-run for every distinct (venue, date) result, dominating
@@ -126,6 +131,13 @@ def sort_and_format_grouped_slots_for_ui(
                     # getattr's default covers that) and for padel/tennis/
                     # pickleball rows the crawler hasn't determined yet.
                     "indoor": getattr(x, "indoor", None),
+                    "demand": (
+                        demand_lookup(
+                            x.composite_key, datetime.combine(x.date, x.starting_time)
+                        )
+                        if demand_lookup
+                        else None
+                    ),
                 }
             )
 

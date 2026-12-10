@@ -23,6 +23,7 @@ from sportscanner.api.routers.venues.endpoints import router as VenuesRouter
 from sportscanner.api.routers.games.endpoints import router as GamesRouter
 from sportscanner.api.routers.health.endpoints import router as HealthRouter
 from sportscanner.api.routers.insights.endpoints import router as InsightsRouter
+from sportscanner.api.routers.demand.endpoints import router as DemandRouter
 from sportscanner.api.routers.notifications.endpoints import (
     router as NotificationsRouter,
 )
@@ -185,6 +186,8 @@ app.include_router(router=VenuesRouter, prefix="/venues", tags=["Venues"])
 app.include_router(router=GamesRouter, prefix="/games", tags=["Games"])
 
 app.include_router(router=InsightsRouter, prefix="/insights", tags=["Insights"])
+
+app.include_router(router=DemandRouter, prefix="/demand", tags=["Demand"])
 
 app.include_router(
     router=GeolocationRouter, prefix="/geolocation", tags=["Geolocation"]

@@ -3,6 +3,7 @@ import json
 from datetime import date, datetime, time
 from typing import List, Optional
 
+from fastapi.encoders import jsonable_encoder
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Path
 from rich import print
 from starlette import status
@@ -36,6 +37,7 @@ from sportscanner.storage.postgres.dataset_transform import (
     group_slots_by_attributes,
     sort_and_format_grouped_slots_for_ui,
 )
+from sportscanner.demand.serve import build_demand_lookup
 from sportscanner.variables import settings
 
 router = APIRouter()
@@ -227,7 +229,11 @@ def _build_search_response(
         slots, attributes=("composite_key", "date")
     )
     formatted = sort_and_format_grouped_slots_for_ui(
-        grouped_slots, distance_from_venues_reference
+        grouped_slots,
+        distance_from_venues_reference,
+        demand_lookup=build_demand_lookup(
+            query_table.__tablename__, composite_keys, search_date
+        ),
     )
     return _sort_response(formatted, sort_by)
 
@@ -341,7 +347,7 @@ def search_venue_courts(
 
     # `def` (not `async def`) so FastAPI runs this blocking query in its
     # threadpool instead of on the event loop.
-    return db.get_all_rows(
+    rows = db.get_all_rows(
         db.engine,
         None,
         db.select(queryTable)
@@ -350,3 +356,15 @@ def search_venue_courts(
         .where(queryTable.date == date)
         .where(queryTable.starts_at > current_timestamp),
     )
+    # Additive: every existing column is kept, `demand` is the sell-out forecast
+    # (null when the venue/hour has no profile).
+    lookup = build_demand_lookup(sport.value, [composite_key], date)
+    return [
+        {
+            **jsonable_encoder(row),
+            "demand": lookup(
+                row.composite_key, datetime.combine(row.date, row.starting_time)
+            ),
+        }
+        for row in rows
+    ]
