@@ -43,14 +43,26 @@ def test_calibration_is_monotone_and_fixes_over_prediction():
 def test_pav_pools_a_non_monotone_pair():
     groups = [(0.15, 100, 40), (0.25, 100, 20)]
     points = fit_calibration(bin_stats(groups))
-    assert points[1][1] == pytest.approx(0.3)
-    assert points[2][1] == pytest.approx(0.3)
+    assert [y for _x, y in points] == pytest.approx([0.3, 0.3])
 
 
-def test_thin_bins_stay_at_identity():
+def test_thin_bin_without_evidence_shrinks_toward_its_mean_score():
     points = fit_calibration(bin_stats([(0.42, 10, 9)]))
-    assert dict(points)[0.45] == pytest.approx(0.42)  # not the noisy 0.9
-    assert dict(points)[0.95] == pytest.approx(0.95)  # empty bin: its centre
+    assert len(points) == 1
+    assert points[0][0] == pytest.approx(0.42)
+    assert points[0][1] == pytest.approx((9 + 50 * 0.42) / 60)  # not the noisy 0.9
+
+
+def test_thin_top_bins_carry_the_last_well_sampled_bins_error():
+    # Over-predicting sport: the 0.7 bin is well sampled at 0.54, the top bins
+    # are thin. They must not snap back to their raw ~0.86 / 0.95 scores.
+    groups = [(0.75, 67, 36), (0.86, 28, 16), (0.95, 23, 17)]
+    points = dict(fit_calibration(bin_stats(groups), min_samples=50))
+    assert points[0.75] == pytest.approx(36 / 67)
+    # Shrunk toward raw score minus the 0.75 bin's error (~0.21), not raw.
+    assert 0.55 < points[0.86] < 0.7
+    assert 0.6 < points[0.95] < 0.8
+    assert points[0.75] <= points[0.86] <= points[0.95]
 
 
 def test_interpolation_and_clamping():

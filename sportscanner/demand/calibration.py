@@ -66,23 +66,27 @@ def _pool_adjacent_violators(ys: List[float], ws: List[float]) -> List[float]:
 def fit_calibration(bins: Sequence[Dict], min_samples: int = MIN_BIN_SAMPLES) -> Points:
     """Monotone map from raw score to observed sell-out rate.
 
-    One point per bin at its centre. A bin with at least `min_samples` slots
-    maps to its observed rate; a thinner bin stays at its mean score (identity),
-    and an empty bin at its centre. Pool-adjacent-violators then makes the
-    curve non-decreasing, weighting each bin by its slot count.
+    One point per non-empty bin, at its mean score. A bin with at least `min_samples` slots
+    maps to its observed rate. A thinner bin is shrunk toward its mean score
+    corrected by the error of the nearest well-sampled bin below it, so a handful of top-scoring slots cannot drag the curve back to the
+    raw, uncalibrated score. Pool-adjacent-violators then makes the curve
+    non-decreasing, weighting each bin by its slot count. Empty bins add no
+    point; interpolation bridges them.
     """
     xs, ys, ws = [], [], []
+    offset = 0.0  # observed minus predicted rate in the last bin with enough samples
     for b in bins:
-        centre = (b["lo"] + b["hi"]) / 2
+        if not b["n"]:
+            continue
         if b["n"] >= min_samples:
             y = b["actual"]
-        elif b["n"] > 0:
-            y = b["mean_pred"]
+            offset = b["actual"] - b["mean_pred"]
         else:
-            y = centre
-        xs.append(centre)
+            prior = min(max(b["mean_pred"] + offset, P_FLOOR), P_CEIL)
+            y = (b["sold"] + min_samples * prior) / (b["n"] + min_samples)
+        xs.append(b["mean_pred"])
         ys.append(y)
-        ws.append(max(b["n"], 1.0))
+        ws.append(b["n"])
     ys = _pool_adjacent_violators(ys, ws)
     return list(zip(xs, ys))
 

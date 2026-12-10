@@ -303,8 +303,8 @@ def build_sport(conn, sport: str, now: datetime) -> Optional[dict]:
             "brier_raw": brier(groups),
             "brier_calibrated": brier(groups, lambda p: apply_calibration(points, p)),
         }
-    for b, (_x, y) in zip(bins, points):
-        b["calibrated"] = y
+    for b in bins:
+        b["calibrated"] = apply_calibration(points, b["mean_pred"]) if b["n"] else None
 
     venue_groups, sport_groups, timed = fetch_timing(conn, sport, now)
     updated_at = now
@@ -331,7 +331,7 @@ def build_sport(conn, sport: str, now: datetime) -> Optional[dict]:
             "lo": b["lo"], "hi": b["hi"], "n": int(b["n"]),
             "mean_pred": None if b["mean_pred"] is None else round(b["mean_pred"], 4),
             "actual": None if b["actual"] is None else round(b["actual"], 4),
-            "calibrated": round(b["calibrated"], 4),
+            "calibrated": round(b["calibrated"], 4) if b["calibrated"] is not None else None,
         }
         for b in bins
     ]
@@ -357,7 +357,8 @@ def print_report(sport: str, result: dict) -> None:
     for b in run["calibration"]:
         mp = "-" if b["mean_pred"] is None else f"{b['mean_pred']:.3f}"
         ac = "-" if b["actual"] is None else f"{b['actual']:.3f}"
-        print(f"   {b['lo']:.1f}-{b['hi']:.1f}  {b['n']:>8}   {mp:>8}   {ac:>7}   {b['calibrated']:>9.3f}")
+        cal = "-" if b["calibrated"] is None else f"{b['calibrated']:.3f}"
+        print(f"   {b['lo']:.1f}-{b['hi']:.1f}  {b['n']:>8}   {mp:>8}   {ac:>7}   {cal:>9}")
 
     def fmt(v):
         return "n/a" if v is None else f"{v:.5f}"
