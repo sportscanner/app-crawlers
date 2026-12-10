@@ -51,6 +51,10 @@ class LeisureHubBadmintonCrawler(BaseCrawler):
     # shared client's 10s read timeout is sized for providers that answer in
     # milliseconds, so it drops that tenant's venues for the whole run.
     request_timeout_seconds: float = 45.0
+    # A cold tenant is slow to answer, not slow to accept the connection. A
+    # tenant that drops the connection (Durham refuses GitHub runner IPs) must
+    # fail fast instead of holding a concurrency slot for the full 45s.
+    connect_timeout_seconds: float = 10.0
 
     def __init__(self):
         super().__init__(
@@ -72,7 +76,11 @@ class LeisureHubBadmintonCrawler(BaseCrawler):
         attempts = max(1, self.retry_5xx_attempts + 1)
         for attempt in range(attempts):
             response = await client.get(
-                url, headers=headers, timeout=self.request_timeout_seconds
+                url,
+                headers=headers,
+                timeout=httpx.Timeout(
+                    self.request_timeout_seconds, connect=self.connect_timeout_seconds
+                ),
             )
             if 500 <= response.status_code < 600 and attempt < attempts - 1:
                 await asyncio.sleep(self.retry_5xx_backoff_seconds * (attempt + 1))

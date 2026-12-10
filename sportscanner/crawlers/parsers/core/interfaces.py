@@ -2,7 +2,8 @@ import asyncio
 import itertools
 from abc import ABC, abstractmethod
 from datetime import date
-from typing import Any, Coroutine, List, Optional, Tuple
+from typing import Any, Coroutine, Dict, List, Optional, Tuple
+from urllib.parse import urlsplit
 
 import httpx
 from sqlalchemy import any_
@@ -66,6 +67,34 @@ class _CircuitBreaker:
             self.tripped = True
 
 
+# A host whose first requests all fail at the connection level (an origin that
+# drops datacenter IPs, or is down) is skipped for the rest of the run.
+HOST_BREAKER_MIN_SAMPLE = 4
+HOST_BREAKER_FAILURE_RATE = 0.75
+
+
+class _BreakerPair:
+    """Records one outcome against both the provider-wide and the per-host
+    breaker, and logs once when the host breaker trips."""
+
+    def __init__(self, provider: Optional[_CircuitBreaker], host: _CircuitBreaker, host_name: str):
+        self.provider = provider
+        self.host = host
+        self.host_name = host_name
+
+    def record(self, failed: bool) -> None:
+        if self.provider is not None:
+            self.provider.record(failed)
+        was_tripped = self.host.tripped
+        self.host.record(failed)
+        if self.host.tripped and not was_tripped:
+            logging.warning(
+                f"{self.host_name}: host circuit breaker tripped "
+                f"({self.host.failures}/{self.host.completed} requests failed) "
+                f"- skipping its remaining requests this run"
+            )
+
+
 # Strategy Interfaces
 class AbstractRequestStrategy(ABC):
     """
@@ -122,6 +151,12 @@ class BaseCrawler(ABC):
         # BaseCrawler subclass instance is created per pipeline run, so this never
         # carries state across runs).
         self._circuit_breaker: Optional[_CircuitBreaker] = None
+        # One breaker per origin host, also reset per run. A multi-tenant crawler
+        # (Leisure Hub serves several councils from one class) can have a single
+        # tenant that is unreachable while the others answer: the provider-wide
+        # breaker never reaches its failure rate, so without this every request
+        # to the dead host waits out its full timeout and the run overruns.
+        self._host_breakers: Dict[str, _CircuitBreaker] = {}
 
     # Providers whose origin intermittently 500s on an otherwise valid request
     # (Gladstone Go tenants) can opt into a couple of retries. Default: none.
@@ -190,6 +225,19 @@ class BaseCrawler(ABC):
         breaker = self._circuit_breaker
         if breaker is not None and breaker.tripped:
             return []
+        host = urlsplit(request_details.url).netloc
+        host_breakers = getattr(self, "_host_breakers", None)
+        if host_breakers is None:  # subclass that skipped BaseCrawler.__init__
+            host_breakers = self._host_breakers = {}
+        host_breaker = host_breakers.get(host)
+        if host_breaker is None:
+            host_breaker = host_breakers[host] = _CircuitBreaker(
+                min_sample=HOST_BREAKER_MIN_SAMPLE,
+                failure_rate_threshold=HOST_BREAKER_FAILURE_RATE,
+            )
+        if host_breaker.tripped:
+            return []
+        breaker = _BreakerPair(breaker, host_breaker, host)
 
         urls_to_try = [request_details.url] + (request_details.fallback_urls or [])
         # Parallel to `urls_to_try` by index: which booking_url to stamp onto the
@@ -315,6 +363,7 @@ class BaseCrawler(ABC):
         # of this provider's requests are in flight at once to smooth that out.
         semaphore = asyncio.Semaphore(settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER)
         self._circuit_breaker = _CircuitBreaker()
+        self._host_breakers = {}
 
         async def _bounded(
                 task: Coroutine[Any, Any, List[UnifiedParserSchema]]
