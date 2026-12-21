@@ -182,6 +182,12 @@ class BaseCrawler(ABC):
         """Result to emit when a response is fetched OK but has no slots."""
         return []
 
+    # A 429 means "slow down", not "no courts". Better allows 3,000 requests a
+    # minute per address and says so in X-RateLimit-Limit.
+    retry_429_attempts: int = 3
+    retry_429_default_seconds: float = 20.0
+    retry_429_max_seconds: float = 65.0
+
     # -------------------------------------------------------------- fetch loop
     async def _get_with_5xx_retry(
         self,
@@ -189,15 +195,29 @@ class BaseCrawler(ABC):
         url: str,
         headers,
     ) -> httpx.Response:
-        """GET once, retrying only 5xx responses (opt-in per provider).
+        """GET once, waiting out 429s and retrying 5xx responses (opt-in per
+        provider).
 
-        4xx responses are returned immediately so the existing fallback-url
+        Other 4xx responses are returned immediately so the existing fallback-url
         handling still sees them. Connection-level errors are already retried
         inside the httpx client.
         """
         attempts = max(1, self.retry_5xx_attempts + 1)
         for attempt in range(attempts):
             response = await client.get(url, headers=headers)
+            for _ in range(self.retry_429_attempts):
+                if response.status_code != 429:
+                    break
+                retry_after = response.headers.get("Retry-After", "")
+                await asyncio.sleep(
+                    min(
+                        float(retry_after)
+                        if retry_after.isdigit()
+                        else self.retry_429_default_seconds,
+                        self.retry_429_max_seconds,
+                    )
+                )
+                response = await client.get(url, headers=headers)
             if 500 <= response.status_code < 600 and attempt < attempts - 1:
                 await asyncio.sleep(self.retry_5xx_backoff_seconds * (attempt + 1))
                 continue
@@ -291,6 +311,11 @@ class BaseCrawler(ABC):
                 return parser.parse(raw_data_obj)
             except httpx.HTTPStatusError as e:
                 last_http_error = e
+                if e.response.status_code == 429:
+                    # Still limited after waiting. Another URL on the same host
+                    # would only add to it, and this must not pass for "no data".
+                    saw_client_error = False
+                    break
                 if 400 <= e.response.status_code < 500:
                     saw_client_error = True
                 continue  # try next fallback URL variant, if any

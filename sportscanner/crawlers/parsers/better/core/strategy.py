@@ -4,7 +4,8 @@ from sqlalchemy import text
 from sportscanner.crawlers.parsers.core.schemas import RawResponseData, RequestDetailsWithMetadata
 from sportscanner.crawlers.parsers.core.interfaces import AbstractResponseParserStrategy, BaseCrawler
 from datetime import date, datetime
-from typing import Any, List
+import asyncio
+from typing import Any, Dict, List, Set, Tuple
 from sportscanner.crawlers.helpers import override
 
 from sportscanner.logger import logging
@@ -28,22 +29,31 @@ _CATEGORY_TO_TABLE = {
 
 
 def populate_blank_response_for_upserts(
-        category: str, composite_key: str, search_date: date
+        category: str, venue_dates: Set[Tuple[str, date]]
 ) -> List[UnifiedParserSchema]:
-    """Re-emit a venue/date's existing DB rows as zeroed-out (spaces=0) slots.
+    """Re-emit the existing DB rows of these (composite_key, date) pairs as
+    zeroed-out (spaces=0) slots.
 
     Better/GLL returns a 200 with no `data` when a previously-listed activity is
     withdrawn. Rather than leaving stale availability in the master table, we
     reload those same slots with spaces=0 so the upsert marks them unavailable.
+
+    One query for the whole crawl. Hundreds of requests per run come back empty,
+    and one query each used to take most of the pipeline's time.
     """
+    if not venue_dates:
+        return []
     table_name = _CATEGORY_TO_TABLE.get(category.lower())
     if table_name is None:
         logging.error(f"No master table mapped for category '{category}'; skipping blanks")
         return []
     clause = text(
         f"SELECT * FROM {table_name} t1 "
-        f"WHERE t1.composite_key = :composite_key AND t1.date = :search_date"
-    ).bindparams(composite_key=composite_key, search_date=search_date)
+        f"WHERE t1.composite_key = ANY(:composite_keys) AND t1.date = ANY(:dates)"
+    ).bindparams(
+        composite_keys=sorted({key for key, _ in venue_dates}),
+        dates=sorted({day for _, day in venue_dates}),
+    )
     rows = db.get_all_rows(db.engine, None, clause)
     return [
         UnifiedParserSchema(
@@ -58,6 +68,7 @@ def populate_blank_response_for_upserts(
             booking_url=None,
         )
         for row in rows
+        if (row.composite_key, row.date) in venue_dates
     ]
 
 
@@ -172,11 +183,20 @@ class BetterStyleCrawler(BaseCrawler):
 
     @override
     def _on_empty_response(self, request_details: RequestDetailsWithMetadata) -> List[UnifiedParserSchema]:
-        logging.debug(
-            f"No 'data' field in API response for {request_details.url} - populating blanks for upserts"
+        metadata = request_details.metadata
+        self._emptied.setdefault(metadata.category, set()).add(
+            (metadata.sportsCentre.composite_key, metadata.date)
         )
-        return populate_blank_response_for_upserts(
-            category=request_details.metadata.category,
-            composite_key=request_details.metadata.sportsCentre.composite_key,
-            search_date=request_details.metadata.date,
-        )
+        return []
+
+    @override
+    async def _send_concurrent_requests(self, parameter_sets) -> List[UnifiedParserSchema]:
+        self._emptied: Dict[str, Set[Tuple[str, date]]] = {}
+        slots = await super()._send_concurrent_requests(parameter_sets)
+        for category, venue_dates in self._emptied.items():
+            slots.extend(
+                await asyncio.to_thread(
+                    populate_blank_response_for_upserts, category, venue_dates
+                )
+            )
+        return slots

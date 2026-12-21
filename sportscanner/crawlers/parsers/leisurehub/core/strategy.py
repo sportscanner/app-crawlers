@@ -22,6 +22,7 @@ WAF, so the shared httpx fetch loop is used unchanged.
 import re
 from datetime import date, datetime
 from typing import List, Optional
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 
@@ -39,7 +40,10 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RequestDetailsWithMetadata,
     UnifiedParserSchema,
 )
-from sportscanner.crawlers.parsers.leisurehub.core.sites import LEISURE_HUB_SITES
+from sportscanner.crawlers.parsers.leisurehub.core.sites import (
+    LEISURE_HUB_SITES,
+    UNREACHABLE_HOSTS,
+)
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -88,6 +92,8 @@ class LeisureHubBadmintonRequestStrategy(AbstractRequestStrategy):
             )
             return []
         base_url = site["base_url"].rstrip("/")
+        if urlsplit(base_url).netloc in UNREACHABLE_HOSTS:
+            return []
         formatted_date: str = fetch_date.strftime("%Y/%m/%d")
         url = (
             f"{base_url}/api/Sites/{site['site_id']}/Timetables/ActivityBookings"
