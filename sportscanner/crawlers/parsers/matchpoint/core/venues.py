@@ -30,6 +30,10 @@ MATCHPOINT_TENANTS: Dict[str, MatchpointTenant] = {
         "host": "stratfordpadelclub.matchpoint.com.es",
         "grid_id": 4,
     },
+    "sevenoaks-padel": {
+        "host": "sevenoakspadelclub-gb.matchpoint.com.es",
+        "grid_id": 4,
+    },
     "the-heron-padel-club": {
         "host": "theheronpadelclub-gb.matchpoint.com.es",
         "grid_id": 4,

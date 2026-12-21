@@ -371,9 +371,9 @@ order — later steps assume earlier ones are done.
 - **Do not** run `load_sports_centre_mappings()` / `initialize_db_and_tables()`
   against prod — it uses raw `session.add()` with no upsert handling and is
   not safe against a non-empty `sportsvenue` table.
-- Instead, `INSERT` the venue row(s) directly into prod `sportsvenue`,
-  matching the exact `composite_key` your `venues.json` entry computes to,
-  including `srid = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)`.
+- Instead, run `python scripts/sync_venues.py` with the production settings. It
+  lists the venues and sports missing from `sportsvenue`; `--apply` writes them.
+  It never deletes anything. Run it after the new code is deployed.
 
 ### 6. Verify live, twice
 - **Locally first**: run the real `coroutines()` entry point directly

@@ -1,7 +1,8 @@
 # Places Leisure
 
-57 centres, `https://www.placesleisure.org`. Badminton (57 centres), pickleball
-(47). No padel anywhere in the operator's estate.
+59 centres, `https://www.placesleisure.org`. Badminton (57 centres), pickleball
+(47), squash (22, added December 2026). Battersea Sports Centre has one padel court
+(activity group `PADELTENNIS`), which is not crawled.
 Code: `sportscanner/crawlers/parsers/placesleisure/`.
 Added July 2026 with 8 London centres, expanded UK-wide in December 2026.
 
@@ -93,9 +94,6 @@ confirmed by checking each candidate centre page directly for
 | Tooting Leisure Centre | Wandsworth | 15 | yes | yes |
 | Wandle Recreation Centre | Wandsworth | 16 | yes | yes |
 
-Also found (not implemented, outside this platform's badminton/pickleball/padel
-scope): Balham Leisure Centre and Tolworth Recreation Centre offer squash.
-
 Places Leisure has no venues at all in Richmond upon Thames, Hounslow,
 Sutton, Lewisham, or Bromley - checked the full centre list
 (`/umbraco/api/centre/search`), this operator simply doesn't have a presence
@@ -109,11 +107,10 @@ API, so the London eight became 57 crawled centres: 57 with badminton, 47 with
 pickleball, 49 of them new and all outside the original London boroughs
 (Northumberland, Berkshire, Hampshire, Kent, Sussex, Derbyshire, Rotherham,
 Buckinghamshire, Suffolk, Somerset, Dorset, Lincolnshire, West Midlands). The
-estate also has squash and tennis courts at many centres; those sports are not
-crawled here, so the venue rows only carry badminton and pickleball rather than
-advertising a sport that can never produce slots.
+estate also has tennis courts at some centres; that sport is not crawled here. Squash
+was added later the same month at 22 centres, two of them new (Balham and Romsey).
 
-`core/venues.py` holds one `slug -> siteId` line per centre, 57 in total, and
+`core/venues.py` holds one `slug -> siteId` line per centre, 59 in total, and
 `siteId` is the whole configuration: activity IDs are still discovered per
 crawl (see above). One duplicate was deliberately left out: The Triangle
 (RH15 8WA) is already in `venues.json` as a Gladstone Go padel venue for the

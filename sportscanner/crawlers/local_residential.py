@@ -63,6 +63,7 @@ import json
 import os
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
@@ -119,6 +120,9 @@ from sportscanner.crawlers.parsers.matchi.padel.scraper import (
 from sportscanner.crawlers.parsers.matchi.tennis.scraper import (
     coroutines as MatchiTennisScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.matchi.pickleball.scraper import (
+    coroutines as MatchiPickleballScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.mytimeactive.badminton.scraper import (
     coroutines as MytimeActiveBadmintonScraperCoroutines,
 )
@@ -141,6 +145,9 @@ from sportscanner.crawlers.parsers.placesleisure.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.placesleisure.pickleball.scraper import (
     coroutines as PlacesLeisurePickleballScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.placesleisure.squash.scraper import (
+    coroutines as PlacesLeisureSquashScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.uelsportsdock.badminton.scraper import (
     coroutines as UELSportsDockBadmintonScraperCoroutines,
@@ -189,7 +196,7 @@ MASTER_TABLES = {
 # timeslot (~3s apart), so ten days would run for hours; the GitHub job uses
 # the same three-day window.
 PROVIDER_HORIZON_DAYS = {
-    "placesleisure": {"badminton": 3, "pickleball": 3},
+    "placesleisure": {"badminton": 3, "pickleball": 3, "squash": 3},
 }
 
 PROVIDER_SCRAPERS = {
@@ -220,6 +227,7 @@ PROVIDER_SCRAPERS = {
         "scrapers": {
             "padel": MatchiPadelScraperCoroutines,
             "tennis": MatchiTennisScraperCoroutines,
+            "pickleball": MatchiPickleballScraperCoroutines,
         },
     },
     "gladstonego": {
@@ -249,6 +257,7 @@ PROVIDER_SCRAPERS = {
         "scrapers": {
             "badminton": PlacesLeisureBadmintonScraperCoroutines,
             "pickleball": PlacesLeisurePickleballScraperCoroutines,
+            "squash": PlacesLeisureSquashScraperCoroutines,
         },
     },
 }
@@ -778,9 +787,14 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         counts_by_provider.setdefault(name, {})[sport] = len(result)
         slots_by_sport.setdefault(sport, []).extend(result)
 
-    for sport in sorted(slots_by_sport):
+    def write(sport: str) -> None:
         slots = fill_estimated_prices(flatten_responses([slots_by_sport[sport]]))
         _write_sport(sport, slots, run_started, args.dry_run)
+
+    # Each sport has its own table. Three at a time, because the database allows
+    # few connections and the API needs most of them.
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        list(pool.map(write, sorted(slots_by_sport, key=lambda s: -len(slots_by_sport[s]))))
 
     _record_attempts(
         state,

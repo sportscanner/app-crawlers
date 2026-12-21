@@ -22,7 +22,6 @@ CitySport) and opens a brand-new client per retry attempt. See
 from datetime import date
 from typing import Any, Coroutine, List, Optional
 import asyncio
-import itertools
 
 from curl_cffi.requests import AsyncSession as CurlAsyncSession
 from curl_cffi.requests.exceptions import HTTPError as CurlHTTPError
@@ -46,6 +45,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
 from sportscanner.crawlers.parsers.everyoneactive.core.strategy import (
     EveryoneActiveResponseParserStrategy,
 )
+from sportscanner.crawlers.parsers.everyoneactive.core.utils import extend_to
 from sportscanner.crawlers.parsers.utils import validate_api_response
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
@@ -106,7 +106,7 @@ class EveryoneActiveCrawler(BaseCrawler):
             try:
                 if attempt == 1 and self._session is not None:
                     response = await self._session.get(
-                        request_details.url, headers=request_details.headers, timeout=15
+                        request_details.url, headers=request_details.headers, timeout=30
                     )
                 else:
                     # Refused once: a new connection with another fingerprint.
@@ -114,7 +114,7 @@ class EveryoneActiveCrawler(BaseCrawler):
                         response = await impersonated.get(
                             request_details.url,
                             headers=request_details.headers,
-                            timeout=15,
+                            timeout=30,
                         )
                 if response.status_code in (403, 429):
                     last_status = response.status_code
@@ -166,6 +166,10 @@ class EveryoneActiveCrawler(BaseCrawler):
                     f"attempt {attempt}/{self._MAX_RETRY_ATTEMPTS} for {request_details.url}"
                 )
             except Exception as e:
+                if attempt == 1:
+                    # One request carries every date, so a dropped connection is
+                    # worth a second try.
+                    continue
                 logging.error(
                     f"EveryoneActive impersonated fetch failed for {request_details.url}: "
                     f"{type(e).__name__}: {e!r}"
@@ -193,20 +197,22 @@ class EveryoneActiveCrawler(BaseCrawler):
         )
         return []
 
-    async def _fetch_venue_date(
+    async def _fetch_venue(
         self,
         sports_venue: SportsVenue,
-        fetch_date: date,
+        dates: List[date],
         semaphore: asyncio.Semaphore,
     ) -> List[UnifiedParserSchema]:
         request_details_list = self.request_strategy.generate_request_details(
-            sports_venue=sports_venue, fetch_date=fetch_date
+            sports_venue=sports_venue, fetch_date=min(dates)
         )
         results: List[UnifiedParserSchema] = []
         for request_details in request_details_list:
+            extend_to(request_details, max(dates))
             async with semaphore:
                 results.extend(await self._fetch_with_retry(request_details))
-        return results
+        wanted = set(dates)
+        return [slot for slot in results if slot.date in wanted]
 
     @override
     def ScraperCoroutines(
@@ -217,18 +223,17 @@ class EveryoneActiveCrawler(BaseCrawler):
     async def _crawl_async(
         self, sports_venues: List[SportsVenue], dates: List[date]
     ) -> List[UnifiedParserSchema]:
-        parameter_sets = list(itertools.product(sports_venues, dates))
+        if not dates:
+            return []
         logging.info(
             f"EveryoneActive: crawling {len(sports_venues)} venue(s) across {len(dates)} dates "
-            f"with TLS-impersonation-first fetch chain (up to {self._MAX_RETRY_ATTEMPTS} attempts/request). "
-            f"Total parameter sets: {len(parameter_sets)}"
+            f"in one request each (up to {self._MAX_RETRY_ATTEMPTS} attempts/request)"
         )
         semaphore = asyncio.Semaphore(
             settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
         )
         tasks = [
-            self._fetch_venue_date(venue, fetch_date, semaphore)
-            for venue, fetch_date in parameter_sets
+            self._fetch_venue(venue, dates, semaphore) for venue in sports_venues
         ]
         async with CurlAsyncSession(
             impersonate=next_impersonate_profile(),

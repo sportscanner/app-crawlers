@@ -53,6 +53,7 @@ PADEL_SPORT_ID = 5
 # Confirmed valid from live page source and confirmed live with populated slots
 # at Down Hall Hotel Spa & Estate (facility 1313).
 TENNIS_SPORT_ID = 1
+PICKLEBALL_SPORT_ID = 7
 
 # Matchi facility IDs are sport-specific per venue (unlike the shared
 # SLUG_TO_FACILITY_ID used for padel), so tennis gets its own map.
@@ -60,6 +61,11 @@ TENNIS_SLUG_TO_FACILITY_ID: Dict[str, int] = {
     "frindsburytennisandpadelclub": 2865,
     "putneylawntennisclub": 2052,
     "downhallhotel": 1313,
+}
+
+PICKLEBALL_SLUG_TO_FACILITY_ID: Dict[str, int] = {
+    "blazingpaddlespickleball": 3246,
+    "g4pthepadelyard": 2322,
 }
 
 # Facility slugs whose public "/facilities/{slug}" profile page on Matchi's own

@@ -50,6 +50,17 @@ def build_availability_request(
     )
 
 
+def extend_to(request: RequestDetailsWithMetadata, last_date: date) -> None:
+    """Make a one-day request cover every day up to `last_date`.
+
+    The endpoint takes any time range and answers two weeks with the same slots
+    as fourteen one-day requests.
+    """
+    _, first_end = get_utc_timestamps(request.metadata.date)
+    _, last_end = get_utc_timestamps(last_date)
+    request.url = request.url.replace(f"toUTC={first_end}", f"toUTC={last_end}")
+
+
 def get_utc_timestamps(date_obj: date):
     """
     Convert a given Python date object to fromUTC and toUTC values.

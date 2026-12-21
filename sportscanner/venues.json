@@ -14,7 +14,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "padel"
         ]
       },
       {
@@ -589,7 +590,8 @@
         "sports": [
           "badminton",
           "pickleball",
-          "tennis"
+          "tennis",
+          "padel"
         ]
       },
       {
@@ -1527,7 +1529,8 @@
           "longitude": -2.750745
         },
         "sports": [
-          "pickleball"
+          "pickleball",
+          "badminton"
         ]
       },
       {
@@ -1877,6 +1880,19 @@
         "sports": [
           "badminton",
           "pickleball"
+        ]
+      },
+      {
+        "venue_name": "National Squash Centre and Regional Arena",
+        "slug": "national-squash-regional-arena",
+        "location": {
+          "postcode": "M11 3FF",
+          "address": "Gate 13, Rowsley Street, Beswick, Manchester, M11 3FF",
+          "latitude": 53.4842,
+          "longitude": -2.20281
+        },
+        "sports": [
+          "squash"
         ]
       }
     ]
@@ -2266,7 +2282,8 @@
           "latitude": 53.040917741311
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -2308,7 +2325,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2336,7 +2354,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2349,7 +2368,8 @@
           "latitude": 51.493816892324
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -2416,7 +2436,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2430,7 +2451,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2540,7 +2562,8 @@
           "latitude": 54.570286475214
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -2647,7 +2670,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2745,7 +2769,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2772,7 +2797,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2786,7 +2812,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2881,7 +2908,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2909,7 +2937,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -2951,7 +2980,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3019,7 +3049,8 @@
           "latitude": 51.09694748879989
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -3033,7 +3064,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3099,7 +3131,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3141,7 +3174,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3169,7 +3203,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3280,7 +3315,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3294,7 +3330,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3308,7 +3345,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3334,7 +3372,8 @@
           "latitude": 51.6348526637
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -3361,7 +3400,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3375,7 +3415,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3430,7 +3471,8 @@
           "latitude": 51.766816383714
         },
         "sports": [
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3444,7 +3486,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3458,7 +3501,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3472,7 +3516,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3498,7 +3543,8 @@
           "latitude": 51.200868227993
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -3526,7 +3572,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3582,7 +3629,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3692,7 +3740,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3775,7 +3824,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3803,7 +3853,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3817,7 +3868,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3856,7 +3908,8 @@
           "latitude": 51.310029220105
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -3939,7 +3992,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -3967,7 +4021,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -4010,6 +4065,111 @@
         "sports": [
           "badminton",
           "pickleball"
+        ]
+      },
+      {
+        "venue_name": "Lammas Leisure Centre",
+        "slug": "lammas-leisure-centre",
+        "location": {
+          "postcode": "NG17 2AD",
+          "address": "Lammas Road, Sutton-in-Ashfield NG17 2AD",
+          "latitude": 53.124695233322,
+          "longitude": -1.265745091741
+        },
+        "sports": [
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Loftus Leisure Centre",
+        "slug": "loftus-leisure-centre",
+        "location": {
+          "postcode": "TS13 4RS",
+          "address": "Deepdale Road, Loftus TS13 4RS",
+          "latitude": 54.5584971,
+          "longitude": -0.896927
+        },
+        "sports": [
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Dormers Wells Leisure Centre",
+        "slug": "dormers-wells-leisure-centre",
+        "location": {
+          "postcode": "UB1 3JB",
+          "address": "Dormers Wells Lane, Southall, Middlesex, UB1 3JB",
+          "latitude": 51.517662827236,
+          "longitude": -0.36573529243469
+        },
+        "sports": [
+          "badminton"
+        ]
+      },
+      {
+        "venue_name": "Haslemere Leisure Centre",
+        "slug": "haslemere-leisure-centre",
+        "location": {
+          "postcode": "GU27 2QT",
+          "address": "Kings Road, Haslemere, Surrey GU27 2QT",
+          "latitude": 51.0853583,
+          "longitude": -0.7326601
+        },
+        "sports": [
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Houghton Regis Leisure & Community Centre",
+        "slug": "houghton-regis-leisure-community-centre",
+        "location": {
+          "postcode": "LU5 5PX",
+          "address": "Parkside Drive, Houghton Regis, LU5 5PX",
+          "latitude": 51.913197144342,
+          "longitude": -0.50106631288972
+        },
+        "sports": [
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Lings Forum Leisure Centre",
+        "slug": "lings-forum-leisure-centre",
+        "location": {
+          "postcode": "NN3 8JR",
+          "address": "Billing Brook Road, Northampton, NN3 8JR",
+          "latitude": 52.25710129304,
+          "longitude": -0.83330927088622
+        },
+        "sports": [
+          "badminton",
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Exmouth Leisure Centre",
+        "slug": "exmouth-leisure-centre",
+        "location": {
+          "postcode": "EX8 1EN",
+          "address": "The Royal Avenue, Exmouth, Devon, EX8 1EN",
+          "latitude": 50.6209038,
+          "longitude": -3.4159075
+        },
+        "sports": [
+          "badminton"
+        ]
+      },
+      {
+        "venue_name": "Exmouth Tennis & Fitness Centre",
+        "slug": "exmouth-tennis-fitness-centre",
+        "location": {
+          "postcode": "EX8 3AE",
+          "address": "Withycombe Village Road, Exmouth, EX8 3AE",
+          "latitude": 50.627543682126,
+          "longitude": -3.4052038192749
+        },
+        "sports": [
+          "badminton"
         ]
       }
     ]
@@ -4237,7 +4397,8 @@
           "latitude": 51.45935
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -4979,6 +5140,19 @@
         },
         "sports": [
           "padel"
+        ]
+      },
+      {
+        "venue_name": "Blazing Paddles Pickleball Centre",
+        "slug": "blazingpaddlespickleball",
+        "location": {
+          "postcode": "G60 5ND",
+          "address": "Old Kilpatrick, West Dunbartonshire",
+          "latitude": 55.9265,
+          "longitude": -4.4656
+        },
+        "sports": [
+          "pickleball"
         ]
       }
     ]
@@ -12934,7 +13108,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -12948,7 +13123,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -12976,7 +13152,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -12990,7 +13167,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13073,7 +13251,8 @@
           "longitude": 1.363528
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -13101,7 +13280,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13115,7 +13295,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13143,7 +13324,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13157,7 +13339,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13171,7 +13354,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13197,7 +13381,8 @@
           "longitude": -1.905663
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -13239,7 +13424,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13266,7 +13452,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13322,7 +13509,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13377,7 +13565,8 @@
           "longitude": -1.371073
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -13418,7 +13607,8 @@
           "longitude": -0.707872
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -13446,7 +13636,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13473,7 +13664,8 @@
           "longitude": -0.331327
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "squash"
         ]
       },
       {
@@ -13528,7 +13720,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13626,7 +13819,8 @@
         },
         "sports": [
           "badminton",
-          "pickleball"
+          "pickleball",
+          "squash"
         ]
       },
       {
@@ -13641,6 +13835,32 @@
         "sports": [
           "badminton",
           "pickleball"
+        ]
+      },
+      {
+        "venue_name": "Balham Leisure Centre",
+        "slug": "balham-leisure-centre",
+        "location": {
+          "postcode": "SW17 8AN",
+          "address": "Elmfield Road, Balham, London, SW17 8AN",
+          "latitude": 51.441164,
+          "longitude": -0.15223
+        },
+        "sports": [
+          "squash"
+        ]
+      },
+      {
+        "venue_name": "Romsey Rapids Sports Complex",
+        "slug": "romsey-rapids-sports-complex",
+        "location": {
+          "postcode": "SO51 8AF",
+          "address": "Southampton Road, Romsey, Hampshire, SO51 8AF",
+          "latitude": 50.986339,
+          "longitude": -1.489166
+        },
+        "sports": [
+          "squash"
         ]
       }
     ]
@@ -15564,7 +15784,8 @@
           "longitude": -4.311470243518971
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -15579,7 +15800,8 @@
           "longitude": -2.2286267953572203
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -15865,7 +16087,8 @@
           "longitude": -1.734253
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -15878,7 +16101,8 @@
           "longitude": -1.189433
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -15943,7 +16167,8 @@
           "longitude": -2.44491
         },
         "sports": [
-          "padel"
+          "padel",
+          "pickleball"
         ]
       },
       {
@@ -15954,6 +16179,45 @@
           "address": "Windmill Lane, Howden Clough, Batley",
           "latitude": 53.73283030001738,
           "longitude": -1.644176771163879
+        },
+        "sports": [
+          "padel"
+        ]
+      },
+      {
+        "venue_name": "Foxes Pickleball Barn",
+        "slug": "foxespickleball",
+        "location": {
+          "postcode": "CO6 3PT",
+          "address": "Foxes Farm, Halstead Rd, Colchester",
+          "latitude": 51.901462789,
+          "longitude": 0.804788907
+        },
+        "sports": [
+          "pickleball"
+        ]
+      },
+      {
+        "venue_name": "The Tartan Dink Hub",
+        "slug": "thetartandinkhub",
+        "location": {
+          "postcode": "FK6 5DW",
+          "address": "4 Town House St, Denny",
+          "latitude": 56.021015,
+          "longitude": -3.904969
+        },
+        "sports": [
+          "pickleball"
+        ]
+      },
+      {
+        "venue_name": "C1 Padel, Dunstable",
+        "slug": "c1padeldunstable",
+        "location": {
+          "postcode": "LU6 1BH",
+          "address": "Unit 4, Frenchs Avenue, Dunstable, LU6 1BH",
+          "latitude": 51.89458264457078,
+          "longitude": -0.5435967999998909
         },
         "sports": [
           "padel"
@@ -16122,6 +16386,19 @@
           "address": "Forest Links Road, Ferndown, BH22 9PH",
           "latitude": 50.821289,
           "longitude": -1.900168
+        },
+        "sports": [
+          "padel"
+        ]
+      },
+      {
+        "venue_name": "Sevenoaks Padel",
+        "slug": "sevenoaks-padel",
+        "location": {
+          "postcode": "TN14 7AD",
+          "address": "Polhill Garden Centre, London Road, Badgers Mount, Sevenoaks, TN14 7AD",
+          "latitude": 51.331722,
+          "longitude": 0.149573
         },
         "sports": [
           "padel"
@@ -17936,6 +18213,108 @@
         },
         "sports": [
           "badminton"
+        ]
+      }
+    ]
+  },
+  {
+    "organisation": "Active Mid Devon",
+    "organisation_website": "https://activemiddevon.bookings.flow.onl",
+    "venues": [
+      {
+        "venue_name": "Active Crediton",
+        "slug": "lords-meadow-leisure-centre",
+        "location": {
+          "postcode": "EX17 1ER",
+          "address": "Commercial Road, Crediton, Devon, EX17 1ER",
+          "latitude": 50.791332,
+          "longitude": -3.64553
+        },
+        "sports": [
+          "badminton",
+          "squash",
+          "pickleball"
+        ]
+      },
+      {
+        "venue_name": "Active Cullompton",
+        "slug": "culm-valley-sports-centre",
+        "location": {
+          "postcode": "EX15 1LL",
+          "address": "Meadow Lane, Cullompton, Devon, EX15 1LL",
+          "latitude": 50.851858,
+          "longitude": -3.391199
+        },
+        "sports": [
+          "badminton",
+          "squash",
+          "pickleball"
+        ]
+      }
+    ]
+  },
+  {
+    "organisation": "The Royal Parks",
+    "organisation_website": "https://sportsandleisureroyalparks.bookings.flow.onl",
+    "venues": [
+      {
+        "venue_name": "Hyde Park Courts",
+        "slug": "hyde-park-courts",
+        "location": {
+          "postcode": "W2 2UH",
+          "address": "South Carriage Drive, London, W2 2UH",
+          "latitude": 51.507999,
+          "longitude": -0.166252
+        },
+        "sports": [
+          "padel",
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "The Regent's Park Courts",
+        "slug": "the-regents-park-courts",
+        "location": {
+          "postcode": "NW1 4NR",
+          "address": "York Bridge, London, NW1 4NR",
+          "latitude": 51.528444,
+          "longitude": -0.149917
+        },
+        "sports": [
+          "padel",
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Greenwich Park Courts",
+        "slug": "greenwich-park-courts",
+        "location": {
+          "postcode": "SE10 8QY",
+          "address": "Blackheath Avenue, London, SE10 8QY",
+          "latitude": 51.473,
+          "longitude": 0.003008
+        },
+        "sports": [
+          "tennis"
+        ]
+      }
+    ]
+  },
+  {
+    "organisation": "Haringey Active Wellbeing",
+    "organisation_website": "https://haringeyactivewellbeing.bookings.flow.onl",
+    "venues": [
+      {
+        "venue_name": "New River Leisure Centre",
+        "slug": "new-river-leisure-centre",
+        "location": {
+          "postcode": "N22 5QW",
+          "address": "White Hart Lane, London, N22 5QW",
+          "latitude": 51.604659,
+          "longitude": -0.100032
+        },
+        "sports": [
+          "tennis"
         ]
       }
     ]

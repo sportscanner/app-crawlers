@@ -113,6 +113,18 @@ from sportscanner.crawlers.parsers.matchi.tennis.scraper import (
     coroutines as MatchiTennisScraperCoroutines,
 )
 
+from sportscanner.crawlers.parsers.better.padel.scraper import (
+    coroutines as BetterLeisurePadelScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.matchi.pickleball.scraper import (
+    coroutines as MatchiPickleballScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.padelmates.pickleball.scraper import (
+    coroutines as PadelMatesPickleballScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.flowonl.scraper import (
+    coroutines as FlowOnlScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.visionrcl.badminton.scraper import (
     coroutines as VisionRclBadmintonScraperCoroutines,
 )
@@ -133,6 +145,9 @@ from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.padelos.padel.scraper import (
     coroutines as PadelOSPadelScraperCoroutines,
+)
+from sportscanner.crawlers.parsers.placesleisure.squash.scraper import (
+    coroutines as PlacesLeisureSquashScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.placesleisure.core.shards import (
     SHARD_ENV_VAR as PLACES_SHARD_ENV_VAR,
@@ -274,6 +289,7 @@ def badminton_scraping_pipeline():
     responses_for_upsertion: List[UnifiedParserSchema] = asyncio.run(
         SportscannerCrawlerBot(
             BetterLeisureBadmintonScraperCoroutines(dates),
+            FlowOnlScraperCoroutines(dates, "badminton"),
             ActiveLambethBadmintonScraperCoroutines(dates),
             CitySportsBadmintonScraperCoroutines(dates),
             *unless_skipped("everyoneactive", EveryoneActiveBadmintonScraperCoroutines, dates),
@@ -342,6 +358,7 @@ def squash_scraping_pipeline():
     responses_from_all_sources: List[UnifiedParserSchema] = asyncio.run(
         SportscannerCrawlerBot(
             BetterLeisureSquashScraperCoroutines(dates),
+            FlowOnlScraperCoroutines(dates, "squash"),
             ActiveLambethSquashScraperCoroutines(dates),
             *unless_skipped("everyoneactive", EveryoneActiveSquashScraperCoroutines, dates),
             VisionRclSquashScraperCoroutines(dates),
@@ -379,6 +396,9 @@ def pickleball_scraping_pipeline():
     responses_from_all_sources: List[UnifiedParserSchema] = asyncio.run(
         SportscannerCrawlerBot(
             BetterLeisurePickleballScraperCoroutines(dates),
+            FlowOnlScraperCoroutines(dates, "pickleball"),
+            PadelMatesPickleballScraperCoroutines(dates),
+            *unless_skipped("matchi", MatchiPickleballScraperCoroutines, dates),
             SouthwarkLeisurePickleballScraperCoroutines(dates),
             DecathlonPickleballScraperCoroutines(dates),
             # Places Leisure runs as its own slower job - same provider, same
@@ -419,6 +439,8 @@ def padel_scraping_pipeline():
     logging.info(f"Finding slots for dates: {dates}")
     padel_sources = [
         *unless_skipped("matchi", MatchiPadelScraperCoroutines, dates),
+        BetterLeisurePadelScraperCoroutines(dates),
+        FlowOnlScraperCoroutines(dates, "padel"),
         PadelMatesPadelScraperCoroutines(dates),
         StratfordPadelScraperCoroutines(dates),
         MatchpointPadelScraperCoroutines(dates),
@@ -468,6 +490,7 @@ def tennis_scraping_pipeline():
         SportscannerCrawlerBot(
             *unless_skipped("clubspark", ClubSparkTennisScraperCoroutines, dates),
             BetterLeisureTennisScraperCoroutines(dates),
+            FlowOnlScraperCoroutines(dates, "tennis"),
             *unless_skipped("playtomic", PlaytomicTennisScraperCoroutines, dates),
             *unless_skipped("matchi", MatchiTennisScraperCoroutines, dates),
         )
@@ -505,7 +528,7 @@ _PLACES_LEISURE_HORIZON_DAYS = 3
 def places_leisure_scraping_pipeline():
     """Slow, low-frequency refresh for Places Leisure only.
 
-    Runs both sports in one process and one event loop so they share the
+    Runs every sport in one process and one event loop so they share the
     provider's single rate limiter (`_paced_get` in
     placesleisure/core/strategy.py). The pacer serialises the availability
     calls, so the sports interleave rather than each getting its own 3s budget.
@@ -522,23 +545,25 @@ def places_leisure_scraping_pipeline():
 
     completed = True
 
-    async def _crawl_both():
+    async def _crawl_all():
         return await SportscannerCrawlerBot(
             PlacesLeisureBadmintonScraperCoroutines(dates),
             PlacesLeisurePickleballScraperCoroutines(dates),
+            PlacesLeisureSquashScraperCoroutines(dates),
         )
 
-    # One event loop for both sports. The provider's rate limiter
+    # One event loop for every sport. The provider's rate limiter
     # (`_rate_limiter_lock` / `_pacer` in placesleisure/core/strategy.py)
     # is a module-level asyncio primitive, so a second asyncio.run() in the same
     # process rebinds it to a new loop and every request fails with "bound to a
     # different event loop".
-    responses = asyncio.run(_crawl_both())
+    responses = asyncio.run(_crawl_all())
     logging.info(f"Places Leisure pacing settled at {places_leisure_pacing_summary()}")
 
     targets = (
         ("badminton", responses[0], BadmintonMasterTable),
         ("pickleball", responses[1], PickleballMasterTable),
+        ("squash", responses[2], SquashMasterTable),
     )
     collected_any = False
     for label, response, master_table in targets:

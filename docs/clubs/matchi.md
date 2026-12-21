@@ -1,6 +1,7 @@
 # Matchi
 
-63 padel venues + 3 tennis venues, `https://www.matchi.se`. Padel, tennis.
+63 padel, 3 tennis and 2 pickleball venues, `https://www.matchi.se`. The sport ids
+are 5 (padel), 1 (tennis) and 7 (pickleball).
 Code: `sportscanner/crawlers/parsers/matchi/`.
 
 ## API shape
@@ -157,7 +158,7 @@ Facilities in the registry that are deliberately not integrated:
   Club (3079), Formby Lawn Tennis Club (3197), Woolfox Golf & Country Club
   (3020), The Hightown Club (3206).
 - **Not bookable** (`Not available for booking.`): Manydown Tennis Padel and
-  Pickleball Club (2380), Blazing Paddles Pickleball Centre (3246).
+  Pickleball Club (2380).
 - **No free inventory** across three sampled dates, but publicly bookable:
   Padel Champions Hart Leisure Centre (3250, GU51 5HS). Recheck before adding;
   the registry's coordinates for it are wrong (Yorkshire), so use postcodes.io.

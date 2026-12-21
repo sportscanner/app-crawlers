@@ -10,8 +10,8 @@ multiple, inconsistent activity IDs for the same sport (e.g. Tolworth has 4
 separate badminton activity IDs) that don't follow a derivable pattern from
 siteId, and hardcoding them risks silently going stale.
 
-To add a new venue: visit its centre page, confirm `"ag":"BADMINTON"` or
-`"ag":"PICKLEBALL"` session entries exist in the page source, and read
+To add a new venue: visit its centre page, confirm `"ag":"BADMINTON"`,
+`"ag":"SQUASH"` or `"ag":"PICKLEBALL"` session entries exist in the page source, and read
 site-id from the page.
 """
 
@@ -23,6 +23,7 @@ SLUG_TO_SITE_ID: Dict[str, str] = {
     "arborfield-green-leisure-centre": "197",
     "ashington-leisure-centre": "208",
     "aston-cum-aughton-leisure-centre": "101",
+    "balham-leisure-centre": "14",
     "battersea-sports-centre": "229",
     "berwick-sports-and-leisure-centre": "209",
     "blyth-sports-centre": "210",
@@ -57,6 +58,7 @@ SLUG_TO_SITE_ID: Dict[str, str] = {
     "redwell-leisure-centre": "6",
     "ripley-leisure-centre": "43",
     "roehampton-sports-and-fitness-centre": "18",
+    "romsey-rapids-sports-complex": "175",
     "rotherham-leisure-complex": "103",
     "ryeish-green-sports-hub": "196",
     "steyning-leisure-centre": "7",
