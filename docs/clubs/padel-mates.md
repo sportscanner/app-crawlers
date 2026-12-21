@@ -1,7 +1,15 @@
 # Padel Mates
 
-74 venues, `https://padelmates.se`. Padel.
+77 venues, `https://padelmates.se`. Padel (75) and pickleball (7).
 Code: `sportscanner/crawlers/parsers/padelmates/`.
+
+## Padel and pickleball in one response
+
+The API returns every court of a club without saying which sport it is for. Only the
+court name tells them apart, so a court with "pickle" in its name counts as
+pickleball and anything else as padel. Until December 2026 pickleball courts were
+counted as padel at five clubs. Clubs with no padel call their courts "Court 1" and
+so on; list those in `PICKLEBALL_ONLY_CLUBS`.
 
 ## API shape
 
@@ -88,8 +96,6 @@ clubs were added after confirming live bookable slots anonymously:
   change.
 - **Duplicate venues.** One club with live slots shares a postcode with an
   existing venue on another provider; the other provider is the canonical row.
-- **Non-padel clubs.** The registry also lists pickleball-only clubs, which this
-  padel crawler skips.
 - **Test fixture.** One club (`newtestclub`) has live slots but its coordinates
   are in Sweden and its postcode is malformed, so its location cannot be
   established.

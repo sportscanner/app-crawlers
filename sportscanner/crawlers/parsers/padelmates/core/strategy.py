@@ -142,9 +142,21 @@ CLUB_SLUG_TO_CLUB_ID: Dict[str, str] = {
     "marcoitsmartuk": "f60ee6ac612a4ad9a2d178b7ea7c2a63",
     "telfordtennispadelcentre": "c54874ca479d436fb41d855ef697c655",
     "batleysportstenniscentrepadel": "26a6c2b68fd94e25ac4b8cce005c2900",
+    "c1padeldunstable": "f0c1833a410e451bbe11b0913b8492cf",
+    # Pickleball only.
+    "foxespickleball": "f70abb1581b14b7b8bd1057b54f11181",
+    "thetartandinkhub": "f4dc35be6cde4330954e7e54f0912da5",
 }
 
 _LONDON_TZ = ZoneInfo("Europe/London")
+
+
+# Clubs with no padel. Their courts are just "Court 1", "Court 2" and so on.
+PICKLEBALL_ONLY_CLUBS = {"foxespickleball", "thetartandinkhub"}
+
+
+def is_pickleball_court(court_name: str, club_slug: str) -> bool:
+    return club_slug in PICKLEBALL_ONLY_CLUBS or "pickle" in court_name.lower()
 
 
 def _london_day_bounds_utc_ms(fetch_date: date) -> tuple[int, int]:
@@ -165,6 +177,9 @@ def _booking_url(slug: str) -> str:
 class PadelMatesRequestStrategy(AbstractRequestStrategy):
     """One availability request per (venue, date). Query params are baked into
     the URL because BaseCrawler's shared fetch loop issues plain GETs."""
+
+    def __init__(self, category: str = "Padel"):
+        self.category = category
 
     @override
     def generate_request_details(
@@ -191,7 +206,7 @@ class PadelMatesRequestStrategy(AbstractRequestStrategy):
                 headers=_HEADERS,
                 payload=None,
                 metadata=AdditionalRequestMetadata(
-                    category="Padel",
+                    category=self.category,
                     date=fetch_date,
                     booking_url=_booking_url(sports_venue.slug),
                     sportsCentre=sports_venue,
@@ -226,7 +241,17 @@ class PadelMatesResponseParserStrategy(AbstractResponseParserStrategy):
         # reservation or open match (e.g. a 60-min option clipping a booked
         # hour): it appears in the price list but cannot be cleanly booked,
         # so treat it as unavailable rather than counting it as a free court.
-        bookable = [s for s in slots if not s.reservedIntersection]
+        # The response mixes sports. Only the court name says which one it is.
+        club_slug = raw_response.requestMetadata.metadata.sportsCentre.slug
+        want_pickleball = (
+            raw_response.requestMetadata.metadata.category.lower() == "pickleball"
+        )
+        bookable = [
+            s
+            for s in slots
+            if not s.reservedIntersection
+            and is_pickleball_court(s.courtName, club_slug) == want_pickleball
+        ]
 
         slot_map: Dict[tuple, List[PadelMatesSlot]] = defaultdict(list)
         for slot in bookable:

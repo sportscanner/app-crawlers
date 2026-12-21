@@ -117,6 +117,9 @@ from sportscanner.crawlers.parsers.placesleisure.badminton.scraper import (
 from sportscanner.crawlers.parsers.placesleisure.pickleball.scraper import (
     PlacesLeisurePickleballCrawler,
 )
+from sportscanner.crawlers.parsers.placesleisure.squash.scraper import (
+    PlacesLeisureSquashCrawler,
+)
 from sportscanner.crawlers.parsers.playtomic.padel.scraper import (
     PlaytomicPadelCrawler,
 )
@@ -140,6 +143,21 @@ from sportscanner.crawlers.parsers.towerhamlets.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.uelsportsdock.badminton.scraper import (
     UELSportsDockCrawler,
+)
+from sportscanner.crawlers.parsers.better.padel.scraper import (
+    BetterLeisurePadelCrawler,
+)
+from sportscanner.crawlers.parsers.flowonl.scraper import (
+    HARINGEY,
+    MID_DEVON,
+    ROYAL_PARKS,
+    FlowOnlCrawler,
+)
+from sportscanner.crawlers.parsers.matchi.pickleball.scraper import (
+    MatchiPickleballCrawler,
+)
+from sportscanner.crawlers.parsers.padelmates.pickleball.scraper import (
+    PadelMatesPickleballCrawler,
 )
 from sportscanner.crawlers.parsers.visionrcl.badminton.scraper import (
     VisionRclBadmintonCrawler,
@@ -234,6 +252,7 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
             "squash": BetterSquashCrawler,
             "pickleball": BetterPickleballCrawler,
             "tennis": BetterLeisureTennisCrawler,
+            "padel": BetterLeisurePadelCrawler,
         },
         max_concurrent=4,
     ),
@@ -308,7 +327,11 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         "matchi",
         "https://www.matchi.se",
-        {"padel": MatchiPadelCrawler, "tennis": MatchiTennisCrawler},
+        {
+            "padel": MatchiPadelCrawler,
+            "tennis": MatchiTennisCrawler,
+            "pickleball": MatchiPickleballCrawler,
+        },
         max_concurrent=2,
         min_interval_seconds=0.5,
     ),
@@ -329,6 +352,7 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
         {
             "badminton": PlacesLeisureBadmintonCrawler,
             "pickleball": PlacesLeisurePickleballCrawler,
+            "squash": PlacesLeisureSquashCrawler,
         },
         max_concurrent=1,
         min_interval_seconds=1.0,
@@ -362,9 +386,33 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
         {"badminton": VisionRclBadmintonCrawler, "squash": VisionRclSquashCrawler},
     ),
     ProviderSpec(
+        "activemiddevon",
+        MID_DEVON,
+        {
+            sport: partial(FlowOnlCrawler, MID_DEVON, sport)
+            for sport in ("badminton", "squash", "pickleball")
+        },
+    ),
+    ProviderSpec(
+        "royalparks",
+        ROYAL_PARKS,
+        {
+            sport: partial(FlowOnlCrawler, ROYAL_PARKS, sport)
+            for sport in ("padel", "tennis")
+        },
+    ),
+    ProviderSpec(
+        "haringey-tennis",
+        HARINGEY,
+        {"tennis": partial(FlowOnlCrawler, HARINGEY, "tennis")},
+    ),
+    ProviderSpec(
         "padelmates",
         "https://padelmates.se",
-        {"padel": PadelMatesPadelCrawler},
+        {
+            "padel": PadelMatesPadelCrawler,
+            "pickleball": PadelMatesPickleballCrawler,
+        },
     ),
     ProviderSpec(
         "stratfordpadel",

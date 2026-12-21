@@ -223,3 +223,22 @@ def test_blocked_ip_stops_the_crawl_early(monkeypatch):
 
     asyncio.run(crawl())
     assert len(calls) == crawler._BLOCKED_REQUEST_LIMIT * crawler._MAX_RETRY_ATTEMPTS
+
+
+def test_one_request_covers_every_date(monkeypatch):
+    crawler = ea_crawler.EveryoneActiveCrawler(EveryoneActiveBadmintonRequestStrategy())
+    venue = _make_sports_venue("alton-sports-centre", "Alton", ["badminton"])
+    dates = [date(2026, 12, 22), date(2026, 12, 23), date(2026, 12, 24)]
+    urls = []
+
+    async def fetch(request):
+        urls.append(request.url)
+        return [SimpleNamespace(date=date(2026, 12, day)) for day in (22, 24, 25)]
+
+    monkeypatch.setattr(crawler, "_fetch_with_retry", fetch)
+    slots = asyncio.run(crawler._crawl_async([venue], dates))
+
+    assert len(urls) == 1
+    assert "fromUTC=1797897600" in urls[0]  # 22 December, 00:00
+    assert "toUTC=1798156799" in urls[0]  # 24 December, 23:59:59
+    assert [slot.date.day for slot in slots] == [22, 24]  # the 25th was not asked for

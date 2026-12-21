@@ -25,6 +25,7 @@ class VisionRclRequestStrategy(AbstractRequestStrategy):
     `activity_slugs` and `category`.
     """
 
+    booking_host: str = TENANT_BOOKING_HOST
     activity_slugs: List[str] = []
     category: str = ""
 
@@ -41,8 +42,8 @@ class VisionRclRequestStrategy(AbstractRequestStrategy):
             )
             logging.debug(url)
             headers = {
-                "origin": TENANT_BOOKING_HOST,
-                "referer": f"{TENANT_BOOKING_HOST}/location/{sports_venue.slug}/{activity_slug}/{formatted_date}/by-time",
+                "origin": self.booking_host,
+                "referer": f"{self.booking_host}/location/{sports_venue.slug}/{activity_slug}/{formatted_date}/by-time",
                 "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
             }
             payload: Dict = {}
@@ -66,7 +67,7 @@ class VisionRclRequestStrategy(AbstractRequestStrategy):
                         category=self.category,
                         date=fetch_date,
                         price=None,
-                        booking_url=f"{TENANT_BOOKING_HOST}/location/{sports_venue.slug}/{public_activity_slug}/{formatted_date}/by-time/",
+                        booking_url=f"{self.booking_host}/location/{sports_venue.slug}/{public_activity_slug}/{formatted_date}/by-time/",
                         sportsCentre=sports_venue,
                     ),
                 )

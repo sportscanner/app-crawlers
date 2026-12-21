@@ -1,7 +1,10 @@
 # Better / GLL (Greenwich Leisure Limited)
 
-133 UK venues, `https://www.better.org.uk`: 52 London and 81 elsewhere in the UK.
-Badminton (112 venues), squash (44), pickleball (96), tennis (28).
+134 UK venues, `https://www.better.org.uk`: 52 London and 82 elsewhere in the UK.
+Badminton (113 venues), squash (45), pickleball (96), tennis (28), padel (2).
+All 256 venues Better lists were checked on 2026-12-21 through
+`/venue/{slug}/categories`, which returns everything a venue offers in one call. The
+only court hire not covered is Active Hampton, which had no slots to book yet.
 Code: `sportscanner/crawlers/parsers/better/`.
 
 ## API shape

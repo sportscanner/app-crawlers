@@ -1,21 +1,29 @@
 # Everyone Active
 
-144 venues (139 badminton, 98 pickleball, 6 squash), `https://www.everyoneactive.com/`.
+152 venues (143 badminton, 98 pickleball, 50 squash), `https://www.everyoneactive.com/`.
 Code: `sportscanner/crawlers/parsers/everyoneactive/`.
 
 The 15 original London venues (12 badminton, 6 squash, 3 both) were joined in
 December 2026 by 129 centres from the UK-wide expansion: 127 with badminton and
 95 new with pickleball. Three existing London venues (Queen Mother, Vale Farm,
 Church Street) already had verified pickleball activity ids and only needed the
-sport added to their `venues.json` entry.
+sport added to their `venues.json` entry. Later that month 44 centres gained squash
+and 4 gained badminton, 8 of them new venues.
 
 ## API shape
 
 Per-venue hardcoded `activityId` strings, one table per sport:
 
-- Badminton: `BADMINTON_ACTIVITY_IDS` in `badminton/scraper.py` (139 entries)
+- Badminton: `BADMINTON_ACTIVITY_IDS` in `badminton/scraper.py` (143 entries)
 - Pickleball: `PICKLEBALL_ACTIVITY_IDS` in `pickleball/scraper.py` (98 entries)
-- Squash: `SQUASH_ACTIVITY_IDS` in `squash/scraper.py` (6 entries)
+- Squash: `SQUASH_ACTIVITY_IDS` in `squash/scraper.py` (50 entries)
+
+**One request per venue covers every date.** The endpoint takes a UTC time range,
+and two weeks in one request return the same slots as fourteen one-day requests
+(checked 2026-12-21: 0 differences over 2,348 slots at three centres). A full crawl
+went from about 2,950 requests to under 300, and from 75 seconds to 11. The crawler
+builds the request for the first date and `extend_to()` moves the end of the range,
+so each slot's date comes from the slot, not from the request.
 
 Dates are passed as UTC timestamp ranges (`get_utc_timestamps(fetch_date)` in
 `everyoneactive/core/utils.py`), not a plain date string. Each sport's request
@@ -72,7 +80,8 @@ one-activityId-per-venue convention of badminton and squash.
 
 ## Squash Activity Identifiers
 
-Squash sessions run for 45 minutes. The availability response does not include
+Session length differs by centre (40 or 45 minutes) and is read from the response.
+The table lists the original London centres; the rest are in `squash/scraper.py`. The availability response does not include
 pricing, so slots are stamped with `price="N/A"`.
 
 | Venue | slug | activityId | Courts |
@@ -185,9 +194,8 @@ production (GitHub Actions) behaviour; see the WAF section.
   slots, but their everyoneactive.com centre pages now redirect to the generic
   centre finder, so neither a stable centre slug nor a publishable
   address/postcode can be established.
-- Six badminton sites the expansion research found advertising badminton but
-  with zero free slots across three test dates: Bourne, Dormers Wells,
-  Fakenham, Lings Forum, The Grange, Westgate. No venue row was created for
-  them.
-- Squash and tennis activity ids exist for most of the new centres but are not
-  mapped yet; those sports keep their existing London mappings only.
+- Four badminton sites the expansion research found advertising badminton but
+  with zero free slots across three test dates: Bourne, Fakenham, The Grange,
+  Westgate. No venue row was created for them.
+- Tennis activity ids exist at about 12 centres around London but there is no
+  Everyone Active tennis crawler yet.

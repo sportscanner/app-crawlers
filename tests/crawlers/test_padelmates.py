@@ -217,10 +217,42 @@ def test_venue_definitions():
     for item in venues:
         slug = item["slug"]
         found_slugs.add(slug)
-        assert item["sports"] == ["padel"]
+        assert set(item["sports"]) <= {"padel", "pickleball"}
         assert "postcode" in item["location"]
         assert "latitude" in item["location"]
         assert "longitude" in item["location"]
         assert item["location"]["latitude"] > 49.0
 
     assert core_slugs.issubset(found_slugs)
+
+
+def test_pickleball_courts_are_kept_out_of_padel():
+    def slot(name):
+        return {
+            "courtName": name,
+            "courtId": name,
+            "duration": 60,
+            "price": 20.0,
+            "startDatetime": "2026-08-24T08:00:00+00:00",
+            "endDatetime": "2026-08-24T09:00:00+00:00",
+        }
+
+    def spaces(category, slug, names):
+        (request,) = PadelMatesRequestStrategy(category).generate_request_details(
+            _make_sports_venue(slug, slug), date(2026, 8, 24)
+        )
+        rows = PadelMatesResponseParserStrategy().parse(
+            RawResponseData(
+                status_code=200,
+                headers={},
+                requestMetadata=request,
+                content={"allSlots": [slot(name) for name in names]},
+            )
+        )
+        return [row.spaces for row in rows]
+
+    mixed = ["Padel 1", "Padel 2", "Pickleball 1"]
+    assert spaces("Padel", "racquetgarden", mixed) == [2]
+    assert spaces("Pickleball", "racquetgarden", mixed) == [1]
+    # A club with no padel does not name the sport on its courts.
+    assert spaces("Pickleball", "foxespickleball", ["Court 1"]) == [1]

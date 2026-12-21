@@ -40,6 +40,11 @@ _DEFAULTS: Dict[str, List[ActivitySlugPair]] = {
     "tennis": [
         ("tennis-court-outdoor/v2", "tennis-court-outdoor"),
     ],
+    # The parent slug ("padel/v2") answers 422; only the durations are bookable.
+    "padel": [
+        ("padel-60/v2", "padel-60"),
+        ("padel-90/v2", "padel-90"),
+    ],
 }
 
 # (sport, venue_slug) -> activity-slug pairs, for venues that don't follow the default
@@ -92,6 +97,9 @@ _VENUE_OVERRIDES: Dict[Tuple[str, str], List[ActivitySlugPair]] = {
         ("squash-60min/v2", "squash-60min"),
     ],
     ("squash", "gosling-sports-park"): [
+        ("squash-45min/v2", "squash-45min"),
+    ],
+    ("squash", "national-squash-regional-arena"): [
         ("squash-45min/v2", "squash-45min"),
     ],
     # Tennis venues whose only bookable tennis has no outdoor courts, so the

@@ -110,7 +110,8 @@ class EveryoneActiveResponseParserStrategy(AbstractResponseParserStrategy):
                     category=raw_response.requestMetadata.metadata.category,
                     starting_time=slotAvailability.start_time,
                     ending_time=slotAvailability.end_time,
-                    date=raw_response.requestMetadata.metadata.date,
+                    # The response covers several days, so not the request's date.
+                    date=slotAvailability.slot_date,
                     price=raw_response.requestMetadata.metadata.price,
                     spaces=slotAvailability.available_slots,
                     composite_key=raw_response.requestMetadata.metadata.sportsCentre.composite_key,
