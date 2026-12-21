@@ -74,8 +74,15 @@ class GladstoneGoTenantCrawler(BaseCrawler):
             return []
 
         tokens: Dict[str, str] = {}
-        for host in venues_by_host:
-            token = get_anonymous_jwt(host, log_label=host)
+        # The login is a blocking call: run them side by side in threads, or every
+        # other provider in this pipeline waits for each one in turn.
+        logins = await asyncio.gather(
+            *(
+                asyncio.to_thread(get_anonymous_jwt, host, log_label=host)
+                for host in venues_by_host
+            )
+        )
+        for host, token in zip(venues_by_host, logins):
             if token:
                 tokens[host] = token
             else:

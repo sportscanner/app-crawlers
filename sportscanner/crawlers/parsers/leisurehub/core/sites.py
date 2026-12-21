@@ -61,6 +61,11 @@ LEISURE_HUB_ORGANISATION_WEBSITES: Tuple[str, ...] = (
     "https://sportonline.manchester.ac.uk",
 )
 
+# Hosts that drop connections from every machine we crawl from. Each one costs the
+# pipeline about 30 seconds of connect timeouts and returns nothing, so they are
+# not requested. Remove an entry once the host answers from a crawler again.
+UNREACHABLE_HOSTS = {"leisurehub.durham.gov.uk"}
+
 LEISURE_HUB_SITES: Dict[str, LeisureHubSite] = {
     # Your Trust Rochdale
     "heywood-sports-village": {

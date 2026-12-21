@@ -140,7 +140,9 @@ public market reports built from `slot_history`. Definitions live in
   download fails or looks truncated (`PLANNING_SNAPSHOT_URL=""` disables the
   check). To refresh by hand, run
   `python -m sportscanner.insights.refresh_planning` (optionally pass sport
-  names) from a network PlanIt accepts. Live PlanIt is only a fallback for a sport with no snapshot; a
+  names) from a network PlanIt accepts. Refreshes are incremental:
+  only applications changed since the last snapshot are fetched, and `--full`
+  downloads everything. Live PlanIt is only a fallback for a sport with no snapshot; a
   multi-council live scope sets `partial` and `failed_authorities` when one
   register cannot be read. Responses carry `snapshot` and `fetched_at` so the
   UI can show the snapshot date.

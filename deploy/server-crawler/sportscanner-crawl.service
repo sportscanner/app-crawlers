@@ -11,6 +11,8 @@ EnvironmentFile=/etc/sportscanner/crawler.env
 StateDirectory=sportscanner-crawler
 Environment=CRAWL_STATE_DIR=/var/lib/sportscanner-crawler
 Environment=PYTHONUNBUFFERED=1
+# local_residential defaults to 8 to protect a home connection.
+Environment=CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER=20
 # Follow main, like the image the GitHub Actions crawlers use. A failed pull
 # keeps the current version.
 ExecStartPre=-/usr/bin/git pull --quiet --ff-only

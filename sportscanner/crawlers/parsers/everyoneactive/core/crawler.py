@@ -75,6 +75,8 @@ class EveryoneActiveCrawler(BaseCrawler):
         )
         self._blocked_requests = 0
         self._any_request_answered = False
+        # Open for the length of a crawl so requests share connections.
+        self._session: Optional[CurlAsyncSession] = None
 
     @property
     def _ip_is_blocked(self) -> bool:
@@ -102,10 +104,18 @@ class EveryoneActiveCrawler(BaseCrawler):
         for attempt in range(1, self._MAX_RETRY_ATTEMPTS + 1):
             profile = next_impersonate_profile()
             try:
-                async with CurlAsyncSession(impersonate=profile) as impersonated:
-                    response = await impersonated.get(
+                if attempt == 1 and self._session is not None:
+                    response = await self._session.get(
                         request_details.url, headers=request_details.headers, timeout=15
                     )
+                else:
+                    # Refused once: a new connection with another fingerprint.
+                    async with CurlAsyncSession(impersonate=profile) as impersonated:
+                        response = await impersonated.get(
+                            request_details.url,
+                            headers=request_details.headers,
+                            timeout=15,
+                        )
                 if response.status_code in (403, 429):
                     last_status = response.status_code
                     logging.debug(
@@ -220,7 +230,12 @@ class EveryoneActiveCrawler(BaseCrawler):
             self._fetch_venue_date(venue, fetch_date, semaphore)
             for venue, fetch_date in parameter_sets
         ]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
+        async with CurlAsyncSession(
+            impersonate=next_impersonate_profile(),
+            max_clients=settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER,
+        ) as self._session:
+            results = await asyncio.gather(*tasks, return_exceptions=True)
+        self._session = None
 
         all_slots: List[UnifiedParserSchema] = []
         for r in results:

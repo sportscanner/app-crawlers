@@ -73,6 +73,25 @@ migration: a venue that has not yet migrated 422s on the v2 endpoint and must fa
 back to v1, and vice versa. This is a fallback between two different endpoints
 for the same slot, not a retry of the same request.
 
+### Rate limits (429)
+
+A 429 is the one status code that is retried. The request waits for the time in
+`Retry-After` (20 seconds if it is missing, 65 at most) and tries again, up to
+three times. If the 429 lasts, the request counts as a failure. It is never read as
+"no courts", which would overwrite real availability with blanks.
+
+Better/GLL allows 3,000 requests a minute per IP address (`x-ratelimit-limit`).
+A fast badminton crawl can reach that, so keep it in mind before adding dates,
+durations or venues there.
+
+## Blank rows are written in one query
+
+When a venue has nothing for a date, the crawler rewrites that venue's existing
+rows as unavailable. This used to be one database query per empty response, 685 in
+one badminton crawl, each blocking every other request while it ran. Crawlers now
+collect the empty venue and date pairs and look them all up in one query at the
+end. Do not add a database call inside a request handler.
+
 ## Circuit breaker
 
 The semaphore and retries handle transient failures. Neither one helps when a
