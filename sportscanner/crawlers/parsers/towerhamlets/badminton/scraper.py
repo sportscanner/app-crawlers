@@ -160,6 +160,9 @@ def run(
 
 def coroutines(search_dates: List[date]):
     crawler = TowerHamletsCrawler()
+    if not crawler._auth_token():
+        logging.error("TowerHamlets: no session token, skipping this provider for this run")
+        return []
     search_dates: List[date] = [
         date.today()
     ]  # Override parameter as 1 URL response contain Month's data
