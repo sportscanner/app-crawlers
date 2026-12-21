@@ -632,6 +632,10 @@ def _db_write(operation, *args, attempts: int = 3, **kwargs):
             time.sleep(2 * attempt)
 
 
+def _max_writers() -> int:
+    return max(1, min(3, settings.DB_POOL_SIZE + settings.DB_MAX_OVERFLOW))
+
+
 def _write_sport(
     sport: str,
     slots: List[UnifiedParserSchema],
@@ -791,9 +795,10 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         slots = fill_estimated_prices(flatten_responses([slots_by_sport[sport]]))
         _write_sport(sport, slots, run_started, args.dry_run)
 
-    # Each sport has its own table. Three at a time, because the database allows
-    # few connections and the API needs most of them.
-    with ThreadPoolExecutor(max_workers=3) as pool:
+    # Each sport has its own table, so they can be written side by side. Never more
+    # at once than the connection pool allows (2 on the crawl server): the extra
+    # writer would time out waiting for a connection and lose its sport.
+    with ThreadPoolExecutor(max_workers=_max_writers()) as pool:
         list(pool.map(write, sorted(slots_by_sport, key=lambda s: -len(slots_by_sport[s]))))
 
     _record_attempts(

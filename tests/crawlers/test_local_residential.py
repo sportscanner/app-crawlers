@@ -234,3 +234,10 @@ def test_playtomic_venues_json_has_no_duplicate_names_or_legacy_slugs():
         "the-padel-hub-kt19-epsom",
         "essendon-country-club-uk",
     }.issubset(strategy.SLUG_TO_TENANT_ID)
+
+
+def test_writers_never_exceed_the_connection_pool(monkeypatch):
+    for size, overflow, expected in ((1, 0, 1), (1, 1, 2), (3, 2, 3)):
+        monkeypatch.setattr(local_residential.settings, "DB_POOL_SIZE", size)
+        monkeypatch.setattr(local_residential.settings, "DB_MAX_OVERFLOW", overflow)
+        assert local_residential._max_writers() == expected
