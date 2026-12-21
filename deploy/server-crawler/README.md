@@ -35,7 +35,7 @@ a different answer**, even with the same host. Test before moving.
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
 | Gladstone Go (31 sites) | mostly blocked | 7 work, 24 blocked | works |
 | Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
-| PlanIt (planning data) | rate limited, never finished | works, but tennis hits long waits | not tested |
+| PlanIt (planning data) | rate limited, never finished | works, rate limited on large downloads | not tested |
 
 ## What is on the server
 
@@ -148,10 +148,21 @@ changed. See `docs/clubs/`, in particular `everyone-active.md` and
 
 ## Planning snapshots
 
-`refresh-planning.sh` rebuilds the data from PlanIt and uploads whichever sports
-finished to the `planning-data` release, where the API picks it up. PlanIt can ask
-for waits of up to an hour. The script waits as long as asked and gives up after
-90 minutes in total.
+`refresh-planning.sh` updates the data from PlanIt and uploads whichever sports
+finished to the `planning-data` release, where the API picks it up.
+
+Each run starts from the newest snapshot it can find (the published one, or the
+copy bundled in the repo) and asks PlanIt only for applications that changed since
+that snapshot, with three days of overlap. That is a page or two per sport instead
+of the full history, so a normal run is short. PlanIt can still ask for a wait of
+up to an hour if this server's address has used its allowance. The script waits as
+long as asked and gives up after 90 minutes in total. A run that gives up loses
+nothing: the next one covers the longer gap.
+
+To download everything again, for example after changing the search terms, run
+`python -m sportscanner.insights.refresh_planning --full --output-dir <folder>`.
+An incremental run never drops an application that PlanIt has since deleted, so a
+full run once in a while is worthwhile.
 
 ## Known gaps (2026-12-21)
 
