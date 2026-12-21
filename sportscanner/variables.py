@@ -36,6 +36,9 @@ class Settings(BaseSettings):
     ENV: str
     KINDE_DOMAIN: str
     KINDE_CLIENT_ID: str
+    # Comma-separated Kinde user ids allowed to post announcements to every
+    # user's notification bell. Empty means nobody can.
+    ADMIN_USER_IDS: str = ""
     # Valkey (Redis-protocol-compatible) cache for near-static lookups (postcode
     # geocoding, venues-within-radius). Optional — caching is skipped entirely if unset.
     VALKEY_URL: Optional[str] = None
