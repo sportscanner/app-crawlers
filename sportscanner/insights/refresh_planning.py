@@ -6,9 +6,14 @@ Run from app-crawlers:
 
 PlanIt is a small volunteer-run service with tight per-IP limits, and its
 production egress can be blocked entirely. The API therefore reads these
-snapshots instead of calling PlanIt on every request. Each sport is fetched
-nationwide once, trimmed to the fields the map and panel use, and written as
-a gzipped JSON file under `insights/data/planning/`.
+snapshots instead of calling PlanIt on every request. Each file covers one sport
+nationwide, trimmed to the fields the map and panel use.
+
+Refreshes are incremental: start from the newest existing snapshot and ask
+PlanIt only for applications that changed since it was made (`different_start`),
+normally one request per sport. `--full` downloads everything again, which is
+about 55 pages and runs into PlanIt's hourly limit. PlanIt does not report
+deleted records, so an occasional full run is the only way to drop them.
 
 Refresh cadence: a timer on the crawl server runs this daily (see
 `deploy/server-crawler/`) and uploads the files to the rolling `planning-data`
@@ -22,10 +27,14 @@ import argparse
 import gzip
 import json
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from typing import List, Optional
 
+from sportscanner.logger import logging
 from sportscanner.insights.planning import (
+    _bundled_snapshot,
+    _download_snapshot,
     _FIELDS,
     _MAX_PAGES,
     _PAGE_SIZE,
@@ -37,6 +46,8 @@ from sportscanner.insights.planning import (
 
 _TARGET = Path(__file__).resolve().parent / "data" / "planning"
 _DESCRIPTION_LIMIT = 800
+# PlanIt filters by date only and councils publish late, so re-read a few days.
+_OVERLAP = timedelta(days=3)
 # Total time one run may spend waiting out 429s before giving up with a clear
 # error. Without it a rate-limited IP waits until the job itself is killed.
 _MAX_TOTAL_WAIT_SECONDS = 90 * 60
@@ -72,41 +83,87 @@ def _get_page_with_wait(params: dict):
         _waited_seconds += wait
 
 
-def _fetch_nationwide(topic: str):
-    """Every record matching `topic`, without an authority filter."""
+def _fetch_nationwide(topic: str, changed_since: Optional[date] = None):
+    """Every record matching `topic`, without an authority filter.
+
+    Pages by record index, not page number: PlanIt also caps responses at 1 MB,
+    so a page can hold fewer records than asked for.
+    """
     records = []
     total = 0
-    page = 1
-    while True:
-        response = _get_page_with_wait(
-            {
-                "search": topic,
-                "pg_sz": _PAGE_SIZE,
-                "page": page,
-                "select": _FIELDS,
-            },
-        )
-        if page > 1 and response.status_code in (400, 404, 416):
-            return records, max(total, len(records))
+    for _ in range(_MAX_PAGES):
+        params = {
+            "search": topic,
+            "pg_sz": _PAGE_SIZE,
+            "index": len(records),
+            "select": _FIELDS,
+            "compress": "on",
+        }
+        if changed_since:
+            params["different_start"] = changed_since.isoformat()
+        response = _get_page_with_wait(params)
+        if records and response.status_code in (400, 404, 416):
+            break
         response.raise_for_status()
         payload = response.json()
-        total = int(payload.get("total") or total)
+        total = int(payload.get("total") or 0)
         batch = payload.get("records") or []
         records.extend(batch)
-        if len(batch) < _PAGE_SIZE or len(records) >= total or page >= _MAX_PAGES:
-            return records, total
-        page += 1
+        if not batch or len(records) >= total:
+            break
+    if len(records) < total:
+        raise RuntimeError(f"PlanIt returned {len(records)} of {total} for {topic}")
+    return records
+
+
+def _latest_snapshot(topic: str) -> Optional[dict]:
+    """The newest of the published and the bundled snapshot."""
+    candidates = [_bundled_snapshot(topic)]
+    try:
+        candidates.append(_download_snapshot(topic))
+    except Exception as exc:
+        logging.warning(f"No published {topic} snapshot to build on: {exc!r}")
+    usable = [c for c in candidates if c and c.get("generated_at")]
+    return max(usable, key=lambda c: c["generated_at"], default=None)
+
+
+def _merge(changed: List[dict], existing: List[dict]) -> List[dict]:
+    """`existing` with every changed application added or replaced.
+
+    Changed rows come first, so they win both by link and when a council has
+    registered one scheme twice (same rule as `planning._dedupe`).
+    """
+    links = set()
+    schemes = set()
+    merged = []
+    for application in changed + existing:
+        scheme = (
+            application.get("borough"),
+            _iso(application.get("submitted")),
+            " ".join((application.get("description") or "").lower().split()),
+        )
+        if application.get("url") in links or scheme in schemes:
+            continue
+        links.add(application.get("url"))
+        schemes.add(scheme)
+        merged.append(application)
+    merged.sort(key=lambda a: _iso(a.get("submitted")) or "", reverse=True)
+    return merged
 
 
 def _iso(value):
     return value.isoformat() if isinstance(value, date) else value
 
 
-def main(topics=None, output_dir: Path = _TARGET):
+def main(topics=None, output_dir: Path = _TARGET, full: bool = False):
     output_dir.mkdir(parents=True, exist_ok=True)
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for topic in topics or PLANNING_TOPICS:
-        records, total = _fetch_nationwide(topic)
+        base = None if full else _latest_snapshot(topic)
+        since = None
+        if base:
+            since = datetime.fromisoformat(base["generated_at"][:10]).date() - _OVERLAP
+        records = _fetch_nationwide(topic, since)
         summary = summarise(records, topic)
         applications = []
         for application in summary["applications"]:
@@ -127,11 +184,23 @@ def main(topics=None, output_dir: Path = _TARGET):
                     ],
                 }
             )
+        if base:
+            applications = _merge(
+                applications,
+                [
+                    {
+                        **application,
+                        "submitted": _iso(application.get("submitted")),
+                        "decided": _iso(application.get("decided")),
+                    }
+                    for application in base["applications"]
+                ],
+            )
         payload = {
             "topic": topic,
             "generated_at": generated_at,
             "source": "PlanIt (planit.org.uk), UK local planning authority registers",
-            "total": total,
+            "total": len(applications),
             "applications": applications,
         }
         path = output_dir / f"{topic}.json.gz"
@@ -139,7 +208,7 @@ def main(topics=None, output_dir: Path = _TARGET):
             json.dump(payload, handle, separators=(",", ":"))
         print(
             f"{topic}: {len(applications)} applications "
-            f"({total} records), {path.stat().st_size / 1_000_000:.2f} MB",
+            f"({len(records)} {'changed' if base else 'total'} records read), {path.stat().st_size / 1_000_000:.2f} MB",
             flush=True,
         )
 
@@ -147,6 +216,11 @@ def main(topics=None, output_dir: Path = _TARGET):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("topics", nargs="*", help="Default: every topic")
+    parser.add_argument(
+        "--full",
+        action="store_true",
+        help="Download everything instead of only what changed",
+    )
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -158,6 +232,6 @@ if __name__ == "__main__":
     if unknown:
         raise SystemExit(f"Unknown topic(s): {', '.join(unknown)}")
     try:
-        main(args.topics or None, args.output_dir)
+        main(args.topics or None, args.output_dir, args.full)
     except PlanItRateLimited as exc:
         raise SystemExit(str(exc))
