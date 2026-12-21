@@ -1,7 +1,12 @@
 name: Refresh planning snapshots
 
-# Rebuilds the UK planning snapshots behind /insights/planning from PlanIt once
-# a day and publishes them as assets on the rolling `planning-data` release.
+# Manual only. The daily run lives on the crawl server
+# (deploy/server-crawler/sportscanner-planning.timer): PlanIt rate-limits
+# GitHub's shared runner IPs, and none of this workflow's scheduled runs ever
+# finished.
+#
+# Rebuilds the UK planning snapshots behind /insights/planning from PlanIt and
+# publishes them as assets on the rolling `planning-data` release.
 # The API downloads newer assets in the background (see
 # sportscanner/insights/planning.py), so no commit or redeploy is needed and
 # the repo history does not grow by a few MB every day.
@@ -11,8 +16,6 @@ name: Refresh planning snapshots
 # crawl fails nothing is uploaded and the API keeps serving the last snapshot.
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "40 4 * * *"
 
 permissions:
   contents: write
@@ -25,7 +28,7 @@ jobs:
   refresh:
     name: "planning snapshots"
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

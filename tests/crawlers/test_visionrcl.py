@@ -158,12 +158,14 @@ def test_response_parsing():
     assert slots[1].spaces == 0
 
 
-def test_venue_fragment_definitions():
-    fragment_path = Path(__file__).parents[2] / "reports" / "venue-fragments" / "visionrcl.json"
-    assert fragment_path.exists(), f"Fragment file not found at {fragment_path}"
-
-    with open(fragment_path) as f:
-        venues = json.load(f)
+def test_venue_definitions():
+    venues_path = Path(__file__).parents[2] / "sportscanner" / "venues.json"
+    data = next(
+        group
+        for group in json.loads(venues_path.read_text())
+        if group["organisation_website"] == ORGANISATION_WEBSITE
+    )
+    venues = data["venues"]
 
     assert isinstance(venues, list)
     assert len(venues) == 3

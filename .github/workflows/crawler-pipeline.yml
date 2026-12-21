@@ -14,6 +14,10 @@ on:
 #
 # Each crawler container is capped at two database connections. Aiven allows 20
 # total, and five parallel crawlers plus the API must stay below that.
+#
+# CRAWL_SKIP_PROVIDERS lists providers that answer 403 to every request from a
+# GitHub runner. Everyone Active and Matchi are crawled by the crawl server
+# (deploy/server-crawler), the others only work from a home connection.
 jobs:
   crawl:
     name: "${{ matrix.sport }} crawler"
@@ -48,11 +52,14 @@ jobs:
       - name: Run crawler pipeline container
         run: |
           echo "Running container for image (tag: latest) to crawl ${{ matrix.sport }}"
+          image=ghcr.io/sportscanner/app-crawlers:latest
+          for attempt in 1 2 3; do docker pull -q "$image" && break || sleep 10; done
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
             -e DB_POOL_SIZE=1 \
             -e DB_MAX_OVERFLOW=1 \
+            -e CRAWL_SKIP_PROVIDERS=everyoneactive,matchi,playtomic,clubspark,mytimeactive \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
-            ghcr.io/sportscanner/app-crawlers:latest \
+            "$image" \
             python sportscanner/crawlers/pipeline.py --task ${{ matrix.sport }}
 
   update-heartbeat-monitor:

@@ -1,0 +1,14 @@
+[Unit]
+Description=Sportscanner planning snapshots from PlanIt
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/services/sportscanner-crawler
+EnvironmentFile=/etc/sportscanner/crawler.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/services/sportscanner-crawler/deploy/server-crawler/refresh-planning.sh
+TimeoutStartSec=150min
+Nice=10

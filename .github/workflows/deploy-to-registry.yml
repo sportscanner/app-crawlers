@@ -19,8 +19,8 @@ jobs:
       - name: Install Code Dependencies
         run: |
           make setup
-      - name: Unit testing via Pytest (temporarily disabled)
-        run: make test || exit 0
+      - name: Unit testing via Pytest
+        run: make test
 
   push-to-registry:
     needs: unit-test

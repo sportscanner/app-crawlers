@@ -24,42 +24,41 @@ class ActiveLambethBadmintonRequestStrategy(AbstractRequestStrategy):
             self, sports_venue: SportsVenue, fetch_date: date, token: Optional[str] = None
     ) -> List[RequestDetailsWithMetadata]:
         request_generator_list = []
-        activityIds = {
-            0: "squash-court-40min",
-        }
+        # Lambeth moved its venues to a single "squash/v2" activity in late 2026.
+        # Venues not yet migrated 404 on it and still answer on the older slugs.
+        activityId = "squash"
+        fallback_ids = ["squash-court-40min"]
         formatted_date: str = fetch_date.strftime('%Y-%m-%d')  # YYYY-MM-DD
-        for activityId in activityIds.values():
-            url = (
-                f"https://flow.onl/api/activities/venue/"
-                f"{sports_venue.slug}/activity/{activityId}/times?date={fetch_date}"
-            )
-            logging.debug(url)
-            headers = {
-                "origin": "https://lambethcouncil.bookings.flow.onl",
-                "referer": f"https://lambethcouncil.bookings.flow.onl/location/{sports_venue.slug}/{activityId}/{formatted_date}/by-time",
-                "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
-            }
-            payload: Dict = {}
-            request_generator_list.append(
-                RequestDetailsWithMetadata(
-                    url=url,
-                    headers=headers,
-                    payload=payload,
-                    token=None,
-                    cookies=None,
-                    metadata=AdditionalRequestMetadata(
-                        category="Squash",
-                        date=fetch_date,
-                        price=None,
-                        booking_url="https://lambethcouncil.bookings.flow.onl/location/{}/{}/{}/by-time/".format(
-                            sports_venue.slug,
-                            activityId,
-                            formatted_date,
-                        ),
-                        sportsCentre=sports_venue
-                    )
+        base_url = f"https://flow.onl/api/activities/venue/{sports_venue.slug}/activity"
+        booking_base = f"https://lambethcouncil.bookings.flow.onl/location/{sports_venue.slug}"
+        request_generator_list.append(
+            RequestDetailsWithMetadata(
+                url=f"{base_url}/{activityId}/v2/times?date={formatted_date}",
+                fallback_urls=[
+                    f"{base_url}/{slug}/times?date={formatted_date}"
+                    for slug in fallback_ids
+                ],
+                fallback_booking_urls=[
+                    f"{booking_base}/{slug}/{formatted_date}/by-time/"
+                    for slug in fallback_ids
+                ],
+                headers={
+                    "origin": "https://lambethcouncil.bookings.flow.onl",
+                    "referer": f"{booking_base}/{activityId}/{formatted_date}/by-time",
+                    "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36",
+                },
+                payload={},
+                token=None,
+                cookies=None,
+                metadata=AdditionalRequestMetadata(
+                    category="Squash",
+                    date=fetch_date,
+                    price=None,
+                    booking_url=f"{booking_base}/{activityId}/{formatted_date}/by-time/",
+                    sportsCentre=sports_venue
                 )
             )
+        )
         return request_generator_list
 
 

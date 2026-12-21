@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # make the padel crawl so slow that it stalls and drags down the other
     # padel providers. Set PLAYTOMIC_PADEL_ENABLED=true to bring it back.
     PLAYTOMIC_PADEL_ENABLED: bool = False
+    # Comma-separated providers the pipeline leaves to another machine, e.g.
+    # "everyoneactive,matchi". See pipeline.unless_skipped.
+    CRAWL_SKIP_PROVIDERS: str = ""
     # Per-process database pool. The API keeps the default (5 total); parallel
     # crawler containers override this to 1 + 1 so five sports plus the API stay
     # under Aiven's 20-connection limit.

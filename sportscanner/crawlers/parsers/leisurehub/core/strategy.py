@@ -170,7 +170,7 @@ class LeisureHubResponseParserStrategy(AbstractResponseParserStrategy):
                         slot.EndTime, "%Y-%m-%dT%H:%M:%S"
                     ).time(),
                     date=datetime.strptime(slot.StartTime, "%Y-%m-%dT%H:%M:%S").date(),
-                    price="£" + str(slot.Price),
+                    price="" if slot.Price is None else "£" + str(slot.Price),
                     spaces=slot.AvailablePlaces,
                     spaces_unit="place",
                     composite_key=raw_response.requestMetadata.metadata.sportsCentre.composite_key,

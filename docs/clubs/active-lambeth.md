@@ -18,14 +18,18 @@ desktop Chrome `user-agent`. No auth.
 
 ## Activity slugs
 
-Badminton uses `badminton-40min` / `badminton-60min` with **no version suffix at
-all** — this deployment hasn't needed the `/v2` split that Better and Haringey
-have. Squash follows the same no-suffix pattern. Don't assume Better's v1/v2
-quirks apply here; this is a separate Gladstone deployment and has its own
-migration timeline (verify against this venue directly, don't copy Better's
-config).
+Lambeth moved Brixton, Clapham and Flaxman to a single activity per sport in late
+2026: `badminton/v2` (60 minutes) and `squash/v2` (40 minutes). Streatham has not
+moved and still answers on `badminton-40min` with no suffix. Each request tries
+the v2 activity first, then the older slugs.
 
-## Status (July 2026)
+On a migrated venue the old slugs answer 422 "The date should be within the valid
+days you are able to view", the same message as a date that is too far ahead. The
+crawler treats that as "nothing on offer", so the move removed three venues
+without logging an error. If a venue goes quiet, list its real activities:
+`GET /api/activities/venue/{slug}/categories`, then `/categories/{category}`.
 
-Confirmed live: all 4 badminton venues and both squash venues return data. No
-known issues.
+## Status (December 2026)
+
+Confirmed live on 2026-12-21: all 4 badminton venues and both squash venues return
+data.

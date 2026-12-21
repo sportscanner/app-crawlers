@@ -60,6 +60,12 @@ To add a centre, or to fix a mapping when a centre is renamed:
 3. Add `slug: activityId` to the sport's table. A slug missing from the table
    logs a warning and emits no request, it does not fail the run.
 
+Ids do get renamed. A dead id answers HTTP 200 with
+`{"responseDocType": "ERROR_RESPONSE", "errorDescription": "Your selection is
+invalid"}`, which the parser logs as "EveryoneActive rejected ...". Look the site
+up in the discovery endpoint again and replace the id. This happened to Stratford,
+Horfield, Central Park and both Watford centres in December 2026.
+
 Where a site splits courts across several activityIds (Greenbank has two
 pickleball blocks, for example) the table keeps one, matching the
 one-activityId-per-venue convention of badminton and squash.
@@ -152,6 +158,11 @@ the scheduler; the snippets are in the integration handoff rather than applied
 here.
 
 ## Status (December 2026)
+
+The GitHub Actions pipeline skips Everyone Active (`CRAWL_SKIP_PROVIDERS` in
+`crawler-pipeline.yml`). The crawl server covers it every 15 minutes, see
+`deploy/server-crawler/README.md`: its AWS Stockholm address is not blocked. If
+that changes, the crawler stops after 10 fully blocked requests.
 
 Verified live from a residential connection on 2026-12-10, calling the real
 request strategies and the shared parser through `core/crawler.py`:

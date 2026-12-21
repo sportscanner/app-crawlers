@@ -58,6 +58,9 @@ class EveryoneActiveCrawler(BaseCrawler):
     """TLS-impersonation-first crawler shared by every Everyone Active sport."""
 
     _MAX_RETRY_ATTEMPTS = 5
+    # Once this many requests have exhausted their retries on 403/429 without a
+    # single one getting through, the egress IP is blocked: skip the rest.
+    _BLOCKED_REQUEST_LIMIT = 10
 
     def __init__(
         self,
@@ -70,6 +73,15 @@ class EveryoneActiveCrawler(BaseCrawler):
             or EveryoneActiveResponseParserStrategy(),
             organisation_website=ORGANISATION_WEBSITE,
         )
+        self._blocked_requests = 0
+        self._any_request_answered = False
+
+    @property
+    def _ip_is_blocked(self) -> bool:
+        return (
+            not self._any_request_answered
+            and self._blocked_requests >= self._BLOCKED_REQUEST_LIMIT
+        )
 
     async def _fetch_with_retry(
         self, request_details: RequestDetailsWithMetadata
@@ -79,6 +91,13 @@ class EveryoneActiveCrawler(BaseCrawler):
         # WAF in front of caching.everyoneactive.com scores the handshake as
         # well as the IP, so a different TLS fingerprint per attempt is the only
         # thing that can plausibly change the outcome from a blocked egress.
+        if self._ip_is_blocked:
+            record_failure(
+                f"EveryoneActive skipped {request_details.url}: IP is blocked",
+                status=403,
+                retryable=True,
+            )
+            return []
         last_status: Optional[int] = None
         for attempt in range(1, self._MAX_RETRY_ATTEMPTS + 1):
             profile = next_impersonate_profile()
@@ -94,6 +113,7 @@ class EveryoneActiveCrawler(BaseCrawler):
                         f"attempt {attempt}/{self._MAX_RETRY_ATTEMPTS} for {request_details.url}"
                     )
                     continue
+                self._any_request_answered = True
                 response.raise_for_status()
                 record_http_status(
                     response.status_code,
@@ -145,6 +165,12 @@ class EveryoneActiveCrawler(BaseCrawler):
                     retryable=True,
                 )
                 return []
+        self._blocked_requests += 1
+        if self._blocked_requests == self._BLOCKED_REQUEST_LIMIT and self._ip_is_blocked:
+            logging.error(
+                f"EveryoneActive: first {self._BLOCKED_REQUEST_LIMIT} requests were all "
+                f"blocked - skipping the rest of this crawl"
+            )
         logging.warning(
             f"EveryoneActive: exhausted {self._MAX_RETRY_ATTEMPTS} TLS-impersonation retries "
             f"(last status {last_status}) for {request_details.url} - this run's IP is "

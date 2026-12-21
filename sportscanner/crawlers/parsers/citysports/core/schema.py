@@ -45,7 +45,8 @@ class CitySportsResponseSchema(BaseModel):
     ImageUrl: Optional[str]
     PriceStruct: Optional[str]
     PriceBand: Optional[str]
-    Price: float
+    # Null on some tenants' rows (free or unpriced activities).
+    Price: Optional[float]
     SubLocationGroups: Optional[str]
     DurationDescription: str
     StartSales: str

@@ -133,9 +133,9 @@ public market reports built from `slot_history`. Definitions live in
   limits, which block the production egress IP. Without coordinates the
   snapshot is filtered to London boroughs, matching the London market reports.
   With `latitude`, `longitude` and `radius` it is filtered by distance, so a
-  site anywhere in the UK gets local applications. The `Refresh planning
-  snapshots` GitHub Action rebuilds them daily and uploads them to the rolling
-  `planning-data` release; the API checks that release in the background every
+  site anywhere in the UK gets local applications. A timer on
+  the crawl server (`deploy/server-crawler/`) rebuilds them daily and uploads
+  them to the rolling `planning-data` release; the API checks that release in the background every
   3 hours and swaps in a newer snapshot, keeping the bundled file if the
   download fails or looks truncated (`PLANNING_SNAPSHOT_URL=""` disables the
   check). To refresh by hand, run

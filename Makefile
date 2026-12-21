@@ -1,7 +1,7 @@
 define support-libs
 	@pip install black
 	@pip install isort
-	@pip install pytest
+	@pip install pytest pytest-asyncio
 endef
 
 LATEST_COMMIT_ID := $(shell git rev-parse --short HEAD)

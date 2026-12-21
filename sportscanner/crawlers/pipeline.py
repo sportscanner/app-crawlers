@@ -4,7 +4,7 @@ import itertools
 import os
 import sys
 from datetime import date, datetime, timedelta
-from typing import Any, List, Optional, Tuple, Union
+from typing import Any, Callable, List, Optional, Tuple, Union
 
 from sportscanner.logger import logging
 from rich import print
@@ -158,6 +158,20 @@ from sportscanner.utils import timeit
 from sportscanner.variables import settings
 
 
+def unless_skipped(provider: str, scraper: Callable, dates: List[date]) -> list:
+    """[coroutine] for `scraper`, or [] when CRAWL_SKIP_PROVIDERS names `provider`.
+
+    Some providers block GitHub's runner IPs outright. Those are crawled by
+    `local_residential.py` from the crawl server or a home connection, so the
+    GitHub job skips them instead of sending thousands of doomed requests.
+    """
+    skipped = {name.strip() for name in settings.CRAWL_SKIP_PROVIDERS.split(",")}
+    if provider in skipped:
+        logging.info(f"Skipping {provider} (CRAWL_SKIP_PROVIDERS)")
+        return []
+    return [scraper(dates)]
+
+
 def record_slot_history(TableForLoading, run_started: datetime) -> None:
     """Feeds the market insights. Best-effort: a history failure must never fail
     the crawl that keeps search results fresh."""
@@ -262,7 +276,7 @@ def badminton_scraping_pipeline():
             BetterLeisureBadmintonScraperCoroutines(dates),
             ActiveLambethBadmintonScraperCoroutines(dates),
             CitySportsBadmintonScraperCoroutines(dates),
-            EveryoneActiveBadmintonScraperCoroutines(dates),
+            *unless_skipped("everyoneactive", EveryoneActiveBadmintonScraperCoroutines, dates),
             SouthwarkLeisureBadmintonScraperCoroutines(dates),
             HaringeyCouncilBadmintonScraperCoroutines(dates),
             UELSportsDockBadmintonScraperCoroutines(dates),
@@ -273,7 +287,7 @@ def badminton_scraping_pipeline():
             # availability API needs ~1,500 paced requests for a 10 day window,
             # which cannot fit this pipeline's 15 minute budget.
             VisionRclBadmintonScraperCoroutines(dates),
-            MytimeActiveBadmintonScraperCoroutines(dates),
+            *unless_skipped("mytimeactive", MytimeActiveBadmintonScraperCoroutines, dates),
             GladstoneGoBadmintonScraperCoroutines(dates),
         )
     )
@@ -329,9 +343,9 @@ def squash_scraping_pipeline():
         SportscannerCrawlerBot(
             BetterLeisureSquashScraperCoroutines(dates),
             ActiveLambethSquashScraperCoroutines(dates),
-            EveryoneActiveSquashScraperCoroutines(dates),
+            *unless_skipped("everyoneactive", EveryoneActiveSquashScraperCoroutines, dates),
             VisionRclSquashScraperCoroutines(dates),
-            MytimeActiveSquashScraperCoroutines(dates),
+            *unless_skipped("mytimeactive", MytimeActiveSquashScraperCoroutines, dates),
         )
     )
     # Flatten nested list structure and remove empty or failed responses
@@ -369,10 +383,10 @@ def pickleball_scraping_pipeline():
             DecathlonPickleballScraperCoroutines(dates),
             # Places Leisure runs as its own slower job - same provider, same
             # per-timeslot fan-out as the badminton pipeline.
-            PlaytomicPickleballScraperCoroutines(dates),
+            *unless_skipped("playtomic", PlaytomicPickleballScraperCoroutines, dates),
             CourtReservePickleballScraperCoroutines(dates),
             GladstoneGoPickleballScraperCoroutines(dates),
-            EveryoneActivePickleballScraperCoroutines(dates),
+            *unless_skipped("everyoneactive", EveryoneActivePickleballScraperCoroutines, dates),
         )
     )
     # Flatten nested list structure and remove empty or failed responses
@@ -404,16 +418,18 @@ def padel_scraping_pipeline():
     dates = [today + timedelta(days=i) for i in range(10)]
     logging.info(f"Finding slots for dates: {dates}")
     padel_sources = [
-        MatchiPadelScraperCoroutines(dates),
+        *unless_skipped("matchi", MatchiPadelScraperCoroutines, dates),
         PadelMatesPadelScraperCoroutines(dates),
         StratfordPadelScraperCoroutines(dates),
         MatchpointPadelScraperCoroutines(dates),
         GladstoneGoPadelScraperCoroutines(dates),
-        ClubSparkPadelScraperCoroutines(dates),
+        *unless_skipped("clubspark", ClubSparkPadelScraperCoroutines, dates),
         PadelOSPadelScraperCoroutines(dates),
     ]
     if settings.PLAYTOMIC_PADEL_ENABLED:
-        padel_sources.insert(1, PlaytomicPadelScraperCoroutines(dates))
+        padel_sources[1:1] = unless_skipped(
+            "playtomic", PlaytomicPadelScraperCoroutines, dates
+        )
     else:
         logging.warning(
             "Playtomic padel scraping is disabled (PLAYTOMIC_PADEL_ENABLED)"
@@ -450,10 +466,10 @@ def tennis_scraping_pipeline():
     logging.info(f"Finding slots for dates: {dates}")
     responses_from_all_sources: List[UnifiedParserSchema] = asyncio.run(
         SportscannerCrawlerBot(
-            ClubSparkTennisScraperCoroutines(dates),
+            *unless_skipped("clubspark", ClubSparkTennisScraperCoroutines, dates),
             BetterLeisureTennisScraperCoroutines(dates),
-            PlaytomicTennisScraperCoroutines(dates),
-            MatchiTennisScraperCoroutines(dates),
+            *unless_skipped("playtomic", PlaytomicTennisScraperCoroutines, dates),
+            *unless_skipped("matchi", MatchiTennisScraperCoroutines, dates),
         )
     )
     all_slots: List[UnifiedParserSchema] = fill_estimated_prices(

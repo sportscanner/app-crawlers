@@ -91,7 +91,7 @@ def test_squash_request_strategy():
     assert len(reqs) == 1
     assert (
         reqs[0].url
-        == f"{GLADSTONEGO_PORTAL_BASE}/api/availability/V2/sessions?siteIds=WAL&activityIDs=WALACT0009&webBookableOnly=false&dateFrom=2026-08-24"
+        == f"{GLADSTONEGO_PORTAL_BASE}/api/availability/V2/sessions?siteIds=WAL&activityIDs=WALACT0014&webBookableOnly=false&dateFrom=2026-08-24"
     )
     assert reqs[0].metadata.category == "Squash"
 
@@ -271,17 +271,13 @@ def test_response_parsing_excludes_non_web_bookable_sessions():
     assert slots == []
 
 
-def test_venue_fragment_definitions():
-    fragment_path = (
-        Path(__file__).parents[2]
-        / "reports"
-        / "venue-fragments"
-        / "mytimeactive.json"
+def test_venue_definitions():
+    venues_path = Path(__file__).parents[2] / "sportscanner" / "venues.json"
+    data = next(
+        group
+        for group in json.loads(venues_path.read_text())
+        if group["organisation_website"] == ORGANISATION_WEBSITE
     )
-    assert fragment_path.exists(), f"Fragment file not found at {fragment_path}"
-
-    with open(fragment_path) as f:
-        data = json.load(f)
 
     assert isinstance(data, dict)
     assert data["organisation"] == ORGANISATION

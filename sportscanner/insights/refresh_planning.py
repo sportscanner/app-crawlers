@@ -10,15 +10,17 @@ snapshots instead of calling PlanIt on every request. Each sport is fetched
 nationwide once, trimmed to the fields the map and panel use, and written as
 a gzipped JSON file under `insights/data/planning/`.
 
-Refresh cadence: the `refresh-planning.yml` GitHub Action runs this daily and
-uploads the files to the rolling `planning-data` release, which the API picks
-up without a redeploy. Committing the updated `.json.gz` files is only needed
-to move the bundled fallback forward.
+Refresh cadence: a timer on the crawl server runs this daily (see
+`deploy/server-crawler/`) and uploads the files to the rolling `planning-data`
+release, which the API picks up without a redeploy. PlanIt rate-limits GitHub's
+shared runner IPs so heavily that the Actions schedule never once completed.
+Committing the updated `.json.gz` files is only needed to move the bundled
+fallback forward.
 """
 
+import argparse
 import gzip
 import json
-import sys
 import time
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -35,22 +37,39 @@ from sportscanner.insights.planning import (
 
 _TARGET = Path(__file__).resolve().parent / "data" / "planning"
 _DESCRIPTION_LIMIT = 800
+# Total time one run may spend waiting out 429s before giving up with a clear
+# error. Without it a rate-limited IP waits until the job itself is killed.
+_MAX_TOTAL_WAIT_SECONDS = 90 * 60
+_waited_seconds = 0.0
+
+
+class PlanItRateLimited(RuntimeError):
+    """PlanIt kept rate limiting this IP for longer than a run may wait."""
 
 
 def _get_page_with_wait(params: dict):
     """CLI refreshes may wait out PlanIt's multi-minute cool-offs.
 
     The API path deliberately gives up after a short wait, but a maintenance
-    job can afford to be patient so a full nationwide snapshot completes.
+    job can afford to be patient so a full nationwide snapshot completes. The
+    cool-off PlanIt asks for is honoured in full: asking again early only gets
+    another 429.
     """
+    global _waited_seconds
     while True:
         response = _get_page(_PLANIT_URL, params)
         if response.status_code != 429:
             return response
         retry_after = response.headers.get("Retry-After", "")
-        wait = int(retry_after) if retry_after.isdigit() else 60
-        print(f"PlanIt 429; waiting {wait + 5}s before retrying", flush=True)
-        time.sleep(min(wait + 5, 900))
+        wait = (int(retry_after) if retry_after.isdigit() else 60) + 5
+        if _waited_seconds + wait > _MAX_TOTAL_WAIT_SECONDS:
+            raise PlanItRateLimited(
+                f"PlanIt asked for another {wait}s after {_waited_seconds:.0f}s of "
+                f"waiting; this IP is rate limited, giving up"
+            )
+        print(f"PlanIt 429; waiting {wait}s before retrying", flush=True)
+        time.sleep(wait)
+        _waited_seconds += wait
 
 
 def _fetch_nationwide(topic: str):
@@ -83,8 +102,8 @@ def _iso(value):
     return value.isoformat() if isinstance(value, date) else value
 
 
-def main(topics=None):
-    _TARGET.mkdir(parents=True, exist_ok=True)
+def main(topics=None, output_dir: Path = _TARGET):
+    output_dir.mkdir(parents=True, exist_ok=True)
     generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     for topic in topics or PLANNING_TOPICS:
         records, total = _fetch_nationwide(topic)
@@ -115,18 +134,30 @@ def main(topics=None):
             "total": total,
             "applications": applications,
         }
-        path = _TARGET / f"{topic}.json.gz"
+        path = output_dir / f"{topic}.json.gz"
         with gzip.open(path, "wt", encoding="utf-8") as handle:
             json.dump(payload, handle, separators=(",", ":"))
         print(
             f"{topic}: {len(applications)} applications "
-            f"({total} records), {path.stat().st_size / 1_000_000:.2f} MB"
+            f"({total} records), {path.stat().st_size / 1_000_000:.2f} MB",
+            flush=True,
         )
 
 
 if __name__ == "__main__":
-    requested = sys.argv[1:]
-    unknown = [topic for topic in requested if topic not in PLANNING_TOPICS]
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("topics", nargs="*", help="Default: every topic")
+    parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=_TARGET,
+        help="Where to write the snapshots (default: the bundled copies)",
+    )
+    args = parser.parse_args()
+    unknown = [topic for topic in args.topics if topic not in PLANNING_TOPICS]
     if unknown:
         raise SystemExit(f"Unknown topic(s): {', '.join(unknown)}")
-    main(requested or None)
+    try:
+        main(args.topics or None, args.output_dir)
+    except PlanItRateLimited as exc:
+        raise SystemExit(str(exc))

@@ -12,9 +12,9 @@ never touches the database.
 git clone https://github.com/sportscanner/app-crawlers ~/services/sportscanner-crawler
 cd ~/services/sportscanner-crawler
 uv venv --python 3.11 .venv && uv pip install -r requirements.txt -e .
-sudo cp deploy/server-crawler/sportscanner-crawl.{service,timer} /etc/systemd/system/
+sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload
-sudo systemctl enable --now sportscanner-crawl.timer
+sudo systemctl enable --now sportscanner-crawl.timer sportscanner-planning.timer
 ```
 
 Settings live in `/etc/sportscanner/crawler.env` (root only, mode 600). It needs
@@ -24,6 +24,15 @@ crawler does not use the Kinde, JWT or Firestore values. Set `DB_POOL_SIZE=1` an
 
 Each run pulls `main` first. If `requirements.txt` changes, or these unit files
 do, repeat the matching install step.
+
+## Planning snapshots
+
+`sportscanner-planning.timer` rebuilds the `/insights/planning` data from PlanIt
+every night and uploads it to the `planning-data` release with the `gh` login of
+the `ubuntu` user. It runs here because PlanIt rate-limits GitHub's shared runner
+addresses. PlanIt may also ask this server to wait up to an hour between pages;
+the script waits exactly as long as asked and gives up after 90 minutes in total,
+in which case the sports that did finish are still published.
 
 ## Operate
 
