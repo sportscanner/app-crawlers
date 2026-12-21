@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 from sportscanner.core.kinde.auth import get_kinde_access_token, get_kinde_user_details
 from sportscanner.storage.postgres.database import engine
 from sportscanner.storage.postgres.tables import Notification, NotificationAck
+from sportscanner.variables import settings
 
 from .schemas import NotificationIn, NotificationOut, NotificationUpdate
 
@@ -17,6 +18,16 @@ def _get_user_id(Authorization: str) -> str:
     access_token = get_kinde_access_token(refresh_token=Authorization)
     user_details = get_kinde_user_details(access_token)
     return user_details["id"]
+
+
+def _require_admin(Authorization: str) -> None:
+    """Announcements reach every user, so only accounts in ADMIN_USER_IDS may
+    write them. With the setting empty, nobody can."""
+    admin_ids = {uid.strip() for uid in settings.ADMIN_USER_IDS.split(",")} - {""}
+    if not admin_ids or _get_user_id(Authorization) not in admin_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required"
+        )
 
 
 @router.get("/", response_model=list[NotificationOut])
@@ -77,10 +88,15 @@ async def acknowledge_notification(
             session.commit()
 
 
-# --- Admin: create/update notifications (you can add role checks later) ---
+# --- Admin: create/update notifications (accounts in ADMIN_USER_IDS only) ---
 
 
-@router.post("/admin", response_model=NotificationOut, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/admin",
+    response_model=NotificationOut,
+    status_code=status.HTTP_201_CREATED,
+    include_in_schema=False,
+)
 async def create_notification(
     body: NotificationIn,
     Authorization: str = Header(
@@ -88,7 +104,7 @@ async def create_notification(
     ),
 ):
     """Create a new notification (all users will see it until they acknowledge)."""
-    _get_user_id(Authorization)  # require auth
+    _require_admin(Authorization)
     notification = Notification(
         id=str(uuid.uuid4()),
         title=body.title,
@@ -110,7 +126,11 @@ async def create_notification(
     )
 
 
-@router.patch("/admin/{notification_id}", response_model=NotificationOut)
+@router.patch(
+    "/admin/{notification_id}",
+    response_model=NotificationOut,
+    include_in_schema=False,
+)
 async def update_notification(
     notification_id: str,
     body: NotificationUpdate,
@@ -119,7 +139,7 @@ async def update_notification(
     ),
 ):
     """Update a notification (e.g. edit message or set active=false to hide from everyone)."""
-    _get_user_id(Authorization)  # require auth
+    _require_admin(Authorization)
     with Session(engine) as session:
         notification = session.get(Notification, notification_id)
         if not notification:
