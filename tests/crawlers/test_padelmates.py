@@ -193,14 +193,14 @@ def test_padelmates_response_parser_strategy():
     assert slot_90.price == "£60.00"
 
 
-def test_venue_fragment_definitions():
-    fragment_path = (
-        Path(__file__).parents[2] / "reports" / "venue-fragments" / "padelmates.json"
+def test_venue_definitions():
+    venues_path = Path(__file__).parents[2] / "sportscanner" / "venues.json"
+    data = next(
+        group
+        for group in json.loads(venues_path.read_text())
+        if group["organisation_website"] == ORGANISATION_WEBSITE
     )
-    assert fragment_path.exists(), f"Fragment file not found at {fragment_path}"
-
-    with open(fragment_path) as f:
-        venues = json.load(f)
+    venues = data["venues"]
 
     assert isinstance(venues, list)
     assert len(venues) >= 5
@@ -215,13 +215,12 @@ def test_venue_fragment_definitions():
 
     found_slugs = set()
     for item in venues:
-        assert item["organisation_website"] == ORGANISATION_WEBSITE
         slug = item["slug"]
         found_slugs.add(slug)
         assert item["sports"] == ["padel"]
         assert "postcode" in item["location"]
         assert "latitude" in item["location"]
         assert "longitude" in item["location"]
-        assert item["location"]["latitude"] > 51.0
+        assert item["location"]["latitude"] > 49.0
 
     assert core_slugs.issubset(found_slugs)

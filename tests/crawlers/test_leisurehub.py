@@ -207,6 +207,19 @@ def test_response_parsing_maps_court_bookings():
     assert slots[1].price == "£11.6"
 
 
+def test_unpriced_row_does_not_discard_the_day():
+    # Rochdale lists its pool hoist with `Price: null` next to the courts.
+    venue = _venue("heywood-sports-village")
+    rows = [
+        _row(),
+        _row(DisplayName="Pool hoist", ActivityGroupDescription="", Price=None),
+        _row(StartTime="2026-12-09T22:00:00", Price=None),
+    ]
+    slots = LeisureHubResponseParserStrategy().parse(_raw(venue, rows))
+    # A blank price is estimated later by fill_estimated_prices().
+    assert [slot.price for slot in slots] == ["£15.9", ""]
+
+
 def test_response_parsing_honours_a_tenant_activity_filter(monkeypatch):
     from sportscanner.crawlers.parsers.leisurehub.core import sites
 

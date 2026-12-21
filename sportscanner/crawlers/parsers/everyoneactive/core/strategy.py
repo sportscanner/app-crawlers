@@ -31,7 +31,7 @@ class EveryoneActiveResponseParserStrategy(AbstractResponseParserStrategy):
             logging.error(
                 f"Unable to apply EveryoneActiveRawSchema to raw API json:\n{e}"
             )
-            raise ValidationError
+            raise
 
     def populate_date_and_booking_timings(self, response: EveryoneActiveRawSchema):
         for bookableItem in response.bookableItems:
@@ -80,6 +80,19 @@ class EveryoneActiveResponseParserStrategy(AbstractResponseParserStrategy):
 
     @override
     def parse(self, raw_response: RawResponseData) -> List[UnifiedParserSchema]:
+        # Unknown activity ids come back as HTTP 200 with an error document.
+        # Everyone Active renames ids from time to time, so say which one died.
+        content = raw_response.content
+        if (
+            isinstance(content, dict)
+            and content.get("responseDocType") == "ERROR_RESPONSE"
+        ):
+            logging.error(
+                f"EveryoneActive rejected {raw_response.requestMetadata.url}: "
+                f"{content.get('errorDescription')!r} - the activityId is probably "
+                f"out of date, see docs/clubs/everyone-active.md"
+            )
+            return []
         raw_response_typed: EveryoneActiveRawSchema = (
             self._transform_raw_response_to_typed(raw_response.content)
         )

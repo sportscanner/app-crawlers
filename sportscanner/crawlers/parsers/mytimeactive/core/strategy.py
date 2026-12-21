@@ -284,6 +284,6 @@ class MytimeActiveCrawler(BaseCrawler):
 
     @override
     def _auth_token(self) -> Optional[str]:
-        if not self._token:
-            self._token = get_anonymous_jwt()
+        # Called once per venue/date. The constructor already tried every TLS
+        # profile, so a failed login is not repeated for each of them.
         return self._token

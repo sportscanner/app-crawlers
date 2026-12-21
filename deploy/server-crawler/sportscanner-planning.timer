@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Sportscanner planning snapshots every night
+
+[Timer]
+OnCalendar=*-*-* 02:20
+Persistent=true
+
+[Install]
+WantedBy=timers.target

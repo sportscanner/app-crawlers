@@ -1,6 +1,8 @@
+import asyncio
 import json
 from datetime import date, time
 from pathlib import Path
+from types import SimpleNamespace
 
 from sportscanner.crawlers.parsers.core.schemas import (
     AdditionalRequestMetadata,
@@ -11,6 +13,7 @@ from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
     BADMINTON_ACTIVITY_IDS,
     EveryoneActiveBadmintonRequestStrategy,
 )
+from sportscanner.crawlers.parsers.everyoneactive.core import crawler as ea_crawler
 from sportscanner.crawlers.parsers.everyoneactive.core.strategy import (
     EveryoneActiveResponseParserStrategy,
 )
@@ -171,3 +174,52 @@ def test_activity_mappings_cover_every_venue_in_venues_json():
             assert venue["slug"] in PICKLEBALL_ACTIVITY_IDS, venue["slug"]
         if "squash" in venue["sports"]:
             assert venue["slug"] in SQUASH_ACTIVITY_IDS, venue["slug"]
+
+
+def test_unknown_activity_id_logs_and_returns_nothing():
+    venue = _make_sports_venue("alton-sports-centre", "Alton", ["badminton"])
+    (request,) = EveryoneActiveBadmintonRequestStrategy().generate_request_details(
+        venue, date(2026, 12, 23)
+    )
+    response = RawResponseData(
+        content={
+            "responseDocType": "ERROR_RESPONSE",
+            "errorDescription": "Your selection is invalid",
+        },
+        status_code=200,
+        headers={},
+        requestMetadata=request,
+    )
+    assert EveryoneActiveResponseParserStrategy().parse(response) == []
+
+
+def test_blocked_ip_stops_the_crawl_early(monkeypatch):
+    calls = []
+
+    class BlockedSession:
+        def __init__(self, **_):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_):
+            return None
+
+        async def get(self, url, **_):
+            calls.append(url)
+            return SimpleNamespace(status_code=403, headers={})
+
+    monkeypatch.setattr(ea_crawler, "CurlAsyncSession", BlockedSession)
+    crawler = ea_crawler.EveryoneActiveCrawler(EveryoneActiveBadmintonRequestStrategy())
+    venue = _make_sports_venue("alton-sports-centre", "Alton", ["badminton"])
+    (request,) = crawler.request_strategy.generate_request_details(
+        venue, date(2026, 12, 23)
+    )
+
+    async def crawl():
+        for _ in range(50):
+            assert await crawler._fetch_with_retry(request) == []
+
+    asyncio.run(crawl())
+    assert len(calls) == crawler._BLOCKED_REQUEST_LIMIT * crawler._MAX_RETRY_ATTEMPTS
