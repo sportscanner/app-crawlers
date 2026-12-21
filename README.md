@@ -23,7 +23,9 @@ booking websites by hand. Sportscanner aggregates them into one search.
 Frontend (Vercel) talks to the FastAPI backend (Render), which reads from
 PostgreSQL. A separate scheduled crawler pipeline (GitHub Actions) writes to the
 same database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full diagram, and
-[`docs/`](docs/) for database, crawler, and API design notes.
+[`docs/`](docs/) for database, crawler, and API design notes, and
+[`deploy/server-crawler/`](deploy/server-crawler/README.md) for the crawl server: what runs
+there and how to move it.
 
 ## Authors
 - [Yasir Khalid](https://www.linkedin.com/in/yasir-khalid)

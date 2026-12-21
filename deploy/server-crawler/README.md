@@ -1,44 +1,170 @@
-# Server crawler
+# Crawl server
 
-Runs the providers that block GitHub Actions but answer from this server:
-Everyone Active, Matchi and UEL SportsDock. ClubSpark, Playtomic, Mytime Active
-and most Gladstone Go sites block this server too, so they stay on the laptop
-worker. Check again at any time with `python scripts/probe_providers.py`, which
-never touches the database.
+Everything Sportscanner runs on its own Linux server, and how to move it to
+another one. The server only runs scheduled jobs: it hosts no website or API, so
+if it stops, nothing goes down, but the data below gets old.
 
-## Install
+## What runs where
+
+| Where | What | When |
+|---|---|---|
+| Render | the API | always |
+| GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure, the nightly demand model | every 15 minutes, every 2 hours, nightly |
+| This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
+| This server | planning snapshots for `/insights/planning` | 02:20 |
+| Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
+
+Server times use the server's clock, which is UTC. The crawl is offset from the
+GitHub runs (:00, :15, :30, :45) so they do not compete for database connections.
+
+`crawler-pipeline.yml` sets `CRAWL_SKIP_PROVIDERS` for the five providers that
+answer 403 to every GitHub request: Everyone Active, Matchi, Playtomic, ClubSpark
+and Mytime Active. If this server is retired without a replacement, nothing but
+the laptop refreshes the first two.
+
+## Which providers accept which address
+
+Measured on 2026-12-21. Providers judge the IP address, so **a new server can get
+a different answer**, even with the same host. Test before moving.
+
+| Provider | GitHub Actions | This server (AWS Stockholm) | Home connection |
+|---|---|---|---|
+| Everyone Active | blocked | works | works |
+| Matchi | blocked | works | works |
+| UEL SportsDock | works | works | works |
+| Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
+| Gladstone Go (31 sites) | mostly blocked | 7 work, 24 blocked | works |
+| Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
+| PlanIt (planning data) | rate limited, never finished | works, but tennis hits long waits | not tested |
+
+## What is on the server
+
+| Path | Purpose | In git? |
+|---|---|---|
+| `~/services/sportscanner-crawler` | clone of this repo on `main`, with its own `.venv`. Do not edit here: each crawl pulls `main` first | yes |
+| `/etc/systemd/system/sportscanner-*.{service,timer}` | copies of the unit files in this folder | yes |
+| `/etc/sportscanner/crawler.env` | settings, including the database password. Root only, mode 600 | **no** |
+| `/var/lib/sportscanner-crawler` | run state and locks. Recreated by itself, no need to copy | no |
+| `gh` login of the `ubuntu` user | uploads the planning files to the `planning-data` release | **no** |
+
+The two rows marked **no** are the only things to carry over by hand. The unit
+files assume the user `ubuntu` and the path above; edit them if either differs.
+
+## Set up a new server
+
+Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
+
+1. Install `git`, [`uv`](https://docs.astral.sh/uv/) and
+   [`gh`](https://cli.github.com/), then run `gh auth login` as `ubuntu`. The
+   login needs write access to this repo (`repo` scope).
+
+2. Install the code:
+
+   ```bash
+   git clone https://github.com/sportscanner/app-crawlers ~/services/sportscanner-crawler
+   cd ~/services/sportscanner-crawler
+   uv venv --python 3.11 .venv && uv pip install -r requirements.txt -e .
+   ```
+
+3. Create the settings file:
+
+   ```bash
+   sudo install -d -m 700 /etc/sportscanner
+   sudo install -m 600 /dev/null /etc/sportscanner/crawler.env
+   sudoedit /etc/sportscanner/crawler.env
+   ```
+
+   ```ini
+   ENV=prod
+   DB_CONNECTION_STRING=postgresql://...   # the only real secret
+   DB_POOL_SIZE=1
+   DB_MAX_OVERFLOW=1
+   HTTPX_CLIENT_MAX_CONNECTIONS=20
+   HTTPX_CLIENT_MAX_KEEPALIVE_CONNECTIONS=10
+   HTTPX_CLIENT_TIMEOUT=20
+   # Required by the settings class, unused by these jobs:
+   CLOUD_FIRESTORE_CREDENTIALS_PATH=unused
+   CLOUD_FIRESTORE_PROJECT_ID=unused
+   JWT_SECRET=unused
+   JWT_ALGORITHM=HS256
+   KINDE_DOMAIN=https://unused.invalid
+   KINDE_CLIENT_ID=unused
+   ```
+
+   Get the connection string from the Aiven console. It must start with
+   `postgresql://`; Aiven shows `postgres://`, which SQLAlchemy rejects. Keep the
+   pool at 1 + 1, because the database allows 20 connections in total.
+
+4. Check that the providers accept the new address. This never touches the
+   database and does not read the settings file:
+
+   ```bash
+   .venv/bin/python scripts/probe_providers.py
+   ```
+
+   If Everyone Active or Matchi is blocked, stop here and try another host or
+   region.
+
+5. Stop the timers on the old server (last section), then start them on the new
+   one:
+
+   ```bash
+   sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
+   sudo systemctl daemon-reload
+   sudo systemctl start sportscanner-crawl    # one run, about 3 minutes
+   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-planning.timer
+   ```
+
+6. Confirm it worked:
+
+   ```bash
+   journalctl -u sportscanner-crawl -n 200 | grep "crawl finished"
+   ```
+
+   A healthy run lists roughly 13,900 badminton, 13,700 pickleball and 1,350
+   squash slots for Everyone Active, and 7,400 padel for Matchi. Zeros mean the
+   address is blocked.
+
+7. Delete `/etc/sportscanner/crawler.env` and run `gh auth logout` on the old
+   server.
+
+## Day to day
 
 ```bash
-git clone https://github.com/sportscanner/app-crawlers ~/services/sportscanner-crawler
-cd ~/services/sportscanner-crawler
-uv venv --python 3.11 .venv && uv pip install -r requirements.txt -e .
-sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now sportscanner-crawl.timer sportscanner-planning.timer
+systemctl list-timers 'sportscanner*'            # last and next runs
+journalctl -u sportscanner-crawl -n 50           # recent crawl output
+journalctl -u sportscanner-planning -n 50        # last planning refresh
+sudo systemctl start sportscanner-crawl          # crawl now
+sudo systemctl disable --now sportscanner-crawl.timer sportscanner-planning.timer   # stop everything
 ```
 
-Settings live in `/etc/sportscanner/crawler.env` (root only, mode 600). It needs
-the variables in `.example.env`. Only `DB_CONNECTION_STRING` has to be real: the
-crawler does not use the Kinde, JWT or Firestore values. Set `DB_POOL_SIZE=1` and
-`DB_MAX_OVERFLOW=1`, because the database allows 20 connections in total.
+Code changes arrive by themselves with the next crawl. Two things do not: after a
+change to `requirements.txt`, repeat the `uv pip install` line; after a change to
+the unit files, repeat the `cp` and `daemon-reload` lines.
 
-Each run pulls `main` first. If `requirements.txt` changes, or these unit files
-do, repeat the matching install step.
+If a venue goes quiet while the crawl looks healthy, its booking code has probably
+changed. See `docs/clubs/`, in particular `everyone-active.md` and
+`active-lambeth.md`.
 
 ## Planning snapshots
 
-`sportscanner-planning.timer` rebuilds the `/insights/planning` data from PlanIt
-every night and uploads it to the `planning-data` release with the `gh` login of
-the `ubuntu` user. It runs here because PlanIt rate-limits GitHub's shared runner
-addresses. PlanIt may also ask this server to wait up to an hour between pages;
-the script waits exactly as long as asked and gives up after 90 minutes in total,
-in which case the sports that did finish are still published.
+`refresh-planning.sh` rebuilds the data from PlanIt and uploads whichever sports
+finished to the `planning-data` release, where the API picks it up. PlanIt can ask
+for waits of up to an hour. The script waits as long as asked and gives up after
+90 minutes in total.
 
-## Operate
+## Known gaps (2026-12-21)
 
-```bash
-systemctl list-timers sportscanner-crawl.timer   # next and last run
-journalctl -u sportscanner-crawl -n 50           # recent output
-sudo systemctl start sportscanner-crawl          # run now
-sudo systemctl disable --now sportscanner-crawl.timer   # stop
-```
+- Playtomic, ClubSpark, Mytime Active and most of Gladstone Go depend on the
+  laptop being awake. They need a home connection or another address that is not
+  blocked.
+- The laptop still crawls the server's three providers too. Harmless; remove them
+  from its schedule once the server has proved itself.
+- Durham's 11 centres have no data from any machine tried so far.
+- Tennis planning data dates from October 2026. It is about 43 pages, and PlanIt
+  rate-limits it before it finishes.
+- Everyone Active reads one booking code per venue, so Harrow courts 11 to 15
+  (`091BADM060SH001`) and Watford Woodside's after-5pm code (`056BADM06SH002`)
+  are missing.
+- Announcements cannot be posted until `ADMIN_USER_IDS` is set in Render (a Render
+  setting, not a server one).
