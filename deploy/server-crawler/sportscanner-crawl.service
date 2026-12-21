@@ -1,0 +1,19 @@
+[Unit]
+Description=Sportscanner crawl: Everyone Active, Matchi, UEL SportsDock
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/services/sportscanner-crawler
+EnvironmentFile=/etc/sportscanner/crawler.env
+StateDirectory=sportscanner-crawler
+Environment=CRAWL_STATE_DIR=/var/lib/sportscanner-crawler
+Environment=PYTHONUNBUFFERED=1
+# Follow main, like the image the GitHub Actions crawlers use. A failed pull
+# keeps the current version.
+ExecStartPre=-/usr/bin/git pull --quiet --ff-only
+ExecStart=/home/ubuntu/services/sportscanner-crawler/.venv/bin/python -m sportscanner.crawlers.local_residential --only everyoneactive,matchi,uelsportsdock
+TimeoutStartSec=12min
+Nice=5
