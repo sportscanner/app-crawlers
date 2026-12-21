@@ -19,8 +19,8 @@ tomorrow are fetched for every selected venue; the mid-week and far date tiers
 are refreshed for the first few venues in each batch when those tiers are due.
 
 This is deliberately separate from `sportscanner/crawlers/pipeline.py`: the
-main 15-minute pipeline still runs every provider from Actions, including the
-ones that always fail there. This script only refreshes the venues those
+main 15-minute pipeline runs from Actions and skips the providers that always
+fail there (`CRAWL_SKIP_PROVIDERS` in crawler-pipeline.yml). This script only refreshes the venues those
 providers own, so running it locally does not duplicate the whole crawl.
 
 The upserts go through the same `insert_records_to_table()`, so they are

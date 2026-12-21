@@ -20,6 +20,10 @@ Code: `sportscanner/crawlers/parsers/leisurehub/`
 | Broxbourne Borough Council (Leisure Hub) | `https://leisure.broxbourne.gov.uk/LhWeb/en` | 2 |
 | University of Manchester Sport (Leisure Hub) | `https://sportonline.manchester.ac.uk/LhWeb/en` | 1 |
 
+Durham has returned nothing in production: as of 2026-12-21 its host times out
+from both GitHub Actions and the crawl server. The host circuit breaker skips it
+after the first failures, so it does not slow the other councils down.
+
 ## API
 
 Anonymous, no key, no cookie, no account. Only completing a booking needs a

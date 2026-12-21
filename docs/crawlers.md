@@ -150,6 +150,10 @@ full venue set on a schedule while dev runs are smaller, ad hoc test crawls.
 
 ## Scheduling: GitHub Actions, not Kubernetes
 
+Providers that block GitHub's addresses run elsewhere. For the full picture of
+what runs on GitHub, the crawl server and the laptop, see
+[the crawl server runbook](../deploy/server-crawler/README.md).
+
 Each sport's pipeline runs as a `workflow_dispatch` GitHub Actions job (triggered on
 a schedule by an external caller), pulling the published Docker image and running
 `python sportscanner/crawlers/pipeline.py --task {sport}`. A heartbeat webhook is
