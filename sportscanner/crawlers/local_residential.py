@@ -49,6 +49,9 @@ Installed as three launchd agents: `uk.co.sportscanner.residential-crawl` for th
 mixed providers every 15 minutes, `uk.co.sportscanner.residential-crawl-playtomic`
 every 30 minutes and `uk.co.sportscanner.residential-crawl-placesleisure` every
 two hours.
+
+Everyone Active, Matchi and UEL SportsDock also answer from the Linux server,
+which runs them with `--only` from a systemd timer. See deploy/server-crawler.
 """
 
 from __future__ import annotations
@@ -250,7 +253,10 @@ PROVIDER_SCRAPERS = {
     },
 }
 
-LOG_DIR = Path.home() / "Library" / "Logs" / "sportscanner"
+LOG_DIR = Path(
+    os.environ.get("CRAWL_STATE_DIR")
+    or Path.home() / "Library" / "Logs" / "sportscanner"
+)
 STATE_PATH = LOG_DIR / "residential-crawl-state.json"
 STATE_LOCK_PATH = LOG_DIR / "residential-crawl-state.lock"
 
