@@ -13,8 +13,8 @@ def test_last_refreshed_carries_the_uk_offset_in_winter_and_summer():
             venue_name="x", date=date(2026, 12, 22), latest_refresh=refreshed
         ).model_dump(mode="json")["latest_refresh"]
 
-    assert datetime.fromisoformat(sent(datetime(2026, 12, 22, 1, 38))).isoformat() == "2026-12-22T01:38:00+00:00"
-    assert datetime.fromisoformat(sent(datetime(2026, 7, 1, 13, 0))).isoformat() == "2026-07-01T13:00:00+01:00"
+    assert sent(datetime(2026, 12, 22, 1, 38)) == "2026-12-22T01:38:00Z"
+    assert sent(datetime(2026, 7, 1, 13, 0)) == "2026-07-01T13:00:00+01:00"
 
 
 def test_notifications_are_sent_as_utc():
