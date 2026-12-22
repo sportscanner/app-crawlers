@@ -1,6 +1,11 @@
 # Gladstone Go (multi-tenant)
 
-95 venues across 31 tenant hosts, `https://www.gladstonego.cloud`. Badminton
+138 venues, `https://www.gladstonego.cloud`. Badminton, pickleball, squash and padel.
+43 venues at 20 operators, squash, and pickleball outside Edinburgh were added on
+2026-12-22. All of those tenants answer a plain request. 111 other tenants refuse
+one (403) and were not added.
+
+The first batch was 95 venues across 31 tenant hosts: badminton
 (90 venues, 26 hosts), pickleball (8, Edinburgh Leisure only), padel (6).
 Glasgow Club Scotstoun sells both badminton and padel; eight Edinburgh Leisure
 sites sell badminton and pickleball.

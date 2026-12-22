@@ -125,6 +125,9 @@ from sportscanner.crawlers.parsers.padelmates.pickleball.scraper import (
 from sportscanner.crawlers.parsers.flowonl.scraper import (
     coroutines as FlowOnlScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.gladstonego.squash.scraper import (
+    coroutines as GladstoneGoSquashScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.visionrcl.badminton.scraper import (
     coroutines as VisionRclBadmintonScraperCoroutines,
 )
@@ -140,8 +143,9 @@ from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
 from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
     coroutines as EveryoneActivePickleballScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.leisurehub.all_sports import crawl as crawl_leisure_hub
 from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
-    coroutines as LeisureHubBadmintonScraperCoroutines,
+    LeisureHubBadmintonCrawler,
 )
 from sportscanner.crawlers.parsers.padelos.padel.scraper import (
     coroutines as PadelOSPadelScraperCoroutines,
@@ -296,7 +300,6 @@ def badminton_scraping_pipeline():
             SouthwarkLeisureBadmintonScraperCoroutines(dates),
             HaringeyCouncilBadmintonScraperCoroutines(dates),
             UELSportsDockBadmintonScraperCoroutines(dates),
-            LeisureHubBadmintonScraperCoroutines(dates),
             # Places Leisure runs as its own slower job (see
             # places_leisure_scraping_pipeline below and
             # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
@@ -359,6 +362,7 @@ def squash_scraping_pipeline():
         SportscannerCrawlerBot(
             BetterLeisureSquashScraperCoroutines(dates),
             FlowOnlScraperCoroutines(dates, "squash"),
+            GladstoneGoSquashScraperCoroutines(dates),
             ActiveLambethSquashScraperCoroutines(dates),
             *unless_skipped("everyoneactive", EveryoneActiveSquashScraperCoroutines, dates),
             VisionRclSquashScraperCoroutines(dates),
@@ -595,6 +599,36 @@ def places_leisure_scraping_pipeline():
     return completed
 
 
+@timeit
+def leisure_hub_scraping_pipeline() -> bool:
+    """Hourly refresh of the Leisure Hub councils, all sports from one request.
+
+    Runs on its own because some councils need several minutes; see
+    parsers/leisurehub/all_sports.py.
+    """
+    run_started = datetime.now()
+    dates = [date.today() + timedelta(days=i) for i in range(10)]
+    crawler = LeisureHubBadmintonCrawler()
+    venues = {
+        venue.composite_key: venue
+        for sport in ("badminton", "pickleball", "squash")
+        for venue in crawler.get_venues_by_sport_offering(sport)
+    }
+    slots_by_sport = asyncio.run(crawl_leisure_hub(list(venues.values()), dates))
+    for sport, table in (
+        ("badminton", BadmintonMasterTable),
+        ("pickleball", PickleballMasterTable),
+        ("squash", SquashMasterTable),
+    ):
+        slots = fill_estimated_prices(slots_by_sport[sport])
+        if not slots:
+            logging.warning(f"Leisure Hub {sport}: no slots, table left untouched")
+            continue
+        insert_records_to_table(slots, table)
+        record_slot_history(table, run_started)
+    return any(slots_by_sport.values())
+
+
 if __name__ == "__main__":
     """Gathers data from all sources/providers and loads to SQL database"""
 
@@ -608,6 +642,7 @@ if __name__ == "__main__":
             "padel",
             "tennis",
             "placesleisure",
+            "leisurehub",
             "all",
         ],
         required=False,
@@ -643,6 +678,9 @@ if __name__ == "__main__":
         # Exit non-zero on a partial or empty run so the dedicated workflow
         # goes red instead of leaving a silent hole in badminton/pickleball.
         sys.exit(0 if places_leisure_scraping_pipeline() else 1)
+    elif args.task == "leisurehub":
+        logging.info("Starting Leisure Hub scraping pipeline...")
+        sys.exit(0 if leisure_hub_scraping_pipeline() else 1)
     else:
         logging.info("Starting ALL scraping pipelines...")
         badminton_scraping_pipeline()

@@ -259,7 +259,7 @@ def test_crawler_is_not_bound_to_one_organisation():
                 f"{venue['slug']} is in venues.json but not in the registry"
             )
             all_slugs.add(venue["slug"])
-            assert "badminton" in venue["sports"]
+            assert set(venue["sports"]) <= {"badminton", "pickleball", "squash"}
     assert all_slugs == set(LEISURE_HUB_SITES)
     assert all_websites == set(LEISURE_HUB_ORGANISATION_WEBSITES)
     assert crawler.organisation_website not in all_websites
@@ -270,3 +270,38 @@ def test_registry_entries_have_a_host_and_site_id():
         assert site["base_url"].startswith("https://"), slug
         assert not site["base_url"].endswith("/"), slug
         assert isinstance(site["site_id"], int) and site["site_id"] > 0, slug
+
+
+def test_one_request_serves_every_sport(monkeypatch):
+    import asyncio
+
+    import httpx
+
+    from sportscanner.crawlers.parsers.leisurehub import all_sports
+
+    venue = _venue("the-laura-trott-leisure-centre")
+    venue.sports = ["badminton", "pickleball", "squash"]
+
+    def row(name):
+        return _row(DisplayName=name, ActivityGroupDescription="Badminton and more")
+
+    calls = []
+
+    def answer(request):
+        calls.append(str(request.url))
+        names = ("Badminton (55 minutes)", "Pickleball (55 minutes)")
+        return httpx.Response(200, json=[row(n) for n in (*names, "Squash Coaching")])
+
+    monkeypatch.setattr(
+        all_sports,
+        "httpxAsyncClient",
+        lambda: httpx.AsyncClient(transport=httpx.MockTransport(answer)),
+    )
+    slots = asyncio.run(all_sports.crawl([venue], [date(2026, 12, 9)]))
+    assert len(calls) == 1
+    # Coaching is not court hire, even though its name mentions squash.
+    assert {sport: len(found) for sport, found in slots.items()} == {
+        "badminton": 1,
+        "pickleball": 1,
+        "squash": 0,
+    }

@@ -159,6 +159,18 @@ from sportscanner.crawlers.parsers.matchi.pickleball.scraper import (
 from sportscanner.crawlers.parsers.padelmates.pickleball.scraper import (
     PadelMatesPickleballCrawler,
 )
+from sportscanner.crawlers.parsers.gladstonego.squash.scraper import (
+    GladstoneGoSquashCrawler,
+)
+from sportscanner.crawlers.parsers.leisurehub.core.sites import (
+    LEISURE_HUB_ORGANISATION_WEBSITES,
+)
+from sportscanner.crawlers.parsers.leisurehub.pickleball.scraper import (
+    LeisureHubPickleballCrawler,
+)
+from sportscanner.crawlers.parsers.leisurehub.squash.scraper import (
+    LeisureHubSquashCrawler,
+)
 from sportscanner.crawlers.parsers.visionrcl.badminton.scraper import (
     VisionRclBadmintonCrawler,
 )
@@ -189,53 +201,59 @@ class ProviderSpec:
         return tuple(self.crawlers)
 
 
-KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
+_LEISURE_HUB_CRAWLERS = {
+    "badminton": LeisureHubBadmintonCrawler,
+    "pickleball": LeisureHubPickleballCrawler,
+    "squash": LeisureHubSquashCrawler,
+}
+
+_NAMED_PROVIDERS: tuple[ProviderSpec, ...] = (
     ProviderSpec(
         "leisurehub-rochdale",
         "https://www.yourtrustrochdale.co.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-fife",
         "https://www.fifeleisure.org.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-nlinc",
         "https://leisure.northlincs.gov.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-teesactive",
         "https://www.teesactive.co.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-edlc",
         "https://www.edlc.co.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-durham",
         "https://leisurehub.durham.gov.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-broxbourne",
         "https://leisure.broxbourne.gov.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
         "leisurehub-manchester",
         "https://sportonline.manchester.ac.uk",
-        {"badminton": LeisureHubBadmintonCrawler},
+        _LEISURE_HUB_CRAWLERS,
         max_concurrent=1,
     ),
     ProviderSpec(
@@ -433,10 +451,27 @@ KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = (
             "padel": GladstoneGoPadelCrawler,
             "badminton": GladstoneGoBadmintonCrawler,
             "pickleball": GladstoneGoPickleballCrawler,
+            "squash": GladstoneGoSquashCrawler,
         },
         max_concurrent=1,
         min_interval_seconds=1.0,
     ),
+)
+
+
+_NAMED_WEBSITES = {spec.organisation_website for spec in _NAMED_PROVIDERS}
+
+# Every Leisure Hub operator is its own provider. The first eight have names above;
+# the rest are keyed by host.
+KNOWN_PROVIDERS: tuple[ProviderSpec, ...] = _NAMED_PROVIDERS + tuple(
+    ProviderSpec(
+        f"leisurehub-{urlparse(website).netloc}",
+        website,
+        _LEISURE_HUB_CRAWLERS,
+        max_concurrent=1,
+    )
+    for website in LEISURE_HUB_ORGANISATION_WEBSITES
+    if website not in _NAMED_WEBSITES
 )
 
 

@@ -1,4 +1,28 @@
-# Leisure Hub (LhWeb): 8 operators, 34 badminton venues
+# Leisure Hub (LhWeb): 41 operators, 123 venues
+
+Badminton, pickleball and squash. 33 operators and 89 venues were added on
+2026-12-22; the sections below that list 8 operators and 34 badminton venues
+describe the first batch.
+
+## How it is crawled
+
+`all_sports.py` asks for each centre's day once and reads all three sports from that
+one response. It runs every hour on the crawl server (`sportscanner-leisurehub.timer`,
+`pipeline.py --task leisurehub`), not in the 15-minute GitHub jobs.
+
+The reason is the councils' servers. A day that is not in their cache can take 10 to
+27 seconds (Arun, North East Derbyshire, Cheltenham, Wiltshire), and three sport jobs
+every 15 minutes would ask for the same page twelve times an hour. Each council gets
+at most 2 requests at a time and is skipped after 4 failures in a row.
+
+Courts are matched on the exact `DisplayName` in `LEISURE_HUB_ACTIVITY_NAMES`,
+because the timetable also lists coaching and clubs. If a council renames its courts
+the venue goes quiet: read the new name from the timetable and update that table.
+
+Left out on purpose: pickleball at Arun and Littlehampton (its rows carry a different
+`BookableType`, so online booking is unconfirmed) and at Leasowe (its only pickleball
+court is at The Oval). Leeds Beckett's courts are listed publicly, but its sign-up
+page says students and staff only.
 
 Leisure Hub ("LhWeb") is the booking engine CitySport and UEL SportsDock already
 run. Unlike those two, which are a single hardcoded host and site id each, a
@@ -124,9 +148,6 @@ and Fife's lower-case `/lhweb`). Keep exactly what the tenant serves.
 
 ## Excluded
 
-- **Wiltshire** (`leisure.wiltshire.gov.uk/LhWeb/en`, 21 sites): same engine,
-  publicly reachable, but `ActivityBookings` returns zero badminton for every
-  site. Wiltshire routes badminton and squash to phone booking. Not added.
 - **PFP Leisure** (`pfpleisure-pochub.org`): identified as a tenant but timed out
   on every probe. Revisit if it becomes reachable.
 - Other sites in the included tenants' `/api/Sites` lists that show no badminton

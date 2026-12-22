@@ -116,3 +116,8 @@ class GladstoneGoBadmintonRequestStrategy(GladstoneGoTenantRequestStrategy):
 class GladstoneGoPickleballRequestStrategy(GladstoneGoTenantRequestStrategy):
     def __init__(self):
         super().__init__(category="Pickleball", sport="pickleball")
+
+
+class GladstoneGoSquashRequestStrategy(GladstoneGoTenantRequestStrategy):
+    def __init__(self):
+        super().__init__(category="Squash", sport="squash")

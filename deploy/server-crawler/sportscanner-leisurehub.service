@@ -1,0 +1,14 @@
+[Unit]
+Description=Sportscanner crawl: Leisure Hub councils
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/services/sportscanner-crawler
+EnvironmentFile=/etc/sportscanner/crawler.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/services/sportscanner-crawler/.venv/bin/python sportscanner/crawlers/pipeline.py --task leisurehub
+TimeoutStartSec=50min
+Nice=5

@@ -1,4 +1,4 @@
-"""Request/response strategies for the Leisure Hub (LhWeb) badminton venues.
+"""Request/response strategies for the Leisure Hub (LhWeb) venues.
 
 Same engine, same anonymous JSON payload and same field semantics as CitySport
 (``sportscanner/crawlers/parsers/citysports/``), which is why the response
@@ -41,6 +41,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     UnifiedParserSchema,
 )
 from sportscanner.crawlers.parsers.leisurehub.core.sites import (
+    LEISURE_HUB_ACTIVITY_NAMES,
     LEISURE_HUB_SITES,
     UNREACHABLE_HOSTS,
 )
@@ -73,13 +74,18 @@ def is_badminton_activity(
     text = f"{activity_group_description or ''} {display_name or ''}"
     if _NOT_BADMINTON.search(text) or not _BADMINTON.search(text):
         return False
+    if re.search(r"\bsquash\b", display_name or "", re.IGNORECASE):
+        return False
     if activity_filter and activity_filter.lower() not in text.lower():
         return False
     return True
 
 
-class LeisureHubBadmintonRequestStrategy(AbstractRequestStrategy):
+class LeisureHubRequestStrategy(AbstractRequestStrategy):
     """One timetable request per venue/date; the tenant comes from the registry."""
+
+    def __init__(self, category: str = "Badminton"):
+        self.category = category
 
     @override
     def generate_request_details(
@@ -112,7 +118,7 @@ class LeisureHubBadmintonRequestStrategy(AbstractRequestStrategy):
                 token=None,
                 cookies=None,
                 metadata=AdditionalRequestMetadata(
-                    category="Badminton",
+                    category=self.category,
                     date=fetch_date,
                     price=None,
                     booking_url=f"{base_url}/Public/Bookings/",
@@ -155,16 +161,28 @@ class LeisureHubResponseParserStrategy(AbstractResponseParserStrategy):
     def parse(self, raw_response: RawResponseData) -> List[UnifiedParserSchema]:
         if not isinstance(raw_response.content, list) or not raw_response.content:
             return []
-        site = LEISURE_HUB_SITES.get(raw_response.requestMetadata.metadata.sportsCentre.slug, {})
-        activity_filter = site.get("activity_filter")
+        metadata = raw_response.requestMetadata.metadata
+        slug = metadata.sportsCentre.slug
+        sport = metadata.category.lower()
+        activity_filter = LEISURE_HUB_SITES.get(slug, {}).get("activity_filter")
+        names = {
+            name.strip().lower()
+            for name in LEISURE_HUB_ACTIVITY_NAMES.get(slug, {}).get(sport, [])
+        }
+
+        def wanted(row: CitySportsResponseSchema) -> bool:
+            if names:
+                return (row.DisplayName or "").strip().lower() in names
+            return sport == "badminton" and is_badminton_activity(
+                row.ActivityGroupDescription, row.DisplayName, activity_filter
+            )
+
         raw_response_typed: List[CitySportsResponseSchema] = (
             self._transform_raw_response_to_typed(raw_response.content)
         )
         unified_schema_output = []
         for slot in raw_response_typed:
-            if not is_badminton_activity(
-                slot.ActivityGroupDescription, slot.DisplayName, activity_filter
-            ):
+            if not wanted(slot):
                 continue
             unified_schema_output.append(
                 UnifiedParserSchema(
@@ -185,3 +203,8 @@ class LeisureHubResponseParserStrategy(AbstractResponseParserStrategy):
                 )
             )
         return unified_schema_output
+
+
+class LeisureHubBadmintonRequestStrategy(LeisureHubRequestStrategy):
+    def __init__(self):
+        super().__init__(category="Badminton")
