@@ -19,10 +19,9 @@ name: Run Places Leisure Pipeline
 # is empty. Re-measure the request volume before changing either.
 on:
   workflow_dispatch:
-  schedule:
-    # Every 2 hours. Replaces nothing: the fast pipeline deliberately does not
-    # crawl this provider.
-    - cron: "17 */2 * * *"
+  # Started every 2 hours by the crawl server (deploy/server-crawler,
+  # sportscanner-placesleisure.timer). GitHub's own schedule ran it only 4 or 5
+  # times a day.
 
 jobs:
   crawl:
@@ -50,7 +49,7 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v5
 
       - name: Set up Docker and log in to GitHub Container Registry
         run: |
