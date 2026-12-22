@@ -160,6 +160,8 @@ def test_response_contract(api):
     }
     assert group["composite_key"] == "court"
     assert group["venue"] == "Court Centre"
+    # Without an offset, browsers abroad read it as their own local time.
+    assert datetime.fromisoformat(group["last_refreshed"]).utcoffset() is not None
     assert group["organization"] == "Better"
     assert group["distance"] == 1.5
     # Sold-out slots keep showing, flagged unavailable.

@@ -12,6 +12,7 @@ from rich import print
 
 import sportscanner.storage.postgres.database as db
 import sportscanner.storage.postgres.tables
+from sportscanner.api.timestamps import as_london
 from sportscanner.cache import get_or_load_json as cache_get_or_load_json
 from sportscanner.crawlers.pipeline import *
 
@@ -147,11 +148,7 @@ def sort_and_format_grouped_slots_for_ui(
         lookup_data = lookup_dict.get(earliest_slot_in_group.composite_key) or {}
 
         now_uk = datetime.now(ZoneInfo("Europe/London"))
-        last_refreshed = earliest_slot_in_group.last_refreshed
-
-        # Make last_refreshed timezone-aware in UK time if it's naive
-        if last_refreshed.tzinfo is None:
-            last_refreshed = last_refreshed.replace(tzinfo=ZoneInfo("Europe/London"))
+        last_refreshed = as_london(earliest_slot_in_group.last_refreshed)
         healthcheck = "deprecated" if now_uk - last_refreshed > timedelta(minutes=30) else "ok"
 
         processed_slots.append(
@@ -166,7 +163,7 @@ def sort_and_format_grouped_slots_for_ui(
                 "organization": lookup_data.get("organisation", ""),
                 "date": earliest_slot_in_group.date.strftime("%a, %b %d"),
                 "availability": availabilities,
-                "last_refreshed": earliest_slot_in_group.last_refreshed.isoformat(),
+                "last_refreshed": last_refreshed.isoformat(),
                 "healthcheck": healthcheck
             }
         )

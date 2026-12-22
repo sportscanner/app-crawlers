@@ -40,7 +40,7 @@ Send all of these fields. Use `00:00` to `23:59` for the whole day. `sortBy` acc
 
 The response is an array of venue groups. Each has `composite_key`, `venue`, `address`, `distance`, `price`, `organization`, `date`, `last_refreshed`, `healthcheck`, and `availability`. Each availability item has `startingTime`, `endingTime`, `available`, `bookingUrl`, `price`, and `indoor`. Use each slot's price, rather than the group's first-slot price, when comparing offers. The group's date is a display label such as "Sat, Oct 17"; retain the ISO date from your request.
 
-`healthcheck: "deprecated"` marks older data. Always report `last_refreshed` and warn the user when an offer is stale. Availability is a cached snapshot and can change before booking. An empty array means no matching availability in SportScanner's current coverage, not that every London court is booked. Do not invent booking URLs or availability.
+`healthcheck: "deprecated"` marks older data. `last_refreshed` is ISO 8601 with a UTC offset. Always report it and warn the user when an offer is stale. Availability is a cached snapshot and can change before booking. An empty array means no matching availability in SportScanner's current coverage, not that every London court is booked. Do not invent booking URLs or availability.
 
 ## Venue and social session lookup
 

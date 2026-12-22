@@ -1,7 +1,8 @@
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel
+
+from sportscanner.api.timestamps import UtcDatetime
 
 
 class NotificationOut(BaseModel):
@@ -9,9 +10,9 @@ class NotificationOut(BaseModel):
     title: str
     message: str
     active: bool
-    created_at: datetime
-    updated_at: datetime
-    acknowledged_at: Optional[datetime] = None  # Set when current user has dismissed it
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
+    acknowledged_at: Optional[UtcDatetime] = None  # Set when current user has dismissed it
 
 
 class NotificationIn(BaseModel):
