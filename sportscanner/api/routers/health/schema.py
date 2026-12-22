@@ -3,10 +3,12 @@ from pydantic import BaseModel, computed_field
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from sportscanner.api.timestamps import LondonDatetime
+
 class VenueAvailability(BaseModel):
     venue_name: str
     date: Optional[date]
-    latest_refresh: Optional[datetime]
+    latest_refresh: Optional[LondonDatetime]
 
     @computed_field
     @property
@@ -16,12 +18,6 @@ class VenueAvailability(BaseModel):
             return "deprecated"
 
         now_uk = datetime.now(ZoneInfo("Europe/London"))
-        latest = self.latest_refresh
-
-        # Make latest_refresh timezone-aware in UK time if it's naive
-        if latest.tzinfo is None:
-            latest = latest.replace(tzinfo=ZoneInfo("Europe/London"))
-
-        if now_uk - latest > timedelta(minutes=30):
+        if now_uk - self.latest_refresh > timedelta(minutes=30):
             return "deprecated"
         return "ok"
