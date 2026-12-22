@@ -499,58 +499,62 @@ def ensure_slot_history_table(engine):
     Schema setup is not part of any deploy step, so the crawler pipeline creates
     the tables itself. Idempotent and safe when several sport containers start
     together: a session-level advisory lock serialises the first DDL.
+
+    Everything runs on the one connection that holds the lock. The crawl server's
+    pool allows two, and a second one here timed out while another sport was saving.
     """
-    with engine.connect() as lock_conn:
-        lock_conn.execute(
+    with engine.connect() as conn:
+        conn.execute(
             text("SELECT pg_advisory_lock(:key)"),
             {"key": _INSIGHTS_SCHEMA_LOCK_KEY},
         )
         try:
-            SlotHistory.__table__.create(bind=engine, checkfirst=True)
-            DailyPriceSnapshot.__table__.create(bind=engine, checkfirst=True)
-            DailySupplySnapshot.__table__.create(bind=engine, checkfirst=True)
-            with engine.connect() as conn:
-                conn.execute(text(
-                    "ALTER TABLE public.slot_history "
-                    "ADD COLUMN IF NOT EXISTS spaces_unit varchar(8) NOT NULL DEFAULT 'court'"
-                ))
-                # Sell-out timing columns (demand forecast). Additive, nullable
-                # or defaulted, so old rows and old code keep working.
-                conn.execute(text(
-                    "ALTER TABLE public.slot_history "
-                    "ADD COLUMN IF NOT EXISTS last_available_at timestamp, "
-                    "ADD COLUMN IF NOT EXISTS sold_out_at timestamp, "
-                    "ADD COLUMN IF NOT EXISTS reopened integer NOT NULL DEFAULT 0"
-                ))
-                conn.execute(text(
-                    "CREATE INDEX IF NOT EXISTS ix_slot_history_sport_starts_at "
-                    "ON public.slot_history (sport, starts_at)"
-                ))
-                conn.execute(text(
-                    "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_sport_day "
-                    "ON public.daily_price_snapshot (sport, observed_on)"
-                ))
-                # The history report joins each day's prices back to the first
-                # day's on (venue, weekday, start time, duration). The primary
-                # key puts observed_on before those, so each lookup read the
-                # venue's whole window. Production was built CONCURRENTLY by
-                # hand; this only creates it on a fresh database.
-                conn.execute(text(
-                    "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_slot_day "
-                    "ON public.daily_price_snapshot "
-                    "(sport, composite_key, dow, starting_time, duration_min, observed_on)"
-                ))
-                conn.execute(text(
-                    "CREATE INDEX IF NOT EXISTS ix_daily_supply_snapshot_sport_day "
-                    "ON public.daily_supply_snapshot (sport, observed_on)"
-                ))
-                conn.commit()
+            SlotHistory.__table__.create(bind=conn, checkfirst=True)
+            DailyPriceSnapshot.__table__.create(bind=conn, checkfirst=True)
+            DailySupplySnapshot.__table__.create(bind=conn, checkfirst=True)
+            conn.execute(text(
+                "ALTER TABLE public.slot_history "
+                "ADD COLUMN IF NOT EXISTS spaces_unit varchar(8) NOT NULL DEFAULT 'court'"
+            ))
+            # Sell-out timing columns (demand forecast). Additive, nullable
+            # or defaulted, so old rows and old code keep working.
+            conn.execute(text(
+                "ALTER TABLE public.slot_history "
+                "ADD COLUMN IF NOT EXISTS last_available_at timestamp, "
+                "ADD COLUMN IF NOT EXISTS sold_out_at timestamp, "
+                "ADD COLUMN IF NOT EXISTS reopened integer NOT NULL DEFAULT 0"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_slot_history_sport_starts_at "
+                "ON public.slot_history (sport, starts_at)"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_sport_day "
+                "ON public.daily_price_snapshot (sport, observed_on)"
+            ))
+            # The history report joins each day's prices back to the first
+            # day's on (venue, weekday, start time, duration). The primary
+            # key puts observed_on before those, so each lookup read the
+            # venue's whole window. Production was built CONCURRENTLY by
+            # hand; this only creates it on a fresh database.
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_daily_price_snapshot_slot_day "
+                "ON public.daily_price_snapshot "
+                "(sport, composite_key, dow, starting_time, duration_min, observed_on)"
+            ))
+            conn.execute(text(
+                "CREATE INDEX IF NOT EXISTS ix_daily_supply_snapshot_sport_day "
+                "ON public.daily_supply_snapshot (sport, observed_on)"
+            ))
+            conn.commit()
         finally:
-            lock_conn.execute(
+            # A failed statement leaves the transaction unusable until rolled back.
+            conn.rollback()
+            conn.execute(
                 text("SELECT pg_advisory_unlock(:key)"),
                 {"key": _INSIGHTS_SCHEMA_LOCK_KEY},
             )
-            lock_conn.commit()
+            conn.commit()
 
 
 def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refreshed_since: datetime) -> None:
