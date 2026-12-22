@@ -10,9 +10,7 @@ Availability is anonymous and public (only booking needs an account), and none
 of these tenants needs a TLS-fingerprint bypass, so this uses BaseCrawler's
 shared fetch loop unchanged: one request per venue/date.
 
-Wiltshire's Leisure Hub estate is deliberately not in the registry: its
-timetable endpoint returns no badminton at all, because badminton there is
-phone-only. See docs/clubs/leisure-hub.md.
+`LeisureHubCrawler` takes the sport; pickleball and squash have their own modules.
 """
 
 import asyncio
@@ -32,7 +30,7 @@ from sportscanner.crawlers.parsers.leisurehub.core.sites import (
     LEISURE_HUB_SITES,
 )
 from sportscanner.crawlers.parsers.leisurehub.core.strategy import (
-    LeisureHubBadmintonRequestStrategy,
+    LeisureHubRequestStrategy,
     LeisureHubResponseParserStrategy,
 )
 from sportscanner.logger import logging
@@ -44,7 +42,7 @@ from sportscanner.storage.postgres.tables import SportsVenue
 LEISURE_HUB_LABEL = "Leisure Hub (multi-operator)"
 
 
-class LeisureHubBadmintonCrawler(BaseCrawler):
+class LeisureHubCrawler(BaseCrawler):
     # LhWeb tenants are cold-start slow: the first request to a tenant that has
     # not been asked for a while can take 20s+ (measured 21.9s on North
     # Lincolnshire's The Pods) while warm requests answer in 0.1-0.3s. The
@@ -56,9 +54,9 @@ class LeisureHubBadmintonCrawler(BaseCrawler):
     # fail fast instead of holding a concurrency slot for the full 45s.
     connect_timeout_seconds: float = 10.0
 
-    def __init__(self):
+    def __init__(self, category: str):
         super().__init__(
-            request_strategy=LeisureHubBadmintonRequestStrategy(),
+            request_strategy=LeisureHubRequestStrategy(category),
             response_parser_strategy=LeisureHubResponseParserStrategy(),
             organisation_website=LEISURE_HUB_LABEL,
         )
@@ -128,6 +126,11 @@ class LeisureHubBadmintonCrawler(BaseCrawler):
             f"{len(venues)} Leisure Hub venue(s) queried from database for the requested composite ids"
         )
         return venues
+
+
+class LeisureHubBadmintonCrawler(LeisureHubCrawler):
+    def __init__(self):
+        super().__init__(category="Badminton")
 
 
 def coroutines(search_dates: List[date]):

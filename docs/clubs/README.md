@@ -36,7 +36,7 @@ detail that sits underneath it.
 | Mytime Active (Bromley) | [mytime-active.md](mytime-active.md) | badminton, squash | 2 | healthy (added Aug 2026, Gladstone Go tenant) |
 | LTA ClubSpark | [clubspark.md](clubspark.md) | tennis | 6 (starting seed) | new (added Aug 2026); API confirmed live in research, but got Cloudflare 403 on re-verification from a different IP: needs a real scheduled run checked before calling this healthy |
 | PadelOS (UK Padel) | [padelos.md](padelos.md) | padel | 5 | healthy (added Dec 2026, all 5 UK PADEL clubs verified live on 2 dates, 249 60-minute slots) |
-| Leisure Hub (LhWeb tenants) | [leisure-hub.md](leisure-hub.md) | badminton | 34 (8 operators) | healthy (added Dec 2026; same engine as CitySport/UEL but one tenant per operator, all 34 venues verified live on 2 dates, 566 slots) |
+| Leisure Hub (LhWeb tenants) | [leisure-hub.md](leisure-hub.md) | badminton, pickleball, squash | 123 (41 operators) | healthy, crawled hourly by the crawl server; 89 venues added 2026-12-22 |
 
 Better / GLL, Active Lambeth, and Haringey all run on the same underlying
 Gladstone booking engine (Better's is at `better-admin.org.uk`; the other two are

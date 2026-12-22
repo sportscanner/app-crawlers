@@ -114,6 +114,9 @@ from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
 from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
     coroutines as GladstoneGoPickleballScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.gladstonego.squash.scraper import (
+    coroutines as GladstoneGoSquashScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.matchi.padel.scraper import (
     coroutines as MatchiPadelScraperCoroutines,
 )
@@ -236,6 +239,7 @@ PROVIDER_SCRAPERS = {
             "padel": GladstoneGoPadelScraperCoroutines,
             "badminton": GladstoneGoBadmintonScraperCoroutines,
             "pickleball": GladstoneGoPickleballScraperCoroutines,
+            "squash": GladstoneGoSquashScraperCoroutines,
         },
     },
     "clubspark": {

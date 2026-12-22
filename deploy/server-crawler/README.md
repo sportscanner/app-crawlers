@@ -11,6 +11,7 @@ if it stops, nothing goes down, but the data below gets old.
 | Render | the API | always |
 | GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure, the nightly demand model | every 15 minutes, every 2 hours, nightly |
 | This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
+| This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
 | Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
 
@@ -111,8 +112,8 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    ```bash
    sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl start sportscanner-crawl    # one run, about 3 minutes
-   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-planning.timer
+   sudo systemctl start sportscanner-crawl    # one run, about 1 minute
+   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-planning.timer
    ```
 
 6. Confirm it worked:
@@ -121,7 +122,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    journalctl -u sportscanner-crawl -n 200 | grep "crawl finished"
    ```
 
-   A healthy run lists roughly 13,900 badminton, 13,700 pickleball and 1,350
+   A healthy run lists roughly 13,900 badminton, 13,700 pickleball and 10,300
    squash slots for Everyone Active, and 7,400 padel for Matchi. Zeros mean the
    address is blocked.
 
@@ -133,9 +134,10 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
 ```bash
 systemctl list-timers 'sportscanner*'            # last and next runs
 journalctl -u sportscanner-crawl -n 50           # recent crawl output
+journalctl -u sportscanner-leisurehub -n 50      # last council crawl
 journalctl -u sportscanner-planning -n 50        # last planning refresh
 sudo systemctl start sportscanner-crawl          # crawl now
-sudo systemctl disable --now sportscanner-crawl.timer sportscanner-planning.timer   # stop everything
+sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-planning.timer   # stop everything
 ```
 
 Code changes arrive by themselves with the next crawl. Two things do not: after a

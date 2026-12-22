@@ -369,12 +369,12 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
     "inverclyde-gsc": {
         "host": "inverclyde.gladstonego.cloud",
         "site_id": "GSC",
-        "activity_ids": {"badminton": ["GSCSHL00100", "GSCSHL0001"]},
+        "activity_ids": {"badminton": ["GSCSHL00100", "GSCSHL0001"], "pickleball": ["GSCSHL0008", "GSCSHL0009"]},
     },
     "inverclyde-los": {
         "host": "inverclyde.gladstonego.cloud",
         "site_id": "LOS",
-        "activity_ids": {"badminton": ["LOSSHL0001"]},
+        "activity_ids": {"badminton": ["LOSSHL0001"], "pickleball": ["LOSSHL0008"]},
     },
     "kal-bstc": {
         "host": "kal.gladstonego.cloud",
@@ -438,9 +438,7 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
     "leisurefocus-blc": {
         "host": "leisurefocus.gladstonego.cloud",
         "site_id": "BLC",
-        "activity_ids": {
-            "badminton": ["BBADMINTON", "BBBADMINTON", "BFAMBADBAYLIS", "BFAMBADMINTON"]
-        },
+        "activity_ids": {"badminton": ["BBADMINTON", "BBBADMINTON", "BFAMBADBAYLIS", "BFAMBADMINTON"], "pickleball": ["BPICKLEBALL"], "squash": ["BSQUASH"]},
     },
     "leisurefocus-cglc": {
         "host": "leisurefocus.gladstonego.cloud",
@@ -450,17 +448,7 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
     "leisurefocus-clc": {
         "host": "leisurefocus.gladstonego.cloud",
         "site_id": "CLC",
-        "activity_ids": {
-            "badminton": [
-                "CBADMINTON",
-                "CSHBADMINTON",
-                "CBADMINTONGYM",
-                "CFAMBADMINTON",
-                "CSHWKBADMINTON",
-                "CWKBADMINTON",
-                "CWKGYMBADMINTON",
-            ]
-        },
+        "activity_ids": {"badminton": ["CBADMINTON", "CSHBADMINTON", "CBADMINTONGYM", "CFAMBADMINTON", "CSHWKBADMINTON", "CWKBADMINTON", "CWKGYMBADMINTON"], "pickleball": ["CPICKLEBALLGYM", "CPICKLEBALLSPH", "CWKGYMPICKLEBAL", "CWKPICKLEBALL"], "squash": ["CSQUASH"]},
     },
     "leisurefocus-dms": {
         "host": "leisurefocus.gladstonego.cloud",
@@ -508,15 +496,7 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
     "oriam-oriam": {
         "host": "oriam.gladstonego.cloud",
         "site_id": "ORIAM",
-        "activity_ids": {
-            "badminton": [
-                "ORI2SH214000926",
-                "ORI2SH11200061",
-                "ORI2SH112000610",
-                "ORI2SH214000127",
-                "SPHBAD02",
-            ]
-        },
+        "activity_ids": {"badminton": ["ORI2SH214000926", "ORI2SH11200061", "ORI2SH112000610", "ORI2SH214000127", "SPHBAD02"], "pickleball": ["SPHPBALL01"], "squash": ["SQUASH01"]},
     },
     "queenssport-ho": {
         "host": "queenssport.gladstonego.cloud",
@@ -660,5 +640,220 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
         "host": "wlv.gladstonego.cloud",
         "site_id": "WALS",
         "activity_ids": {"badminton": ["WBADMINTON"]},
+    },
+    "activehartlepool-bsc": {
+        "host": "activehartlepool.gladstonego.cloud",
+        "site_id": "BSC",
+        "activity_ids": {"badminton": ["BSACT00001"]},
+    },
+    "activehartlepool-hsc": {
+        "host": "activehartlepool.gladstonego.cloud",
+        "site_id": "HSC",
+        "activity_ids": {"badminton": ["HSACT00001"]},
+    },
+    "activeleicester-alc": {
+        "host": "activeleicester.gladstonego.cloud",
+        "site_id": "ALC",
+        "activity_ids": {"badminton": ["ALCOUBAD01"]},
+    },
+    "activeleicester-blc": {
+        "host": "activeleicester.gladstonego.cloud",
+        "site_id": "BLC",
+        "activity_ids": {"badminton": ["BLCOUBAD01"], "pickleball": ["BLCOUPIC01"]},
+    },
+    "activeleicester-elc": {
+        "host": "activeleicester.gladstonego.cloud",
+        "site_id": "ELC",
+        "activity_ids": {"badminton": ["ELCOUBAD01"]},
+    },
+    "activeleicester-lllc": {
+        "host": "activeleicester.gladstonego.cloud",
+        "site_id": "LLLC",
+        "activity_ids": {"badminton": ["LLCOUBAD01"], "squash": ["LLCOUSQU01"]},
+    },
+    "activeleicester-nplc": {
+        "host": "activeleicester.gladstonego.cloud",
+        "site_id": "NPLC",
+        "activity_ids": {"squash": ["NPCOUSQU01"]},
+    },
+    "bcpcouncil-ash": {
+        "host": "bcpcouncil.gladstonego.cloud",
+        "site_id": "ASH",
+        "activity_ids": {"badminton": ["AACT005012"], "pickleball": ["AACT005018"]},
+    },
+    "bcpcouncil-bowl": {
+        "host": "bcpcouncil.gladstonego.cloud",
+        "site_id": "BOWL",
+        "activity_ids": {"badminton": ["BFUN00000000012"], "pickleball": ["BFUN00000000021"]},
+    },
+    "bcpcouncil-ros": {
+        "host": "bcpcouncil.gladstonego.cloud",
+        "site_id": "ROS",
+        "activity_ids": {"badminton": ["RACT005012", "RACT005016"], "pickleball": ["RACT005040", "RACT005041"]},
+    },
+    "bcpcouncil-trm": {
+        "host": "bcpcouncil.gladstonego.cloud",
+        "site_id": "TRM",
+        "activity_ids": {"badminton": ["TACT000010", "TACT000001"], "pickleball": ["TACT000004", "TACT000006"], "squash": ["TACT000031"]},
+    },
+    "balanceandarena-are": {
+        "host": "balanceandarena.gladstonego.cloud",
+        "site_id": "ARE",
+        "activity_ids": {"badminton": ["ARENAACT0012"], "pickleball": ["ARENAPICKLENEW"], "squash": ["ARENAACT0201", "ARENAACT0202"]},
+    },
+    "beactiveurmston-bau": {
+        "host": "beactiveurmston.gladstonego.cloud",
+        "site_id": "BAU",
+        "activity_ids": {"badminton": ["BSHALL00001"], "pickleball": ["BSHALL00006"]},
+    },
+    "bssc-bssc": {
+        "host": "bssc.gladstonego.cloud",
+        "site_id": "BSSC",
+        "activity_ids": {"badminton": ["BADMINTON"], "squash": ["SQUASH"]},
+    },
+    "brookessport-head": {
+        "host": "brookessport.gladstonego.cloud",
+        "site_id": "HEAD",
+        "activity_ids": {"badminton": ["HEACT00009"], "squash": ["HEACT00701"]},
+    },
+    "burycouncil-clc": {
+        "host": "burycouncil.gladstonego.cloud",
+        "site_id": "CLC",
+        "activity_ids": {"badminton": ["CLCABD001"], "squash": ["CLCACT0020"]},
+    },
+    "cardiffmet-ho": {
+        "host": "cardiffmet.gladstonego.cloud",
+        "site_id": "HO",
+        "activity_ids": {"squash": ["SQPAP"]},
+    },
+    "carnbrealc-cblc": {
+        "host": "carnbrealc.gladstonego.cloud",
+        "site_id": "CBLC",
+        "activity_ids": {"badminton": ["ACT0000202"], "pickleball": ["ACT0000251"], "squash": ["ACT0000301"]},
+    },
+    "castlepoint-wfsc": {
+        "host": "castlepoint.gladstonego.cloud",
+        "site_id": "WFSC",
+        "activity_ids": {"badminton": ["WMGENIRE6"], "pickleball": ["WMGENIRE7"]},
+    },
+    "catterickleisurecentre-clc": {
+        "host": "catterickleisurecentre.gladstonego.cloud",
+        "site_id": "CLC",
+        "activity_ids": {"badminton": ["CACT000001"], "pickleball": ["CACT000003"]},
+    },
+    "coventryuni-cusc": {
+        "host": "coventryuni.gladstonego.cloud",
+        "site_id": "CUSC",
+        "activity_ids": {"badminton": ["BADMINTONMINOR"]},
+    },
+    "hlh-alsp": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "ALSP",
+        "activity_ids": {"badminton": ["AL0AH01A0450921", "AL0AH01A0451020"]},
+    },
+    "hlh-avlc": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "AVLC",
+        "activity_ids": {"badminton": ["AV0AH01A0600924"]},
+    },
+    "hlh-bilc": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "BILC",
+        "activity_ids": {"badminton": ["BI0GH01A0600720"], "pickleball": ["BI0AH01A0600325"]},
+    },
+    "hlh-cacc": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "CACC",
+        "activity_ids": {"badminton": ["CA0GH01A0600921"], "pickleball": ["CA0GH05A0600925", "CA0GH05A0600824"]},
+    },
+    "hlh-dwlc": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "DWLC",
+        "activity_ids": {"badminton": ["DW0AH01A0450422"]},
+    },
+    "hlh-wksp": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "WKSP",
+        "activity_ids": {"badminton": ["WK0GH01A0600524"]},
+    },
+    "hlh-invl": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "INVL",
+        "activity_ids": {"badminton": ["IL0GH01A0450821"], "pickleball": ["IL0GH01A0451124"]},
+    },
+    "hlh-lgps": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "LGPS",
+        "activity_ids": {"badminton": ["LGBAD1"]},
+    },
+    "hlh-lalc": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "LALC",
+        "activity_ids": {"squash": ["LA0SC05A4004202"]},
+    },
+    "hlh-iosp": {
+        "host": "hlh.gladstonego.cloud",
+        "site_id": "IOSP",
+        "activity_ids": {"badminton": ["IO0GH01A0600621"]},
+    },
+    "inverclyde-bac": {
+        "host": "inverclyde.gladstonego.cloud",
+        "site_id": "BAC",
+        "activity_ids": {"squash": ["BACSQU0001"]},
+    },
+    "jubileehalltrust-cc": {
+        "host": "jubileehalltrust.gladstonego.cloud",
+        "site_id": "CC",
+        "activity_ids": {"badminton": ["CBADMINTON"]},
+    },
+    "lleisure-cho": {
+        "host": "lleisure.gladstonego.cloud",
+        "site_id": "CHO",
+        "activity_ids": {"badminton": ["CHOSPH0001", "CHOSPH0100"], "pickleball": ["CHOSPH0010"], "squash": ["CHOACT0021"]},
+    },
+    "magnavitae-merd": {
+        "host": "magnavitae.gladstonego.cloud",
+        "site_id": "MERD",
+        "activity_ids": {"badminton": ["MLC SH B1", "MLC SH B12"], "pickleball": ["MLC SH P1", "MLC SH P12"]},
+    },
+    "marjonsport-ucpms": {
+        "host": "marjonsport.gladstonego.cloud",
+        "site_id": "UCPMS",
+        "activity_ids": {"badminton": ["MACT000001"], "pickleball": ["MACT000002", "MACT000003"]},
+    },
+    "oneleisure-hunt": {
+        "host": "oneleisure.gladstonego.cloud",
+        "site_id": "HUNT",
+        "activity_ids": {"badminton": ["H1001"], "pickleball": ["H1006"], "squash": ["H9001"]},
+    },
+    "oneleisure-rams": {
+        "host": "oneleisure.gladstonego.cloud",
+        "site_id": "RAMS",
+        "activity_ids": {"badminton": ["R1001"], "pickleball": ["R1001B"]},
+    },
+    "oneleisure-sawt": {
+        "host": "oneleisure.gladstonego.cloud",
+        "site_id": "SAWT",
+        "activity_ids": {"badminton": ["S100B"], "pickleball": ["S1006B"]},
+    },
+    "oneleisure-sivi": {
+        "host": "oneleisure.gladstonego.cloud",
+        "site_id": "SIVI",
+        "activity_ids": {"badminton": ["I1001"], "pickleball": ["I1001B"]},
+    },
+    "oneleisure-neot": {
+        "host": "oneleisure.gladstonego.cloud",
+        "site_id": "NEOT",
+        "activity_ids": {"badminton": ["N1001B"], "pickleball": ["N1002B"], "squash": ["N9001"]},
+    },
+    "franklee-flc": {
+        "host": "franklee.gladstonego.cloud",
+        "site_id": "FLC",
+        "activity_ids": {"badminton": ["ACT0000041"], "squash": ["ACT0000061"]},
+    },
+    "sportwarwick-ho": {
+        "host": "sportwarwick.gladstonego.cloud",
+        "site_id": "HO",
+        "activity_ids": {"badminton": ["BADMINTONA", "WWBADMINTON"], "pickleball": ["PICKLEBALL"], "squash": ["SQUASH"]},
     },
 }
