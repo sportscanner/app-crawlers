@@ -9,9 +9,10 @@ if it stops, nothing goes down, but the data below gets old.
 | Where | What | When |
 |---|---|---|
 | Render | the API | always |
-| GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure, the nightly demand model | every 15 minutes, every 2 hours, nightly |
+| GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure (started by this server), the nightly demand model | every 15 minutes, every 2 hours, nightly |
 | This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
+| This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
 | Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
 
@@ -20,7 +21,8 @@ GitHub runs (:00, :15, :30, :45) so they do not compete for database connections
 
 `crawler-pipeline.yml` sets `CRAWL_SKIP_PROVIDERS` for the five providers that
 answer 403 to every GitHub request: Everyone Active, Matchi, Playtomic, ClubSpark
-and Mytime Active. If this server is retired without a replacement, nothing but
+and Mytime Active. `gladstonego-blocked` in the same list skips the 24 Gladstone Go
+operators (82 venues) that refuse GitHub and this server. If this server is retired without a replacement, nothing but
 the laptop refreshes the first two.
 
 ## Which providers accept which address
@@ -34,7 +36,8 @@ a different answer**, even with the same host. Test before moving.
 | Matchi | blocked | works | works |
 | UEL SportsDock | works | works | works |
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
-| Gladstone Go (31 sites) | mostly blocked | 7 work, 24 blocked | works |
+| Gladstone Go, the 24 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
+| Gladstone Go, every other host | works | works | works |
 | Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
 | PlanIt (planning data) | rate limited, never finished | works, rate limited on large downloads | not tested |
 
@@ -46,7 +49,7 @@ a different answer**, even with the same host. Test before moving.
 | `/etc/systemd/system/sportscanner-*.{service,timer}` | copies of the unit files in this folder | yes |
 | `/etc/sportscanner/crawler.env` | settings, including the database password. Root only, mode 600 | **no** |
 | `/var/lib/sportscanner-crawler` | run state and locks. Recreated by itself, no need to copy | no |
-| `gh` login of the `ubuntu` user | uploads the planning files to the `planning-data` release | **no** |
+| `gh` login of the `ubuntu` user | uploads the planning files to the `planning-data` release, starts the Places Leisure crawl | **no** |
 
 The two rows marked **no** are the only things to carry over by hand. The unit
 files assume the user `ubuntu` and the path above; edit them if either differs.
@@ -57,7 +60,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
 
 1. Install `git`, [`uv`](https://docs.astral.sh/uv/) and
    [`gh`](https://cli.github.com/), then run `gh auth login` as `ubuntu`. The
-   login needs write access to this repo (`repo` scope).
+   login needs write access to this repo (`repo` and `workflow` scopes).
 
 2. Install the code:
 
@@ -113,7 +116,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl start sportscanner-crawl    # one run, about 1 minute
-   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-planning.timer
+   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-placesleisure.timer sportscanner-planning.timer
    ```
 
 6. Confirm it worked:
@@ -137,7 +140,7 @@ journalctl -u sportscanner-crawl -n 50           # recent crawl output
 journalctl -u sportscanner-leisurehub -n 50      # last council crawl
 journalctl -u sportscanner-planning -n 50        # last planning refresh
 sudo systemctl start sportscanner-crawl          # crawl now
-sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-planning.timer   # stop everything
+sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-placesleisure.timer sportscanner-planning.timer   # stop everything
 ```
 
 Code changes arrive by themselves with the next crawl. Two things do not: after a

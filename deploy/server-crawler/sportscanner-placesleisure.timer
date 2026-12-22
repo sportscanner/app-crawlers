@@ -1,0 +1,9 @@
+[Unit]
+Description=Start the Places Leisure crawl every two hours
+
+[Timer]
+OnCalendar=00/2:47
+Persistent=true
+
+[Install]
+WantedBy=timers.target

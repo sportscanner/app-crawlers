@@ -24,6 +24,16 @@ class MatchpointTenant(_MatchpointTenantRequired, total=False):
     exclude_courts: List[str]
 
 
+# Booking sites that answer 404 on every page, including the home page (checked from
+# two networks in December 2026). They are not requested. Remove a host if it returns.
+CLOSED_HOSTS = frozenset(
+    {
+        "acornpadelclub-ie.matchpoint.com.es",
+        "zingpadel-gb.matchpoint.com.es",
+    }
+)
+
+
 MATCHPOINT_TENANTS: Dict[str, MatchpointTenant] = {
     # Existing Stratford venue (kept here for the complete provider registry).
     "stratford-padel-club": {

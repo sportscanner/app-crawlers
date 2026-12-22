@@ -35,7 +35,7 @@ jobs:
       cancel-in-progress: true
     steps:
       - name: Checkout code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v5
 
       - name: Set up Docker and log in to GitHub Container Registry
         run: |
@@ -57,7 +57,7 @@ jobs:
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
             -e DB_POOL_SIZE=1 \
             -e DB_MAX_OVERFLOW=1 \
-            -e CRAWL_SKIP_PROVIDERS=everyoneactive,matchi,playtomic,clubspark,mytimeactive \
+            -e CRAWL_SKIP_PROVIDERS=everyoneactive,matchi,playtomic,clubspark,mytimeactive,gladstonego-blocked \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             "$image" \
             python sportscanner/crawlers/pipeline.py --task ${{ matrix.sport }}

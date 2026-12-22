@@ -24,6 +24,7 @@ from sportscanner.crawlers.helpers import override
 from sportscanner.crawlers.parsers.core.interfaces import BaseCrawler
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
 from sportscanner.crawlers.parsers.gladstonego.core.venues import (
+    CLOUD_BLOCKED_HOSTS,
     GLADSTONE_TENANTS,
     GladstoneTenant,
 )
@@ -70,6 +71,15 @@ class GladstoneGoTenantCrawler(BaseCrawler):
                     f"Gladstone Go: no {self.sport} activity mapping for "
                     f"{venue.slug} - skipping"
                 )
+        skipped = {name.strip() for name in settings.CRAWL_SKIP_PROVIDERS.split(",")}
+        if "gladstonego-blocked" in skipped:
+            blocked = CLOUD_BLOCKED_HOSTS & venues_by_host.keys()
+            for host in blocked:
+                del venues_by_host[host]
+            logging.info(
+                f"Gladstone Go: skipping {len(blocked)} {self.sport} tenant(s) that "
+                "block this address (CRAWL_SKIP_PROVIDERS)"
+            )
         if not venues_by_host:
             return []
 

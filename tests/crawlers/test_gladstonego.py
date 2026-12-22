@@ -1,6 +1,9 @@
+import asyncio
 import json
 from datetime import date, time
 from pathlib import Path
+
+import pytest
 
 from sportscanner.crawlers.parsers.core.schemas import (
     AdditionalRequestMetadata,
@@ -103,7 +106,7 @@ def test_badminton_request_skips_venues_without_the_sport():
     )
 
 
-def test_padel_request_shape_is_unchanged():
+def test_padel_request_is_limited_to_one_day():
     strategy = GladstoneGoPadelRequestStrategy()
     requests = strategy.generate_request_details(
         _venue("xcite-bathgate", ["padel"]), date(2026, 12, 10), token="mock_jwt"
@@ -112,7 +115,8 @@ def test_padel_request_shape_is_unchanged():
     assert (
         requests[0].url
         == "https://westlothian.gladstonego.cloud/api/availability/V2/sessions"
-        "?siteIds=BSC&activityIDs=BLCPTEN&webBookableOnly=false&dateFrom=2026-12-10"
+        "?siteIds=BSC&activityIDs=BLCPTEN&webBookableOnly=false&dateFrom=2026-12-10T00:00:00"
+        "&dateTo=2026-12-10T23:59:59"
     )
     assert requests[0].metadata.category == "Padel"
 
@@ -212,3 +216,23 @@ def test_parser_drops_other_sites_and_non_bookable_sessions():
         slots[0].booking_url
         == "https://edinburghleisure.gladstonego.cloud/book/calendar/APLC1?activityDate=2026-12-10"
     )
+
+
+@pytest.mark.parametrize("skip, contacted", [("gladstonego-blocked", False), ("", True)])
+def test_cloud_machines_do_not_contact_operators_that_block_them(monkeypatch, skip, contacted):
+    from sportscanner.crawlers.parsers.gladstonego.core import crawler as module
+    from sportscanner.crawlers.parsers.gladstonego.core.venues import CLOUD_BLOCKED_HOSTS
+    from sportscanner.crawlers.parsers.gladstonego.padel.scraper import GladstoneGoPadelCrawler
+
+    slug, tenant = next(
+        (slug, tenant)
+        for slug, tenant in GLADSTONE_TENANTS.items()
+        if tenant["host"] in CLOUD_BLOCKED_HOSTS and tenant["activity_ids"].get("padel")
+    )
+    hosts = []
+    monkeypatch.setattr(module.settings, "CRAWL_SKIP_PROVIDERS", skip)
+    monkeypatch.setattr(module, "get_anonymous_jwt", lambda host, log_label: hosts.append(host))
+    venue = _venue(slug, ["padel"])
+
+    assert asyncio.run(GladstoneGoPadelCrawler()._crawl_async([venue], [date(2026, 12, 22)])) == []
+    assert hosts == ([tenant["host"]] if contacted else [])

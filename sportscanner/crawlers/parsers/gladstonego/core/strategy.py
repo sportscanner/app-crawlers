@@ -13,10 +13,10 @@ response contains, so joining them would report the same court two or more
 times. Separate requests also give each slot the booking deep link for the
 activity it actually came from.
 
-Badminton and pickleball add ``dateTo`` to the request: without it the endpoint
+Every request adds ``dateTo`` to the request: without it the endpoint
 returns every future session for the site, which reaches 11 MB per response,
-while a single day stays at 100 to 250 KB. Padel keeps its original
-``dateFrom``-only URL so the existing padel rows are unchanged.
+while a single day stays at 100 to 250 KB. Padel does the same since December 2026:
+identical slots in 8 KB instead of 1.5 MB.
 """
 
 from datetime import date
@@ -41,9 +41,6 @@ USER_AGENT = (
 
 class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
     """Builds one availability request per activity id for one tenant site."""
-
-    # Pin the response to the requested day (see module docstring).
-    single_day_window: bool = True
 
     def __init__(self, category: str, sport: str):
         self.category = category
@@ -74,10 +71,9 @@ class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
                 f"?siteIds={tenant['site_id']}"
                 f"&activityIDs={activity_id}"
                 f"&webBookableOnly=false"
-                f"&dateFrom={fetch_date.isoformat()}"
+                f"&dateFrom={fetch_date.isoformat()}T00:00:00"
+                f"&dateTo={fetch_date.isoformat()}T23:59:59"
             )
-            if self.single_day_window:
-                url += f"T00:00:00&dateTo={fetch_date.isoformat()}T23:59:59"
             requests.append(
                 RequestDetailsWithMetadata(
                     url=url,
@@ -102,8 +98,6 @@ class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
 
 
 class GladstoneGoPadelRequestStrategy(GladstoneGoTenantRequestStrategy):
-    single_day_window = False
-
     def __init__(self):
         super().__init__(category="Padel", sport="padel")
 

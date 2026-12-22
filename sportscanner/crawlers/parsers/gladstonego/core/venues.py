@@ -21,6 +21,38 @@ class GladstoneTenant(TypedDict):
     activity_ids: Dict[str, List[str]]
 
 
+# Tenants whose Cloudflare rules answer 403 to every GitHub runner and to the crawl
+# server. Machines with "gladstonego-blocked" in CRAWL_SKIP_PROVIDERS do not contact
+# them, so only a home connection crawls these. Remove a host once it lets us in.
+CLOUD_BLOCKED_HOSTS = frozenset(
+    {
+        "activeblackpool.gladstonego.cloud",
+        "activeleeds.gladstonego.cloud",
+        "bewellwigan.gladstonego.cloud",
+        "bhliveactive.gladstonego.cloud",
+        "brunelsport.gladstonego.cloud",
+        "cambridgesport.gladstonego.cloud",
+        "chelmsfordcitysports.gladstonego.cloud",
+        "demontfortuniversity.gladstonego.cloud",
+        "edinburghleisure.gladstonego.cloud",
+        "gedling.gladstonego.cloud",
+        "glasgowclub.gladstonego.cloud",
+        "kal.gladstonego.cloud",
+        "leisuredundee.gladstonego.cloud",
+        "nclsport.gladstonego.cloud",
+        "nottinghamtenniscentre.gladstonego.cloud",
+        "ocll.gladstonego.cloud",
+        "queenssport.gladstonego.cloud",
+        "soton.gladstonego.cloud",
+        "sportaston.gladstonego.cloud",
+        "traffordleisure.gladstonego.cloud",
+        "uobsport.gladstonego.cloud",
+        "vivacity.gladstonego.cloud",
+        "westlothian.gladstonego.cloud",
+        "wlv.gladstonego.cloud",
+    }
+)
+
 GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
     # Padel inventory (single-activity sites unless noted).
     "xcite-bathgate": {

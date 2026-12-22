@@ -39,11 +39,11 @@ drops sessions whose `webBookable` is false (phone or walk-in only), whose
 `siteId` is not the requested site, or whose `date` is not the requested day,
 then aggregates availability by (start, end).
 
-**`dateTo` is required for badminton and pickleball.** Without it the endpoint
+**`dateTo` is required.** Without it the endpoint
 returns every future session for the site and a single response reaches 11 MB.
 With the single-day window a single activity's response is 5 to 60 KB (a whole
-site's day with every activity id joined was 100 to 250 KB). Padel keeps its
-original `dateFrom`-only URL so the existing padel rows do not change.
+site's day with every activity id joined was 100 to 250 KB). Padel
+uses it too since December 2026: same slots, 8 KB instead of 1.5 MB.
 
 ## Auth
 
@@ -52,6 +52,11 @@ original `dateFrom`-only URL so the existing padel rows do not change.
 because several tenants sit behind Cloudflare and 403 datacenter IPs. It is
 called once per tenant host per crawl, and the Jwt cookie is threaded into
 every request for that host.
+
+24 operators (`CLOUD_BLOCKED_HOSTS` in `core/venues.py`, 82 venues) refuse GitHub and
+the crawl server whatever the client looks like. GitHub skips them; they refresh only
+from a home connection. Several also publish OpenActive data, but those feeds return
+403 as well. The lasting fix is permission from the operator or Gladstone.
 
 ## Registry
 

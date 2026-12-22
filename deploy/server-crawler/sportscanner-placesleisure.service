@@ -1,0 +1,12 @@
+[Unit]
+Description=Start the Places Leisure crawl on GitHub Actions
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+# Uses the gh login of this user. The crawl itself runs on GitHub, because the
+# provider's rate limit is per address and the job needs eight of them.
+ExecStart=/usr/bin/env gh workflow run places-leisure-pipeline.yml --repo sportscanner/app-crawlers --ref main
+TimeoutStartSec=2min

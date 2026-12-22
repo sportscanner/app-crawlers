@@ -27,6 +27,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     UnifiedParserSchema,
 )
 from sportscanner.crawlers.parsers.matchpoint.core.venues import (
+    CLOSED_HOSTS,
     MATCHPOINT_TENANTS,
 )
 from sportscanner.crawlers.parsers.stratfordpadel.core.strategy import (
@@ -132,6 +133,7 @@ class MatchpointPadelCrawler(BaseCrawler):
             (venue, MATCHPOINT_TENANTS[venue.slug])
             for venue in sports_venues
             if venue.slug in MATCHPOINT_TENANTS
+            and MATCHPOINT_TENANTS[venue.slug]["host"] not in CLOSED_HOSTS
         ]
         unmapped = [venue.slug for venue in sports_venues if venue.slug not in MATCHPOINT_TENANTS]
         if unmapped:
