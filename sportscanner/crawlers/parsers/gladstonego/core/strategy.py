@@ -67,7 +67,8 @@ class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
 
         requests: List[RequestDetailsWithMetadata] = []
         # A few ids contain spaces, which would break the booking link.
-        for activity_id in (quote(raw, safe="") for raw in activity_ids):
+        for raw_id in activity_ids:
+            activity_id = quote(raw_id, safe="")
             url = (
                 f"https://{tenant['host']}/api/availability/V2/sessions"
                 f"?siteIds={tenant['site_id']}"
@@ -93,6 +94,7 @@ class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
                         ),
                         sportsCentre=sports_venue,
                         provider_site_id=tenant["site_id"],
+                        provider_activity_id=raw_id,
                     ),
                 )
             )

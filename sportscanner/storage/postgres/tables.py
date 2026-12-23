@@ -257,6 +257,21 @@ class DailyPriceSnapshot(SQLModel, table=True):
     __table_args__ = {"schema": "public"}
 
 
+class CourtPrice(SQLModel, table=True):
+    """Quoted public price per activity, weekday and start time, for providers whose
+    availability has no prices (Gladstone Go). NULL when the provider quotes none."""
+
+    composite_key: str = Field(primary_key=True)
+    activity_id: str = Field(primary_key=True)
+    dow: int = Field(primary_key=True)
+    starting_time: time = Field(primary_key=True)
+    price_gbp: Optional[float] = None
+    checked_at: datetime
+
+    __tablename__ = "court_price"
+    __table_args__ = {"schema": "public"}
+
+
 class DailySupplySnapshot(SQLModel, table=True):
     """Observed public supply, not a record of venue opening dates."""
 

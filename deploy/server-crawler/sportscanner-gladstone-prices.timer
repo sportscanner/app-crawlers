@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Gladstone Go court prices every night
+
+[Timer]
+OnCalendar=*-*-* 03:35
+Persistent=true
+
+[Install]
+WantedBy=timers.target

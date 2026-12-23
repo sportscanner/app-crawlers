@@ -45,6 +45,24 @@ With the single-day window a single activity's response is 5 to 60 KB (a whole
 site's day with every activity id joined was 100 to 250 KB). Padel
 uses it too since December 2026: same slots, 8 KB instead of 1.5 MB.
 
+## Prices
+
+Availability has no prices. The booking site quotes each slot separately, also without
+an account and without reserving anything:
+
+```
+POST /api/pricing/session   {"slotReference": <slotReferences.inCentre>, "memberId": "0"}
+```
+
+A nightly job on the crawl server (`core/prices.py`, `--task gladstoneprices`) quotes
+every activity, weekday and start time, refreshes each after six days, and saves them
+in `court_price`. The crawls look them up there, so a price change can take up to a
+week to show. Delete the venue's rows to force a new quote the next night.
+
+- We show the dearest level, which is the public adult price. The others are concessions.
+- No level at all, or 0, is saved as "no price" and the slot keeps an estimate ("est.").
+- Operators in `CLOUD_BLOCKED_HOSTS` refuse the server, so they keep estimates.
+
 ## Auth
 
 `get_anonymous_jwt(host)` (in `mytimeactive/core/strategy.py`) rotates

@@ -275,3 +275,55 @@ def test_a_court_taken_by_another_activity_is_not_free():
 
     assert spaces(court("Unavailable", 1), court("Unavailable", 0)) == [0]
     assert spaces(court("Unavailable", 1), court("Available", 1)) == [1]
+
+
+def test_public_price_ignores_concessions_and_unset_prices():
+    from sportscanner.crawlers.parsers.gladstonego.core.prices import public_price
+
+    def levels(*prices):
+        return {"priceLevels": [{"id": "X", "price": {"inCentre": p}} for p in prices]}
+
+    assert public_price(levels(6.0, 7.5)) == 7.5
+    assert public_price(levels(0.0)) is None
+    assert public_price({"priceLevels": []}) is None
+
+
+def test_saved_price_is_used_for_its_activity_weekday_and_time(monkeypatch):
+    """Venue 360 showed an average of other venues instead of its evening price."""
+    from datetime import datetime, time
+
+    from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
+    from sportscanner.crawlers.parsers.gladstonego.core import crawler as module
+    from sportscanner.crawlers.parsers.gladstonego.tennis.scraper import (
+        GladstoneGoTennisCrawler,
+    )
+
+    day = date(2026, 12, 29)
+    evening = time(18, 0)
+    venue = _venue("venue360-ho", ["tennis"])
+    monkeypatch.setattr(module, "get_anonymous_jwt", lambda *a, **k: "jwt")
+    monkeypatch.setattr(
+        module,
+        "load_prices",
+        lambda: {
+            (venue.composite_key, "ITENNIS60", day.weekday(), evening): 24.7,
+            (venue.composite_key, "OTENNIS60", day.weekday(), evening): 15.1,
+        },
+    )
+
+    async def fetched(self, client, request, parser):
+        return [
+            UnifiedParserSchema(
+                category="Tennis", starting_time=start, ending_time=time(start.hour + 1),
+                date=day, price="", spaces=1, composite_key=venue.composite_key,
+                last_refreshed=datetime.now(), booking_url=request.metadata.booking_url,
+            )
+            for start in (time(9, 0), evening)
+        ]
+
+    monkeypatch.setattr(GladstoneGoTennisCrawler, "_fetch_and_transform", fetched)
+    slots = asyncio.run(GladstoneGoTennisCrawler().ScraperCoroutines([venue], [day]))
+    assert [(s.booking_url.split("/")[-1].split("?")[0], s.price) for s in slots] == [
+        ("ITENNIS60", ""), ("ITENNIS60", "£24.70"),
+        ("OTENNIS60", ""), ("OTENNIS60", "£15.10"),
+    ]
