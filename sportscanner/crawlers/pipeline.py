@@ -148,6 +148,9 @@ from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
 from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
+from sportscanner.crawlers.parsers.gladstonego.core.prices import (
+    refresh_prices as refresh_gladstone_prices,
+)
 from sportscanner.crawlers.parsers.leisurehub.all_sports import crawl as crawl_leisure_hub
 from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
     LeisureHubBadmintonCrawler,
@@ -680,6 +683,7 @@ if __name__ == "__main__":
             "placesleisure",
             "leisurehub",
             "bookteq",
+            "gladstoneprices",
             "all",
         ],
         required=False,
@@ -721,6 +725,9 @@ if __name__ == "__main__":
     elif args.task == "bookteq":
         logging.info("Starting Bookteq scraping pipeline...")
         sys.exit(0 if bookteq_scraping_pipeline() else 1)
+    elif args.task == "gladstoneprices":
+        logging.info("Refreshing Gladstone Go prices...")
+        sys.exit(0 if refresh_gladstone_prices() else 1)
     else:
         logging.info("Starting ALL scraping pipelines...")
         badminton_scraping_pipeline()

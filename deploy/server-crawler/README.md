@@ -13,6 +13,7 @@ if it stops, nothing goes down, but the data below gets old.
 | This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
 | This server | Bookteq schools and community halls | :05, :20, :35, :50 |
+| This server | real court prices for Gladstone venues (the crawls look them up) | 03:35 nightly |
 | This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
 | Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
@@ -118,7 +119,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl start sportscanner-crawl    # one run, about 1 minute
-   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-placesleisure.timer sportscanner-planning.timer
+   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-gladstone-prices.timer sportscanner-placesleisure.timer sportscanner-planning.timer
    ```
 
 6. Confirm it worked:
@@ -143,7 +144,7 @@ journalctl -u sportscanner-leisurehub -n 50      # last council crawl
 journalctl -u sportscanner-bookteq -n 50         # last Bookteq crawl
 journalctl -u sportscanner-planning -n 50        # last planning refresh
 sudo systemctl start sportscanner-crawl          # crawl now
-sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-placesleisure.timer sportscanner-planning.timer   # stop everything
+sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-gladstone-prices.timer sportscanner-placesleisure.timer sportscanner-planning.timer   # stop everything
 ```
 
 Code changes arrive by themselves with the next crawl. Two things do not: after a

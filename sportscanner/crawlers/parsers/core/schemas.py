@@ -17,6 +17,8 @@ class AdditionalRequestMetadata(BaseModel):
     # Provider-side site identifier when it differs from the venues.json slug
     # (e.g. Gladstone Go sites are ids like "BSC"/"SRSLC", not the readable slug).
     provider_site_id: Optional[str] = None
+    # Gladstone Go activity the request asks for; prices are looked up by it.
+    provider_activity_id: Optional[str] = None
 
 
 class RequestDetailsWithMetadata(BaseModel):

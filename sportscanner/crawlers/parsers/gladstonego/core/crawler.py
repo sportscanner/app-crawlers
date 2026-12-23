@@ -23,6 +23,7 @@ from sportscanner.crawlers.anonymize.proxies import httpxAsyncClient
 from sportscanner.crawlers.helpers import override
 from sportscanner.crawlers.parsers.core.interfaces import BaseCrawler
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
+from sportscanner.crawlers.parsers.gladstonego.core.prices import load_prices
 from sportscanner.crawlers.parsers.gladstonego.core.venues import (
     CLOUD_BLOCKED_HOSTS,
     GLADSTONE_TENANTS,
@@ -98,6 +99,8 @@ class GladstoneGoTenantCrawler(BaseCrawler):
             else:
                 logging.error(f"Gladstone Go({host}): no anonymous JWT - skipping")
 
+        prices = await asyncio.to_thread(load_prices)
+
         semaphore = asyncio.Semaphore(
             settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
         )
@@ -106,9 +109,21 @@ class GladstoneGoTenantCrawler(BaseCrawler):
 
             async def bounded(request_details) -> List[UnifiedParserSchema]:
                 async with semaphore:
-                    return await self._fetch_and_transform(
+                    slots = await self._fetch_and_transform(
                         client, request_details, self.response_parser_strategy
                     )
+                for slot in slots or []:
+                    price = prices.get(
+                        (
+                            slot.composite_key,
+                            request_details.metadata.provider_activity_id,
+                            slot.date.weekday(),
+                            slot.starting_time,
+                        )
+                    )
+                    if price is not None:
+                        slot.price = f"£{price:.2f}"
+                return slots
 
             for host, venues in venues_by_host.items():
                 token = tokens.get(host)
