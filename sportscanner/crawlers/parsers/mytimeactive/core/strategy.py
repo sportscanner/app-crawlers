@@ -234,12 +234,11 @@ class GladstoneGoResponseParserStrategy(AbstractResponseParserStrategy):
                 for slot in location.slots:
                     st = _round_slot_time(slot.startTime)
                     et = _round_slot_time(slot.endTime)
+                    # The count alone is not enough: a court taken by another
+                    # activity keeps inCentre=1 and only its status changes. The
+                    # booking site greys out anything "Unavailable", so do we.
                     spaces = (
-                        slot.availability.inCentre
-                        if (
-                            slot.status == "Available" or slot.availability.inCentre > 0
-                        )
-                        else 0
+                        slot.availability.inCentre if slot.status == "Available" else 0
                     )
                     slots_map[(st, et)] += spaces
 
