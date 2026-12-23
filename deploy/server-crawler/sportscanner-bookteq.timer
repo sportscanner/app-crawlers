@@ -1,0 +1,11 @@
+[Unit]
+Description=Crawl Bookteq every 15 minutes
+
+[Timer]
+# Between two runs of the 15-minute crawl, which pulls the code this one uses.
+OnCalendar=*:05/15
+AccuracySec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

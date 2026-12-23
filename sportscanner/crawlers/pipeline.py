@@ -146,6 +146,8 @@ from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
 from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
     coroutines as EveryoneActivePickleballScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
+from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
 from sportscanner.crawlers.parsers.leisurehub.all_sports import crawl as crawl_leisure_hub
 from sportscanner.crawlers.parsers.leisurehub.badminton.scraper import (
     LeisureHubBadmintonCrawler,
@@ -164,6 +166,8 @@ from sportscanner.crawlers.parsers.placesleisure.core.shards import (
 
 
 from sportscanner.storage.postgres.database import (
+    engine,
+    get_all_sports_venues,
     insert_records_to_table,
     truncate_by_composite_key_and_reload,
     delete_past_slots,
@@ -633,6 +637,34 @@ def leisure_hub_scraping_pipeline() -> bool:
     return any(slots_by_sport.values())
 
 
+@timeit
+def bookteq_scraping_pipeline() -> bool:
+    """Schools and community halls on Bookteq, from their open data feeds.
+
+    Runs on the server because it needs a folder that survives between runs
+    (systemd sets STATE_DIRECTORY); see parsers/bookteq/feed.py.
+    """
+    run_started = datetime.now()
+    dates = [date.today() + timedelta(days=i) for i in range(10)]
+    venues = [v for v in get_all_sports_venues(engine) if v.slug in BOOKTEQ_VENUES]
+    slots_by_sport = asyncio.run(
+        crawl_bookteq(venues, dates, os.environ.get("STATE_DIRECTORY"))
+    )
+    for sport, table in (
+        ("badminton", BadmintonMasterTable),
+        ("pickleball", PickleballMasterTable),
+        ("squash", SquashMasterTable),
+        ("tennis", TennisMasterTable),
+    ):
+        slots = fill_estimated_prices(slots_by_sport[sport])
+        if not slots:
+            logging.warning(f"Bookteq {sport}: no slots, table left untouched")
+            continue
+        insert_records_to_table(slots, table)
+        record_slot_history(table, run_started)
+    return any(slots_by_sport.values())
+
+
 if __name__ == "__main__":
     """Gathers data from all sources/providers and loads to SQL database"""
 
@@ -647,6 +679,7 @@ if __name__ == "__main__":
             "tennis",
             "placesleisure",
             "leisurehub",
+            "bookteq",
             "all",
         ],
         required=False,
@@ -685,6 +718,9 @@ if __name__ == "__main__":
     elif args.task == "leisurehub":
         logging.info("Starting Leisure Hub scraping pipeline...")
         sys.exit(0 if leisure_hub_scraping_pipeline() else 1)
+    elif args.task == "bookteq":
+        logging.info("Starting Bookteq scraping pipeline...")
+        sys.exit(0 if bookteq_scraping_pipeline() else 1)
     else:
         logging.info("Starting ALL scraping pipelines...")
         badminton_scraping_pipeline()

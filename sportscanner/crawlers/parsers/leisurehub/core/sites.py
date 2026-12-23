@@ -92,6 +92,8 @@ LEISURE_HUB_ORGANISATION_WEBSITES: Tuple[str, ...] = (
     "https://leisure.wiltshire.gov.uk",
     "https://wirral.xnlcloud.com",
     "https://user.york-sport.com",
+    "https://l-xn-hub-ext.st-andrews.ac.uk",
+    "https://stmaryssportscentre.xnlcloud.com",
 )
 
 # Hosts that drop connections from every machine we crawl from. Each one costs the
@@ -497,6 +499,16 @@ LEISURE_HUB_SITES: Dict[str, LeisureHubSite] = {
     # The Cheltenham Trust
     "leisure-at-cheltenham": {
         "base_url": "https://leisureatcheltenham.xnlcloud.com/LhWeb/en",
+        "site_id": 1,
+    },
+    # University of St Andrews
+    "university-of-st-andrews-sport": {
+        "base_url": "https://l-xn-hub-ext.st-andrews.ac.uk/LhWeb/en",
+        "site_id": 1,
+    },
+    # St Mary's Calne
+    "st-marys-calne-sports-club": {
+        "base_url": "https://stmaryssportscentre.xnlcloud.com/LhWeb/en",
         "site_id": 1,
     },
     # Tring Sports Centre
@@ -1083,5 +1095,9 @@ LEISURE_HUB_ACTIVITY_NAMES: Dict[str, Dict[str, List[str]]] = {
         "badminton": ["Badminton (55 Mins)"],
         "pickleball": ["Pickleball (55 Mins)"],
         "squash": ["Squash (40 Mins)"],
+    },
+    "st-marys-calne-sports-club": {
+        "badminton": ["Badminton"],
+        "pickleball": ["Pickleball"],
     },
 }
