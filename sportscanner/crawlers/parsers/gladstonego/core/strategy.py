@@ -21,6 +21,7 @@ identical slots in 8 KB instead of 1.5 MB.
 
 from datetime import date
 from typing import List, Optional
+from urllib.parse import quote
 
 from sportscanner.crawlers.helpers import override
 from sportscanner.crawlers.parsers.core.interfaces import AbstractRequestStrategy
@@ -65,7 +66,8 @@ class GladstoneGoTenantRequestStrategy(AbstractRequestStrategy):
             headers["Cookie"] = f"Jwt={token}"
 
         requests: List[RequestDetailsWithMetadata] = []
-        for activity_id in activity_ids:
+        # A few ids contain spaces, which would break the booking link.
+        for activity_id in (quote(raw, safe="") for raw in activity_ids):
             url = (
                 f"https://{tenant['host']}/api/availability/V2/sessions"
                 f"?siteIds={tenant['site_id']}"

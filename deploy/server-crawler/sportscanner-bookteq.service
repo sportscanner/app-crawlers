@@ -1,0 +1,17 @@
+[Unit]
+Description=Sportscanner crawl: Bookteq schools and halls
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/services/sportscanner-crawler
+EnvironmentFile=/etc/sportscanner/crawler.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/ubuntu/services/sportscanner-crawler/.venv/bin/python sportscanner/crawlers/pipeline.py --task bookteq
+# Remembers where each feed was left (/var/lib/sportscanner-bookteq). Safe to delete:
+# the next run then reads everything again, about 20 minutes.
+StateDirectory=sportscanner-bookteq
+TimeoutStartSec=50min
+Nice=5

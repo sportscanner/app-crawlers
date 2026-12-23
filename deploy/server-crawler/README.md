@@ -12,6 +12,7 @@ if it stops, nothing goes down, but the data below gets old.
 | GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure (started by this server), the nightly demand model | every 15 minutes, every 2 hours, nightly |
 | This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
+| This server | Bookteq schools and community halls | :05, :20, :35, :50 |
 | This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
 | Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
@@ -48,6 +49,7 @@ a different answer**, even with the same host. Test before moving.
 | `~/services/sportscanner-crawler` | clone of this repo on `main`, with its own `.venv`. Do not edit here: each crawl pulls `main` first | yes |
 | `/etc/systemd/system/sportscanner-*.{service,timer}` | copies of the unit files in this folder | yes |
 | `/etc/sportscanner/crawler.env` | settings, including the database password. Root only, mode 600 | **no** |
+| `/var/lib/sportscanner-bookteq` | where each Bookteq feed was left. No need to copy: without it the next run takes about 20 minutes instead of 30 seconds | no |
 | `/var/lib/sportscanner-crawler` | run state and locks. Recreated by itself, no need to copy | no |
 | `gh` login of the `ubuntu` user | uploads the planning files to the `planning-data` release, starts the Places Leisure crawl | **no** |
 
@@ -116,7 +118,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    sudo cp deploy/server-crawler/*.{service,timer} /etc/systemd/system/
    sudo systemctl daemon-reload
    sudo systemctl start sportscanner-crawl    # one run, about 1 minute
-   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-placesleisure.timer sportscanner-planning.timer
+   sudo systemctl enable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-placesleisure.timer sportscanner-planning.timer
    ```
 
 6. Confirm it worked:
@@ -138,9 +140,10 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
 systemctl list-timers 'sportscanner*'            # last and next runs
 journalctl -u sportscanner-crawl -n 50           # recent crawl output
 journalctl -u sportscanner-leisurehub -n 50      # last council crawl
+journalctl -u sportscanner-bookteq -n 50         # last Bookteq crawl
 journalctl -u sportscanner-planning -n 50        # last planning refresh
 sudo systemctl start sportscanner-crawl          # crawl now
-sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-placesleisure.timer sportscanner-planning.timer   # stop everything
+sudo systemctl disable --now sportscanner-crawl.timer sportscanner-leisurehub.timer sportscanner-bookteq.timer sportscanner-placesleisure.timer sportscanner-planning.timer   # stop everything
 ```
 
 Code changes arrive by themselves with the next crawl. Two things do not: after a
