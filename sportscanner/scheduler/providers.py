@@ -162,6 +162,9 @@ from sportscanner.crawlers.parsers.padelmates.pickleball.scraper import (
 from sportscanner.crawlers.parsers.gladstonego.squash.scraper import (
     GladstoneGoSquashCrawler,
 )
+from sportscanner.crawlers.parsers.gladstonego.tennis.scraper import (
+    GladstoneGoTennisCrawler,
+)
 from sportscanner.crawlers.parsers.leisurehub.core.sites import (
     LEISURE_HUB_ORGANISATION_WEBSITES,
 )
@@ -452,6 +455,7 @@ _NAMED_PROVIDERS: tuple[ProviderSpec, ...] = (
             "badminton": GladstoneGoBadmintonCrawler,
             "pickleball": GladstoneGoPickleballCrawler,
             "squash": GladstoneGoSquashCrawler,
+            "tennis": GladstoneGoTennisCrawler,
         },
         max_concurrent=1,
         min_interval_seconds=1.0,

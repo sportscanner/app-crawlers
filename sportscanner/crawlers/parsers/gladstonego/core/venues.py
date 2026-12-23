@@ -888,4 +888,17 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
         "site_id": "HO",
         "activity_ids": {"badminton": ["BADMINTONA", "WWBADMINTON"], "pickleball": ["PICKLEBALL"], "squash": ["SQUASH"]},
     },
+    # Venue 360 keeps years of retired activities in its catalogue. These are the four
+    # that its site lets the public book. Tennis is indoor first, so an indoor court
+    # is the one shown when both are free at the same time.
+    "venue360-ho": {
+        "host": "venue360.gladstonego.cloud",
+        "site_id": "HO",
+        "activity_ids": {
+            "badminton": ["SHALLBAD002"],
+            "pickleball": ["SHALLPICKLEBALL"],
+            "squash": ["SQUASH0002"],
+            "tennis": ["ITENNIS60", "OTENNIS60"],
+        },
+    },
 }

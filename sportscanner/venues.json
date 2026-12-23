@@ -18254,6 +18254,22 @@
           "pickleball",
           "squash"
         ]
+      },
+      {
+        "venue_name": "Venue 360",
+        "slug": "venue360-ho",
+        "location": {
+          "postcode": "LU1 3JH",
+          "address": "20 Gipsy Lane, Luton, LU1 3JH",
+          "latitude": 51.871354,
+          "longitude": -0.398496
+        },
+        "sports": [
+          "badminton",
+          "pickleball",
+          "squash",
+          "tennis"
+        ]
       }
     ]
   },

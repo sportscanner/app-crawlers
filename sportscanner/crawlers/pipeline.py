@@ -103,6 +103,9 @@ from sportscanner.crawlers.parsers.clubspark.padel.scraper import (
 from sportscanner.crawlers.parsers.clubspark.tennis.scraper import (
     coroutines as ClubSparkTennisScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.gladstonego.tennis.scraper import (
+    coroutines as GladstoneGoTennisScraperCoroutines,
+)
 from sportscanner.crawlers.parsers.better.tennis.scraper import (
     coroutines as BetterLeisureTennisScraperCoroutines,
 )
@@ -495,6 +498,7 @@ def tennis_scraping_pipeline():
             *unless_skipped("clubspark", ClubSparkTennisScraperCoroutines, dates),
             BetterLeisureTennisScraperCoroutines(dates),
             FlowOnlScraperCoroutines(dates, "tennis"),
+            GladstoneGoTennisScraperCoroutines(dates),
             *unless_skipped("playtomic", PlaytomicTennisScraperCoroutines, dates),
             *unless_skipped("matchi", MatchiTennisScraperCoroutines, dates),
         )

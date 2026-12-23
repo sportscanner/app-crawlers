@@ -236,3 +236,42 @@ def test_cloud_machines_do_not_contact_operators_that_block_them(monkeypatch, sk
 
     assert asyncio.run(GladstoneGoPadelCrawler()._crawl_async([venue], [date(2026, 12, 22)])) == []
     assert hosts == ([tenant["host"]] if contacted else [])
+
+
+def test_a_court_taken_by_another_activity_is_not_free():
+    """Venue 360, 2026-12-29: the slot kept inCentre=1 while its status said Unavailable."""
+
+    def court(status, in_centre):
+        slot = {
+            "startTime": "2026-12-29T09:00:00Z",
+            "endTime": "2026-12-29T09:54:59Z",
+            "availability": {"inCentre": in_centre, "virtual": 0},
+            "status": status,
+        }
+        return {"locationNameToDisplay": "Court", "slots": [slot]}
+
+    request = GladstoneGoBadmintonRequestStrategy().generate_request_details(
+        _venue("venue360-ho", ["badminton"]), date(2026, 12, 29)
+    )[0]
+
+    def spaces(*courts):
+        content = [
+            {
+                "id": "SHALLBAD002",
+                "name": "Badminton Court",
+                "date": "2026-12-29",
+                "siteId": "HO",
+                "webBookable": True,
+                "slotCount": len(courts),
+                "locations": list(courts),
+            }
+        ]
+        slots = GladstoneGoResponseParserStrategy().parse(
+            RawResponseData(
+                status_code=200, headers={}, requestMetadata=request, content=content
+            )
+        )
+        return [slot.spaces for slot in slots]
+
+    assert spaces(court("Unavailable", 1), court("Unavailable", 0)) == [0]
+    assert spaces(court("Unavailable", 1), court("Available", 1)) == [1]
