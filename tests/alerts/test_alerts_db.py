@@ -356,3 +356,20 @@ def test_venue_and_area_summaries(world):
     assert world.client.get("/courts/venue/cccccccc").status_code == 404
     [near] = world.client.get("/courts/area/badminton?latitude=51.517&longitude=-0.072&radius=3").json()
     assert (near["venue_name"], near["open_times"], near["evening_times"]) == ("Near Centre", 2, 2)
+
+
+def test_week_lists_open_courts_at_someones_usual_times(world):
+    world.slot(1, start="20:00", end="21:00")
+    world.slot(1, start="19:00", end="20:00", price="~£9")
+    world.slot(1, start="10:00", end="11:00")  # Tuesday morning was not asked for
+    world.slot(0, start="18:00", end="19:00")  # full
+    world.slot(1, key="bbbbbbbb")  # too far away
+    url = "/courts/week/badminton?latitude=51.517&longitude=-0.072&radius=3&times="
+    tuesday, saturday = world.client.get(url + "2e,6ma").json()
+    assert (tuesday["date"], tuesday["total"], len(tuesday["courts"])) == ("2030-01-08", 2, 1)
+    [court] = tuesday["courts"]
+    assert (court["start"], court["end"], court["venue_name"]) == ("19:00", "20:00", "Near Centre")
+    assert court["price"] is None  # estimates are never quoted
+    assert saturday == {"date": "2030-01-12", "total": 0, "courts": []}
+    assert world.client.get(url + "2m").json()[0]["courts"][0]["price"] == 12.7
+    assert world.client.get(url + "8e").status_code == 422

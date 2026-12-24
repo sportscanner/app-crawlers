@@ -4,6 +4,7 @@ One call per page, so a server-rendered page never fans out into a search per
 sport and day. Cached: the crawl changes these every 15 minutes at most.
 """
 
+import json
 from datetime import timedelta
 from typing import Optional
 
@@ -128,4 +129,89 @@ def area_summary(
     key = f"courts_area:v1:{sport.value}:{latitude:.3f}:{longitude:.3f}:{radius:.1f}"
     return get_or_load_json(
         key, lambda: _load_area(sport.value, latitude, longitude, radius), CACHE_SECONDS
+    )
+
+
+# The same parts of the day as the website's filters and saved times.
+_PARTS = {"m": ("06:00", "12:00"), "a": ("12:00", "17:00"), "e": ("17:00", "23:30")}
+VENUES_PER_DAY = 3
+
+
+def _load_week(sport: str, latitude: float, longitude: float, radius: float, times: str) -> list:
+    now = now_london()
+    windows = [
+        {"day": int(item[0]), "start": _PARTS[part][0], "end": _PARTS[part][1]}
+        for item in times.split(",") for part in sorted(set(item[1:]))
+    ]
+    with Session(db.engine) as session:
+        rows = session.execute(text(f"""
+            WITH near AS (
+                SELECT composite_key, venue_name,
+                       3959 * 2 * asin(sqrt(
+                         power(sin(radians(latitude - :lat) / 2), 2)
+                         + cos(radians(:lat)) * cos(radians(latitude))
+                           * power(sin(radians(longitude - :lon) / 2), 2))) AS miles
+                FROM public.sportsvenue
+                WHERE :sport = ANY(sports) AND NOT organisation = ANY(:games)
+            ), wanted AS (
+                SELECT * FROM jsonb_to_recordset(CAST(:windows AS jsonb)) AS w(day int, "start" time, "end" time)
+            ), slots AS (
+                SELECT DISTINCT ON (s.composite_key, s.starts_at)
+                       s.composite_key, n.venue_name, n.miles, s.date, s.starting_time, s.ending_time,
+                       s.starts_at, s.booking_url, {_PRICE.replace("price", "s.price")}::float AS price
+                FROM near n
+                JOIN public.{sport} s ON s.composite_key = n.composite_key
+                WHERE n.miles <= :radius AND s.spaces > 0 AND s.starts_at > :now
+                  AND s.date BETWEEN CAST(:now AS date) AND CAST(:now AS date) + :days
+                  AND EXISTS (SELECT 1 FROM wanted w
+                              WHERE w.day = EXTRACT(ISODOW FROM s.date)
+                                AND s.starting_time >= w."start" AND s.starting_time < w."end")
+                ORDER BY s.composite_key, s.starts_at, s.price
+            ), ranked AS (
+                SELECT *, count(*) OVER (PARTITION BY date) AS total,
+                       row_number() OVER (PARTITION BY date, composite_key ORDER BY starts_at) AS nth
+                FROM slots
+            ), firsts AS (
+                SELECT *, row_number() OVER (PARTITION BY date ORDER BY miles, composite_key) AS venue_rank
+                FROM ranked WHERE nth = 1
+            )
+            SELECT * FROM firsts WHERE venue_rank <= :venues ORDER BY date, starts_at, miles
+        """), {
+            "sport": sport, "lat": latitude, "lon": longitude, "radius": radius, "now": now,
+            "days": DAYS - 1, "games": list(GAMES_ORGANISATIONS), "windows": json.dumps(windows),
+            "venues": VENUES_PER_DAY,
+        }).mappings().all()
+    found = {}
+    for row in rows:
+        day = found.setdefault(row["date"], {"total": row["total"], "courts": []})
+        day["courts"].append({
+            "composite_key": row["composite_key"], "venue_name": row["venue_name"],
+            "miles": round(row["miles"], 1), "start": f"{row['starting_time']:%H:%M}",
+            "end": f"{row['ending_time']:%H:%M}", "price": row["price"], "booking_url": row["booking_url"],
+        })
+    wanted_days = {window["day"] for window in windows}
+    week = [now.date() + timedelta(days=i) for i in range(DAYS)]
+    return [
+        {"date": day.isoformat(), **found.get(day, {"total": 0, "courts": []})}
+        for day in week if day.isoweekday() in wanted_days
+    ]
+
+
+@router.get("/week/{sport}")
+def week_summary(
+    sport: SportscannerSupportedSports,
+    latitude: float = Query(ge=49, le=61),
+    longitude: float = Query(ge=-9, le=2),
+    radius: float = Query(5, gt=0, le=15),
+    times: str = Query(
+        max_length=40, pattern="^[1-7][mae]{1,3}(,[1-7][mae]{1,3}){0,6}$",
+        description="ISO weekday then parts of the day (m, a, e): `2e,6ma` is Tuesday evening, "
+                    "Saturday morning and afternoon",
+    ),
+) -> list:
+    """Open courts at someone's usual times over the next 7 days: for each of
+    their days, how many times are open and the first at the nearest venues."""
+    key = f"courts_week:v1:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}"
+    return get_or_load_json(
+        key, lambda: _load_week(sport.value, round(latitude, 2), round(longitude, 2), radius, times), CACHE_SECONDS
     )
