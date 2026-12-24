@@ -4,33 +4,15 @@ FROM python:3.11-slim-bookworm
 # Set the working directory to /app
 WORKDIR /app
 
-# Install necessary system dependencies for Playwright's Chromium
+# Shared libraries Chromium needs, and nothing else: every crawl job downloads
+# this image, about 15,000 times a month.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl vim dnsutils ca-certificates gnupg make iputils-ping \
+    curl ca-certificates \
     libglib2.0-0 libnss3 libnspr4 libdbus-1-3 libatk1.0-0 \
     libatk-bridge2.0-0 libexpat1 libatspi2.0-0 libx11-6 \
     libxcomposite1 libxdamage1 libxext6 libxfixes3 libxrandr2 \
-    libgbm1 libdrm2 libxcb1 libxkbcommon0 libasound2 \
-    fonts-liberation libcurl4 xdg-utils \
-    && apt-get clean && rm -rf /var/lib/apt/lists/*  # Clean up
-
-# Install Playwright system dependencies
-RUN apt-get update && apt-get install -y \
-    libnss3 \
-    libatk1.0-0 \
-    libatk-bridge2.0-0 \
-    libcups2 \
-    libdrm2 \
-    libxkbcommon0 \
-    libxcomposite1 \
-    libxdamage1 \
-    libxfixes3 \
-    libxrandr2 \
-    libgbm1 \
-    libpango-1.0-0 \
-    libcairo2 \
-    libasound2 \
-    libatspi2.0-0 \
+    libgbm1 libdrm2 libxcb1 libxkbcommon0 libasound2 libcups2 \
+    libpango-1.0-0 libcairo2 fonts-liberation \
     && rm -rf /var/lib/apt/lists/*
 
 # Dependencies come before the source, so a commit that only changes code reuses
@@ -40,8 +22,9 @@ COPY requirements.txt .
 # black is not only a dev tool: sportscanner/analytics/consecutive.py imports it.
 RUN uv pip install --system --no-cache --compile-bytecode -r requirements.txt black
 
-# Install Playwright browsers
-RUN playwright install --with-deps chromium && rm -rf /var/lib/apt/lists/*
+# Only the headless build of Chromium. Playwright 1.49 launches this one for
+# headless=True, so the full browser was never used.
+RUN playwright install --only-shell chromium
 
 # Set the timezone to Europe/London
 ENV TZ=Europe/London
