@@ -41,39 +41,80 @@ def unsubscribe_url(alert_id: str) -> str:
 # to scale, then plain rows. Mail apps strip web fonts, SVG and most CSS, so this
 # is tables, inline styles and system fonts. The court is a transparent PNG with
 # no text in it; the email still reads with images off.
+#
+# Type is one scale: SMALL for notes, TEXT for nearly everything, LEAD for the
+# place, TITLE for headlines, and TIME for the start time of a single court.
+#
+# Dark mode, three ways, because mail apps differ:
+# - Apple Mail and others that follow the system: the media query below.
+# - Outlook recolours the email itself and marks it: the data-ogsc/ogsb rules.
+# - Gmail ignores both and flips colours. It leaves gradients alone, so the poster
+#   is a one-colour gradient, and `_white` keeps white text white by blending.
+SMALL, TEXT, LEAD, TITLE, TIME = 14, 16, 20, 28, 48
 BLUE = "#2563EB"
 FONT = "font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif"
 COURT_ART = ("badminton", "squash", "pickleball", "padel", "tennis")
+
+DEEP_BLUE = "#1E46B4"  # the poster in dark mode
+BUTTON_INK = "#1E3A8A"  # dark enough to stay readable when Gmail flips it
 
 _STYLE = """
 :root{color-scheme:light dark;supported-color-schemes:light dark}
 body{margin:0;padding:0;-webkit-text-size-adjust:100%}
 a{text-decoration:none}
-@media (max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}.time{font-size:88px!important}.head{font-size:38px!important}}
-@media (prefers-color-scheme:dark){.page{background:#0A0C10!important}.ink{color:#F2F4F7!important}.mut{color:#A3ACBA!important}.rule{border-color:#2A303A!important}.book{background:#1B2A4A!important;color:#A9C5FF!important}.more{color:#A9C5FF!important}}
-"""
+u + .body .blend-a{background:#000;mix-blend-mode:screen}
+u + .body .blend-b{background:#000;mix-blend-mode:difference}
+@media (max-width:480px){.pad{padding-left:24px!important;padding-right:24px!important}}
+@media (prefers-color-scheme:dark){.page{background:#0A0C10!important}.poster{background:DEEP!important}.ink{color:#F2F4F7!important}.mut{color:#A3ACBA!important}.rule{border-color:#2A303A!important}.book{background:#1B2A4A!important;color:#A9C5FF!important}.more{color:#A9C5FF!important}.solid{color:DEEP!important}}
+""".replace("DEEP", DEEP_BLUE)
+# Kept apart: Gmail drops a whole style block when it meets a selector it dislikes.
+_STYLE_OUTLOOK = """
+[data-ogsb] .page{background:#0A0C10!important}
+[data-ogsb] .poster{background:DEEP!important}
+[data-ogsc] .white{color:#FFFFFF!important}
+[data-ogsc] .ink{color:#F2F4F7!important}
+[data-ogsc] .mut{color:#A3ACBA!important}
+[data-ogsc] .more{color:#A9C5FF!important}
+[data-ogsb] .book{background:#1B2A4A!important}
+[data-ogsc] .book{color:#A9C5FF!important}
+[data-ogsb] .solid{background:#FFFFFF!important}
+[data-ogsc] .solid{color:DEEP!important}
+""".replace("DEEP", DEEP_BLUE)
 
 
 def _asset(name: str) -> str:
     return f"{settings.WEBSITE_URL}/email/{name}.png"
 
 
+def _white(html: str) -> str:
+    """White text on the poster, protected from Gmail's colour flipping."""
+    return f'<div class="blend-a"><div class="blend-b">{html}</div></div>'
+
+
 def _pill(label: str, url: str, solid: bool = True) -> str:
     """A button on the blue poster."""
-    look = f"background:#FFFFFF;color:{BLUE};border:1px solid #FFFFFF" if solid else (
-        "background:transparent;color:#FFFFFF;border:1px solid #A9C5FF"
+    look = f"background:#FFFFFF;color:{BUTTON_INK};border:1px solid #FFFFFF" if solid else (
+        "color:#FFFFFF;border:1px solid #A9C5FF"
     )
     return (
-        f'<a href="{escape(url)}" style="display:inline-block;{look};border-radius:999px;'
-        f'padding:14px 24px;font-size:17px;line-height:20px;{FONT};margin:0 8px 10px 0">{escape(label)}</a>'
+        f'<a class="{"solid" if solid else "white"}" href="{escape(url)}" style="display:inline-block;{look};'
+        f'border-radius:999px;padding:11px 20px;font-size:{TEXT}px;line-height:20px;white-space:nowrap">{escape(label)}</a>'
     )
 
 
-def _line(text: str, size: int, gap: int = 0, css: str = "", name: str = "") -> str:
+def _line(text: str, size: int = TEXT, gap: int = 0, css: str = "") -> str:
     return (
-        f'<p class="{name}" style="margin:0;padding:{gap}px 0 0;font-size:{size}px;line-height:1.3;'
-        f'{css}">{escape(text)}</p>'
+        f'<p class="white" style="margin:0;padding:{gap}px 0 0;font-size:{size}px;line-height:1.4;'
+        f'color:#FFFFFF;{css}">{escape(text)}</p>'
     )
+
+
+def _title(text: str) -> str:
+    return _line(text, TITLE, css="line-height:1.2;letter-spacing:-0.025em")
+
+
+def _poster(lines: str, action: str = "") -> str:
+    return _white(lines) + (f'<div style="padding-top:22px">{action}</div>' if action else "")
 
 
 def _page(preview: str, poster: str, body: str, footer: str, sport: Optional[str] = None) -> str:
@@ -84,26 +125,26 @@ def _page(preview: str, poster: str, body: str, footer: str, sport: Optional[str
             f'<tr><td style="font-size:0;line-height:0"><img src="{escape(_asset(f"court-{sport}"))}" '
             'width="560" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>'
         )
-    rows = f'<tr><td class="pad" style="padding:10px 36px 0">{body}</td></tr>' if body else ""
+    rows = f'<tr><td class="pad" style="padding:4px 32px 0">{body}</td></tr>' if body else ""
     return (
         '<!doctype html><html lang="en-GB"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
-        f"<style>{_STYLE}</style></head>"
-        f'<body class="page" style="margin:0;padding:0;background:#FFFFFF;{FONT}">'
+        f"<style>{_STYLE}</style><style>{_STYLE_OUTLOOK}</style></head>"
+        f'<body class="body page" style="margin:0;padding:0;background:#FFFFFF;{FONT}">'
         f'<div style="display:none;max-height:0;overflow:hidden">{escape(preview)}{"&#847;&zwnj;&nbsp;" * 60}</div>'
-        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">'
+        '<table class="page" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#FFFFFF"><tr><td align="center">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
         'style="max-width:560px;text-align:left">'
-        f'<tr><td bgcolor="{BLUE}" style="background:{BLUE};color:#FFFFFF">'
+        f'<tr><td class="poster" bgcolor="{BLUE}" style="background:{BLUE} linear-gradient({BLUE},{BLUE});color:#FFFFFF">'
         '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
-        '<tr><td class="pad" style="padding:26px 36px 0;color:#FFFFFF;font-size:16px;line-height:24px">'
-        f'<img src="{escape(_asset("mark"))}" width="24" height="26" alt="" '
-        'style="vertical-align:-7px;margin-right:9px;border:0">Sportscanner</td></tr>'
-        f'<tr><td class="pad" style="padding:42px 36px 26px;color:#FFFFFF">{poster}</td></tr>{art}'
+        '<tr><td class="pad" style="padding:22px 32px 0"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+        f'<td width="33" style="line-height:0"><img src="{escape(_asset("mark"))}" width="24" height="26" alt="" '
+        f'style="display:block;border:0"></td><td>{_white(_line("Sportscanner", css="line-height:22px"))}</td></tr></table></td></tr>'
+        f'<tr><td class="pad" style="padding:30px 32px 18px">{poster}</td></tr>{art}'
         "</table></td></tr>"
         f"{rows}"
-        f'<tr><td class="pad mut" style="padding:26px 36px 44px;font-size:14px;line-height:1.6;color:#59616E">{footer}</td></tr>'
+        f'<tr><td class="pad mut" style="padding:24px 32px 40px;font-size:{SMALL}px;line-height:1.55;color:#59616E">{footer}</td></tr>'
         "</table></td></tr></table></body></html>"
     )
 
@@ -131,12 +172,11 @@ def span_label(start, end) -> str:
 
 
 def price_label(price: str) -> str:
-    """£18.0 and 18.0 both read £18; £12.8 reads £12.80."""
+    """Prices always show pence, as on the website: £18.0 reads £18.00."""
     try:
-        amount = float(price.lstrip("£"))
+        return f"£{float(price.lstrip('£')):.2f}"
     except ValueError:
         return price
-    return f"£{amount:.0f}" if amount == int(amount) else f"£{amount:.2f}"
 
 
 def _details(court: dict) -> List[str]:
@@ -163,9 +203,10 @@ def confirm_email(alert_id: str, label: str) -> Email:
         subject="Turn on your court alert",
         html=_page(
             f"One tap and we start watching {label}.",
-            _line("Shall we keep watch?", 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
-            + _line(f"We'll email you when a court opens for {label}.", 19, 16)
-            + f'<div style="padding-top:28px">{_pill("Turn on the alert", url)}</div>',
+            _poster(
+                _title("Shall we keep watch?") + _line(f"We'll email you when a court opens for {label}.", gap=8),
+                _pill("Turn on the alert", url),
+            ),
             "",
             "Didn't ask for this? Ignore it and you won't hear from us again.",
             sport,
@@ -176,13 +217,13 @@ def confirm_email(alert_id: str, label: str) -> Email:
 
 def _court_poster(court: dict, sport: str, url: str) -> str:
     """One court: the time is the headline."""
-    return (
-        _line(f"A {sport} court just opened", 19)
-        + _line(clock_label(court["start"]), 112, 14, "line-height:1;letter-spacing:-0.055em", "time")
-        + _line(full_day(court["date"]), 24, 14, "letter-spacing:-0.015em")
-        + _line(court["venue"], 24, 2, "letter-spacing:-0.015em")
-        + _line(", ".join([span_label(court["start"], court["end"]), *_details(court)]), 17, 10, "color:#DCE8FF")
-        + f'<div style="padding-top:28px">{_pill("Book this court", url)}</div>'
+    return _poster(
+        _line(f"A {sport} court just opened")
+        + _line(clock_label(court["start"]), TIME, 6, "line-height:1.1;letter-spacing:-0.04em")
+        + _line(full_day(court["date"]), LEAD, 8, "line-height:1.3;letter-spacing:-0.01em")
+        + _line(court["venue"], LEAD, 0, "line-height:1.3;letter-spacing:-0.01em")
+        + _line(", ".join([span_label(court["start"], court["end"]), *_details(court)]), gap=6),
+        _pill("Book this court", url),
     )
 
 
@@ -194,21 +235,21 @@ def _court_rows(courts: List[dict]) -> str:
         if court["date"] != day:
             day, rule = court["date"], ""
             out += (
-                f'<p class="ink" style="margin:0;padding:26px 0 4px;font-size:22px;line-height:1.3;'
-                f'letter-spacing:-0.015em;color:#0A0C10">{escape(full_day(day))}</p>'
+                f'<p class="ink" style="margin:0;padding:24px 0 0;font-size:{TEXT}px;line-height:24px;'
+                f'font-weight:600;color:#0A0C10">{escape(full_day(day))}</p>'
             )
-        cell = f'class="rule" style="{rule}padding:16px 0;vertical-align:top;'
+        cell = f'class="rule" style="{rule}padding:14px 0;vertical-align:top;'
         out += (
             '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
-            f'<td width="88" {cell}"><span class="ink" style="font-size:20px;line-height:24px;color:#0A0C10">'
-            f'{escape(clock_label(court["start"]))}</span><br><span class="mut" style="font-size:15px;line-height:22px;color:#59616E">'
+            f'<td width="88" {cell}"><span class="ink" style="font-size:{TEXT}px;line-height:24px;color:#0A0C10">'
+            f'{escape(clock_label(court["start"]))}</span><br><span class="mut" style="font-size:{SMALL}px;line-height:20px;color:#59616E">'
             f'to {escape(clock_label(court["end"]))}</span></td>'
-            f'<td {cell}padding-right:12px"><span class="ink" style="display:block;font-size:17px;line-height:24px;color:#0A0C10">'
-            f'{escape(court["venue"])}</span><span class="mut" style="display:block;font-size:15px;line-height:22px;color:#59616E">'
+            f'<td {cell}padding-right:12px"><span class="ink" style="display:block;font-size:{TEXT}px;line-height:24px;color:#0A0C10">'
+            f'{escape(court["venue"])}</span><span class="mut" style="display:block;font-size:{SMALL}px;line-height:20px;color:#59616E">'
             f'{escape(", ".join(_details(court)))}</span></td>'
             f'<td width="76" align="right" {cell}"><a class="book" href="{escape(booking_url(court["delivery_id"]))}" '
-            f'style="display:inline-block;background:#EFF6FF;color:#1D4ED8;border-radius:999px;padding:12px 18px;'
-            f'font-size:15px;line-height:20px">Book</a></td></tr></table>'
+            f'style="display:inline-block;background:#EFF6FF;color:{BUTTON_INK};border-radius:999px;padding:12px 16px;'
+            f'font-size:{SMALL}px;line-height:20px">Book</a></td></tr></table>'
         )
     return out
 
@@ -239,14 +280,11 @@ def courts_email(alert_id: str, label: str, sport: str, courts: List[dict], week
             else f"{sport.capitalize()}, {day_label(first['date'])}"
             + (f" to {day_label(courts[-1]['date'])}" if courts[-1]["date"] != first["date"] else "")
         )
-        poster = (
-            _line(heading, 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
-            + _line(intro, 19, 16)
-        )
+        poster = _poster(_title(heading) + _line(intro, gap=8))
         body = _court_rows(courts)
         if more:
             body += (
-                f'<p class="rule" style="margin:0;padding:18px 0 0;border-top:1px solid #E3E5E8;font-size:16px">'
+                f'<p class="rule" style="margin:0;padding:18px 0 0;border-top:1px solid #E3E5E8;font-size:{TEXT}px;line-height:24px">'
                 f'<a class="more" href="{escape(search)}" style="color:{BLUE}">See {more} more</a></p>'
             )
     return Email(
@@ -275,10 +313,12 @@ def followup_email(
         subject="Did you get the court?",
         html=_page(
             f"{venue}, {when}",
-            _line("Did you get the court?", 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
-            + _line(venue, 19, 16) + _line(when, 19)
-            + f'<div style="padding-top:28px">{_pill("Yes, booked it", link("booked"))}'
-            f'{_pill("No, it had gone", link("missed"), solid=False)}</div>',
+            _poster(
+                _title("Did you get the court?") + _line(venue, gap=8) + _line(when),
+                '<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>'
+                f'<td style="padding-right:8px">{_pill("Yes, booked it", link("booked"))}</td>'
+                f'<td>{_white(_pill("No, it had gone", link("missed"), solid=False))}</td></tr></table>',
+            ),
             "",
             "Your answer shows us how quickly courts go.<br><br>"
             + _footer(alert_id, label),
