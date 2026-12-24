@@ -20,7 +20,6 @@ class AdditionalRequestMetadata(BaseModel):
     provider_site_id: Optional[str] = None
     # Gladstone Go activity the request asks for; prices are looked up by it.
     provider_activity_id: Optional[str] = None
-    estimate_price: bool = True  # see UnifiedParserSchema
 
 
 class RequestDetailsWithMetadata(BaseModel):
@@ -71,9 +70,6 @@ class UnifiedParserSchema(BaseModel):
     # None means unknown/unverified, not "outdoor" - never defaulted to a
     # guess, and must not be excluded by an indoor/outdoor filter.
     indoor: Optional[bool] = None
-    # False keeps a missing price missing, shown as "See website", rather than
-    # letting fill_estimated_prices() guess one. Not stored.
-    estimate_price: bool = True
 
     @field_validator("price")
     @classmethod

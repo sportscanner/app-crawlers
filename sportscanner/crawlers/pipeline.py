@@ -4,7 +4,7 @@ import itertools
 import os
 import sys
 from datetime import date, datetime, timedelta
-from typing import Any, Callable, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from sportscanner.logger import logging
 from rich import print
@@ -249,13 +249,22 @@ def _parse_price(value: Optional[str]) -> Optional[float]:
         return None
 
 
+def _session_price(hourly: float, slot: UnifiedParserSchema) -> float:
+    """Price of this slot at an hourly rate, to the nearest 50p."""
+    start = slot.starting_time.hour * 60 + slot.starting_time.minute
+    end = slot.ending_time.hour * 60 + slot.ending_time.minute
+    minutes = (end - start) % 1440 or 60
+    return round(hourly * minutes / 60 * 2) / 2
+
+
 def fill_estimated_prices(
     slots: List[UnifiedParserSchema],
+    nearby_hourly: Optional[Dict[str, float]] = None,
 ) -> List[UnifiedParserSchema]:
     """Fills blank / "N/A" prices with an estimated figure derived from known
-    prices for the same venue (composite_key), falling back to the same sport's
-    median, then a per-sport default. Estimates are prefixed with "~". Slots with
-    estimate_price=False are left without a price."""
+    prices for the same venue (composite_key), then venues near it
+    (`nearby_hourly`, see price_estimates.py), then the same sport's median, then
+    a per-sport default. Estimates are prefixed with "~"."""
     known_by_venue: dict = {}
     known_by_sport: dict = {}
     for slot in slots:
@@ -277,10 +286,12 @@ def fill_estimated_prices(
 
     filled = 0
     for slot in slots:
-        if _parse_price(slot.price) is not None or not slot.estimate_price:
+        if _parse_price(slot.price) is not None:
             continue
         if slot.composite_key in median_by_venue:
             estimate = median_by_venue[slot.composite_key]
+        elif nearby_hourly and slot.composite_key in nearby_hourly:
+            estimate = _session_price(nearby_hourly[slot.composite_key], slot)
         elif slot.category in median_by_sport:
             estimate = median_by_sport[slot.category]
         else:

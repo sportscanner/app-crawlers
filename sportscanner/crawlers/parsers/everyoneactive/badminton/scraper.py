@@ -187,7 +187,6 @@ class EveryoneActiveBadmintonRequestStrategy(AbstractRequestStrategy):
                 category="Badminton",
                 # Availability carries no pricing, and prices differ by centre.
                 price="N/A",
-                estimate_price=False,
             )
         ]
 

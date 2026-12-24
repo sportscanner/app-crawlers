@@ -113,7 +113,6 @@ class EveryoneActiveResponseParserStrategy(AbstractResponseParserStrategy):
                     # The response covers several days, so not the request's date.
                     date=slotAvailability.slot_date,
                     price=raw_response.requestMetadata.metadata.price,
-                    estimate_price=raw_response.requestMetadata.metadata.estimate_price,
                     spaces=slotAvailability.available_slots,
                     composite_key=raw_response.requestMetadata.metadata.sportsCentre.composite_key,
                     last_refreshed=raw_response.requestMetadata.metadata.last_refreshed,

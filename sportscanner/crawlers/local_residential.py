@@ -160,6 +160,7 @@ from sportscanner.crawlers.pipeline import (
     flatten_responses,
     record_slot_history,
 )
+from sportscanner.crawlers.price_estimates import nearby_hourly_prices
 
 from sportscanner.storage.postgres.database import (
     delete_past_slots,
@@ -796,7 +797,9 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         slots_by_sport.setdefault(sport, []).extend(result)
 
     def write(sport: str) -> None:
-        slots = fill_estimated_prices(flatten_responses([slots_by_sport[sport]]))
+        slots = flatten_responses([slots_by_sport[sport]])
+        unpriced = {slot.composite_key for slot in slots if slot.price in ("", "N/A")}
+        slots = fill_estimated_prices(slots, nearby_hourly_prices(sport, unpriced))
         _write_sport(sport, slots, run_started, args.dry_run)
 
     # Each sport has its own table, so they can be written side by side. Never more

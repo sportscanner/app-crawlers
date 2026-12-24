@@ -68,10 +68,6 @@ def _inline_refs(schema: dict[str, Any]) -> dict[str, Any]:
     return walk(schema)
 
 
-def _known_price(price):
-    return None if price == "N/A" else price
-
-
 def compact_search_results(results: list[dict[str, Any]], ref_prefix: Optional[str] = None) -> dict[str, Any]:
     """Trim search output to what an LLM needs to answer well.
 
@@ -87,13 +83,13 @@ def compact_search_results(results: list[dict[str, Any]], ref_prefix: Optional[s
                 "operator": item.get("organization"),
                 "address": item.get("address"),
                 "distance_miles": item.get("distance"),
-                "price_from_gbp": _known_price(item.get("price")),
+                "price_from_gbp": item.get("price"),
                 "open_slots": len(slots),
                 "slots": [
                     {
                         "start": s.get("startingTime"),
                         "end": s.get("endingTime"),
-                        "price_gbp": _known_price(s.get("price")),
+                        "price_gbp": s.get("price"),
                         "booking_url": s.get("bookingUrl"),
                     }
                     for s in slots[:MAX_SLOTS_PER_VENUE]
