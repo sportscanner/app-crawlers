@@ -378,3 +378,20 @@ def test_week_lists_open_courts_at_someones_usual_times(world):
     assert saturday == {"date": "2030-01-12", "total": 0, "courts": []}
     assert world.client.get(url + "2m").json()[0]["courts"][0]["price"] == 12.7
     assert world.client.get(url + "8e").status_code == 422
+
+
+def test_week_keeps_a_place_for_a_court_after_work(world, monkeypatch):
+    monkeypatch.setattr(courts, "VENUES_PER_DAY", 1)
+    url = "/courts/week/badminton?latitude=51.517&longitude=-0.072&radius=15&times=2e"
+    with db.engine.begin() as conn:
+        conn.execute(text("UPDATE public.sportsvenue SET latitude = 51.6 WHERE composite_key = 'bbbbbbbb'"))
+    names = lambda query="": [c["venue_name"] for c in world.client.get(url + query).json()[0]["courts"]]
+    world.slot(1, start="17:00", end="18:00")
+    assert names() == ["Near Centre"]
+    world.slot(1, start="17:00", end="18:00", key="bbbbbbbb")
+    assert names() == ["Near Centre"]  # the further one is no later
+    world.slot(1, start="18:00", end="19:00", key="bbbbbbbb")
+    assert names() == ["Far Centre"]
+    assert names("&favourites=aaaaaaaa") == ["Near Centre", "Far Centre"]  # never at a favourite's expense
+    world.slot(1, start="19:00", end="20:00")
+    assert names() == ["Near Centre"]  # the nearest is open late itself

@@ -5,7 +5,7 @@ sport and day. Cached: the crawl changes these every 15 minutes at most.
 """
 
 import json
-from datetime import timedelta
+from datetime import time, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Path, Query
@@ -137,6 +137,9 @@ _PARTS = {"m": ("06:00", "12:00"), "a": ("12:00", "17:00"), "e": ("17:00", "23:3
 VENUES_PER_DAY = 3
 # Favourites may take a day past three venues, up to this many.
 FAVOURITES_PER_DAY = 6
+# "Evening" starts at 17:00, which is too early for many people coming from work.
+# When none of a day's venues goes past this, one place goes to the nearest that does.
+AFTER_WORK = time(18, 0)
 
 
 def _load_week(
@@ -174,23 +177,41 @@ def _load_week(
             ), ranked AS (
                 SELECT *, count(*) OVER (PARTITION BY date) AS total,
                        array_agg(to_char(starting_time, 'HH24:MI')) OVER (PARTITION BY date, composite_key) AS starts,
+                       max(starting_time) OVER (PARTITION BY date, composite_key) AS latest,
                        row_number() OVER (PARTITION BY date, composite_key ORDER BY starts_at) AS nth
                 FROM slots
             ), firsts AS (
                 SELECT *, row_number() OVER (
-                         PARTITION BY date ORDER BY favourite DESC, miles, composite_key) AS venue_rank
+                         PARTITION BY date ORDER BY favourite DESC, miles, composite_key) AS venue_rank,
+                       row_number() OVER (
+                         PARTITION BY date, latest >= :after_work
+                         ORDER BY favourite DESC, miles, composite_key) AS late_rank
                 FROM ranked WHERE nth = 1
             )
             SELECT * FROM firsts
             WHERE venue_rank <= :venues OR (favourite AND venue_rank <= :favourite_venues)
+               OR (latest >= :after_work AND late_rank = 1)
             ORDER BY date, venue_rank
         """), {
             "sport": sport, "lat": latitude, "lon": longitude, "radius": radius, "now": now,
             "days": DAYS - 1, "games": list(GAMES_ORGANISATIONS), "windows": json.dumps(windows),
             "venues": VENUES_PER_DAY, "favourites": favourites, "favourite_venues": FAVOURITES_PER_DAY,
+            "after_work": AFTER_WORK,
         }).mappings().all()
-    found = {}
+    by_day = {}
     for row in rows:
+        by_day.setdefault(row["date"], []).append(row)
+    # A venue ranked past the limit is only here as the day's first late one. It
+    # is needed if every closer venue finishes early, and then takes the last place.
+    shown = []
+    for day_rows in by_day.values():
+        late = [r for r in day_rows if r["venue_rank"] > (FAVOURITES_PER_DAY if r["favourite"] else VENUES_PER_DAY)]
+        near = [r for r in day_rows if r not in late]
+        if late and not near[-1]["favourite"]:
+            near.pop()
+        shown += near + late
+    found = {}
+    for row in shown:
         day = found.setdefault(row["date"], {"total": row["total"], "courts": []})
         day["courts"].append({
             "composite_key": row["composite_key"], "venue_name": row["venue_name"],
@@ -226,7 +247,7 @@ def week_summary(
     their days, how many times are open, and the venues to look at first:
     favourites, then the nearest."""
     first = sorted(set((favourites or "").split(",")) - {""})
-    key = f"courts_week:v2:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}:{','.join(first)}"
+    key = f"courts_week:v3:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}:{','.join(first)}"
     return get_or_load_json(
         key,
         lambda: _load_week(sport.value, round(latitude, 2), round(longitude, 2), radius, times, first),
