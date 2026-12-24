@@ -32,11 +32,18 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
       - name: Login to GitHub Container Registry
-        run: docker login ghcr.io -u ${{ github.actor }} -p ${{ secrets.GITHUB_TOKEN }}
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      # Reuses the layers of the last released image. The cache metadata travels
+      # inside the image (inline), so there is no separate cache to upload or expire.
       - name: Build & Push the image
+        env:
+          IMAGE: ghcr.io/sportscanner/app-crawlers
         run: |
-          make build-docker-image
-          make push-image-to-repository
+          docker buildx build --platform linux/amd64 --provenance=false --push \
+            --cache-from "type=registry,ref=$IMAGE:latest" \
+            --cache-to type=inline \
+            --tag "$IMAGE:latest" \
+            --tag "$IMAGE:${GITHUB_SHA::7}" .
 
   deploy-to-cloud:
     needs: push-to-registry

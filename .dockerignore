@@ -29,3 +29,6 @@ secrets.toml
 !.env.vault
 *.db
 datasets
+
+# Not needed at runtime. .git also holds the CI checkout token.
+.git
