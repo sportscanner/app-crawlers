@@ -134,7 +134,7 @@ def test_open_court_is_announced_once_and_again_after_it_refills(world):
     assert world.run() == []
     world.slot(1)
     [email] = world.run()
-    assert email["subject"] == "Tue 8 Jan, 19:00: badminton at Near Centre"
+    assert email["subject"] == "Tue 8 Jan, 7pm: badminton at Near Centre"
     assert "£12.70" in email["text"] and "0.2 miles" in email["text"]
     assert email["stop"].startswith("https://api.sportscanner.co.uk/alerts/unsubscribe/")
     assert world.run() == []
@@ -212,7 +212,8 @@ def test_weekly_round_up_goes_out_once_on_sunday(world):
     world.at(sunday)
     world.slot(1)
     [email] = world.run()
-    assert email["subject"] == "Open badminton courts for your week"
+    assert email["subject"] == "Your week of badminton"
+    assert "1 open court at" in email["html"] and "just opened" not in email["html"]
     assert world.run() == []
 
 

@@ -37,32 +37,119 @@ def unsubscribe_url(alert_id: str) -> str:
     return _api(f"/alerts/unsubscribe/{sign('manage', alert_id)}")
 
 
-def _button(label: str, url: str, solid: bool = True) -> str:
-    look = "background:#2563EB;color:#ffffff" if solid else "background:#EFF6FF;color:#1D4ED8"
+# One look for every alert email: a blue poster with the sport's own court drawn
+# to scale, then plain rows. Mail apps strip web fonts, SVG and most CSS, so this
+# is tables, inline styles and system fonts. The court is a transparent PNG with
+# no text in it; the email still reads with images off.
+BLUE = "#2563EB"
+FONT = "font-family:Inter,'Helvetica Neue',Helvetica,Arial,sans-serif"
+COURT_ART = ("badminton", "squash", "pickleball", "padel", "tennis")
+
+_STYLE = """
+:root{color-scheme:light dark;supported-color-schemes:light dark}
+body{margin:0;padding:0;-webkit-text-size-adjust:100%}
+a{text-decoration:none}
+@media (max-width:480px){.pad{padding-left:22px!important;padding-right:22px!important}.time{font-size:88px!important}.head{font-size:38px!important}}
+@media (prefers-color-scheme:dark){.page{background:#0A0C10!important}.ink{color:#F2F4F7!important}.mut{color:#A3ACBA!important}.rule{border-color:#2A303A!important}.book{background:#1B2A4A!important;color:#A9C5FF!important}.more{color:#A9C5FF!important}}
+"""
+
+
+def _asset(name: str) -> str:
+    return f"{settings.WEBSITE_URL}/email/{name}.png"
+
+
+def _pill(label: str, url: str, solid: bool = True) -> str:
+    """A button on the blue poster."""
+    look = f"background:#FFFFFF;color:{BLUE};border:1px solid #FFFFFF" if solid else (
+        "background:transparent;color:#FFFFFF;border:1px solid #A9C5FF"
+    )
     return (
-        f'<a href="{escape(url)}" style="display:inline-block;padding:11px 18px;border-radius:999px;'
-        f'{look};text-decoration:none;font-size:15px">{escape(label)}</a>'
+        f'<a href="{escape(url)}" style="display:inline-block;{look};border-radius:999px;'
+        f'padding:14px 24px;font-size:17px;line-height:20px;{FONT};margin:0 8px 10px 0">{escape(label)}</a>'
     )
 
 
-def _page(heading: str, body: str, footer: str) -> str:
+def _line(text: str, size: int, gap: int = 0, css: str = "", name: str = "") -> str:
     return (
-        '<!doctype html><html lang="en-GB"><body style="margin:0;background:#F7F9FC;'
-        'font-family:Inter,Arial,sans-serif;color:#0A0C10">'
-        '<div style="max-width:520px;margin:0 auto;padding:28px 18px">'
-        '<p style="margin:0 0 18px;font-size:15px;color:#2563EB">Sportscanner</p>'
-        f'<h1 style="margin:0 0 16px;font-size:23px;font-weight:500;line-height:1.25">{escape(heading)}</h1>'
-        f'{body}<p style="margin:28px 0 0;font-size:13px;line-height:1.6;color:#5B6675">{footer}</p>'
-        "</div></body></html>"
+        f'<p class="{name}" style="margin:0;padding:{gap}px 0 0;font-size:{size}px;line-height:1.3;'
+        f'{css}">{escape(text)}</p>'
+    )
+
+
+def _page(preview: str, poster: str, body: str, footer: str, sport: Optional[str] = None) -> str:
+    """`preview` is the grey text an inbox shows after the subject."""
+    art = ""
+    if sport in COURT_ART:
+        art = (
+            f'<tr><td style="font-size:0;line-height:0"><img src="{escape(_asset(f"court-{sport}"))}" '
+            'width="560" alt="" style="display:block;width:100%;height:auto;border:0"></td></tr>'
+        )
+    rows = f'<tr><td class="pad" style="padding:10px 36px 0">{body}</td></tr>' if body else ""
+    return (
+        '<!doctype html><html lang="en-GB"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width,initial-scale=1">'
+        '<meta name="color-scheme" content="light dark"><meta name="supported-color-schemes" content="light dark">'
+        f"<style>{_STYLE}</style></head>"
+        f'<body class="page" style="margin:0;padding:0;background:#FFFFFF;{FONT}">'
+        f'<div style="display:none;max-height:0;overflow:hidden">{escape(preview)}{"&#847;&zwnj;&nbsp;" * 60}</div>'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+        'style="max-width:560px;text-align:left">'
+        f'<tr><td bgcolor="{BLUE}" style="background:{BLUE};color:#FFFFFF">'
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
+        '<tr><td class="pad" style="padding:26px 36px 0;color:#FFFFFF;font-size:16px;line-height:24px">'
+        f'<img src="{escape(_asset("mark"))}" width="24" height="26" alt="" '
+        'style="vertical-align:-7px;margin-right:9px;border:0">Sportscanner</td></tr>'
+        f'<tr><td class="pad" style="padding:42px 36px 26px;color:#FFFFFF">{poster}</td></tr>{art}'
+        "</table></td></tr>"
+        f"{rows}"
+        f'<tr><td class="pad mut" style="padding:26px 36px 44px;font-size:14px;line-height:1.6;color:#59616E">{footer}</td></tr>'
+        "</table></td></tr></table></body></html>"
     )
 
 
 def _footer(alert_id: str, label: str) -> str:
     return (
-        f"You asked for {escape(label)}. "
-        f'<a href="{escape(manage_url(alert_id))}" style="color:#5B6675">Change or stop this alert</a>. '
-        "Courts are booked on the venue's own site and can go quickly."
+        f"You asked us to watch {escape(label)}. "
+        f'<a class="mut" href="{escape(manage_url(alert_id))}" style="color:#59616E;text-decoration:underline">'
+        "Change or stop this alert</a>"
     )
+
+
+def clock_label(value) -> str:
+    """7pm, 6:20pm. The way people say it."""
+    minutes = f":{value.minute:02d}" if value.minute else ""
+    return f"{value.hour % 12 or 12}{minutes}{'am' if value.hour < 12 else 'pm'}"
+
+
+def span_label(start, end) -> str:
+    """7 to 7:40pm, but 11am to 12pm."""
+    first = clock_label(start)
+    if (start.hour < 12) == (end.hour < 12):
+        first = first[:-2]
+    return f"{first} to {clock_label(end)}"
+
+
+def price_label(price: str) -> str:
+    """£18.0 and 18.0 both read £18; £12.8 reads £12.80."""
+    try:
+        amount = float(price.lstrip("£"))
+    except ValueError:
+        return price
+    return f"£{amount:.0f}" if amount == int(amount) else f"£{amount:.2f}"
+
+
+def _details(court: dict) -> List[str]:
+    out = []
+    if court["distance"] is not None:
+        out.append(f"{court['distance']:.1f} miles")
+    if court["price"]:
+        out.append(price_label(court["price"]))
+    return out
+
+
+def full_day(value) -> str:
+    return f"{value:%A} {value.day} {value:%B}"
 
 
 def day_label(value) -> str:
@@ -71,59 +158,113 @@ def day_label(value) -> str:
 
 def confirm_email(alert_id: str, label: str) -> Email:
     url = manage_url(alert_id, "confirm")
+    sport = label.split(" ", 1)[0]
     return Email(
-        subject="Confirm your court alert",
+        subject="Turn on your court alert",
         html=_page(
-            "Turn on your court alert",
-            f'<p style="font-size:16px;line-height:1.55">We will email you when a court opens for {escape(label)}.</p>'
-            f'<p>{_button("Turn on alert", url)}</p>',
-            "If you did not ask for this, ignore this email and nothing will be sent.",
+            f"One tap and we start watching {label}.",
+            _line("Shall we keep watch?", 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
+            + _line(f"We'll email you when a court opens for {label}.", 19, 16)
+            + f'<div style="padding-top:28px">{_pill("Turn on the alert", url)}</div>',
+            "",
+            "Didn't ask for this? Ignore it and you won't hear from us again.",
+            sport,
         ),
-        text=f"Turn on your court alert for {label}:\n{url}\n\nIf you did not ask for this, ignore this email.",
+        text=f"Turn on your court alert for {label}:\n{url}\n\nDidn't ask for this? Ignore it and you won't hear from us again.",
     )
+
+
+def _court_poster(court: dict, sport: str, url: str) -> str:
+    """One court: the time is the headline."""
+    return (
+        _line(f"A {sport} court just opened", 19)
+        + _line(clock_label(court["start"]), 112, 14, "line-height:1;letter-spacing:-0.055em", "time")
+        + _line(full_day(court["date"]), 24, 14, "letter-spacing:-0.015em")
+        + _line(court["venue"], 24, 2, "letter-spacing:-0.015em")
+        + _line(", ".join([span_label(court["start"], court["end"]), *_details(court)]), 17, 10, "color:#DCE8FF")
+        + f'<div style="padding-top:28px">{_pill("Book this court", url)}</div>'
+    )
+
+
+def _court_rows(courts: List[dict]) -> str:
+    """A timetable: days as headings, one line per court."""
+    out, day = "", None
+    for court in courts:
+        rule = "border-top:1px solid #E3E5E8;"
+        if court["date"] != day:
+            day, rule = court["date"], ""
+            out += (
+                f'<p class="ink" style="margin:0;padding:26px 0 4px;font-size:22px;line-height:1.3;'
+                f'letter-spacing:-0.015em;color:#0A0C10">{escape(full_day(day))}</p>'
+            )
+        cell = f'class="rule" style="{rule}padding:16px 0;vertical-align:top;'
+        out += (
+            '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td width="88" {cell}"><span class="ink" style="font-size:20px;line-height:24px;color:#0A0C10">'
+            f'{escape(clock_label(court["start"]))}</span><br><span class="mut" style="font-size:15px;line-height:22px;color:#59616E">'
+            f'to {escape(clock_label(court["end"]))}</span></td>'
+            f'<td {cell}padding-right:12px"><span class="ink" style="display:block;font-size:17px;line-height:24px;color:#0A0C10">'
+            f'{escape(court["venue"])}</span><span class="mut" style="display:block;font-size:15px;line-height:22px;color:#59616E">'
+            f'{escape(", ".join(_details(court)))}</span></td>'
+            f'<td width="76" align="right" {cell}"><a class="book" href="{escape(booking_url(court["delivery_id"]))}" '
+            f'style="display:inline-block;background:#EFF6FF;color:#1D4ED8;border-radius:999px;padding:12px 18px;'
+            f'font-size:15px;line-height:20px">Book</a></td></tr></table>'
+        )
+    return out
 
 
 def courts_email(alert_id: str, label: str, sport: str, courts: List[dict], weekly: bool, more: int) -> Email:
     """`courts` rows: delivery_id, venue, date, start, end, price, distance."""
-    first = courts[0]
-    when = f"{day_label(first['date'])}, {first['start']:%H:%M}"
-    if weekly:
-        subject = f"Open {sport} courts for your week"
-        heading = subject
-    elif len(courts) + more == 1:
-        subject = f"{when}: {sport} at {first['venue']}"
-        heading = "A court just opened"
-    else:
-        subject = f"{len(courts) + more} {sport} courts opened, from {when}"
-        heading = f"{len(courts) + more} courts just opened"
-    rows, lines = "", []
-    for court in courts:
-        details = [f"{court['start']:%H:%M} to {court['end']:%H:%M}"]
-        if court["distance"] is not None:
-            details.append(f"{court['distance']:.1f} miles")
-        if court["price"]:
-            details.append(court["price"])
-        url = booking_url(court["delivery_id"])
-        rows += (
-            '<div style="background:#ffffff;border:1px solid #E3E5E8;border-radius:14px;padding:15px;margin:0 0 10px">'
-            f'<p style="margin:0;font-size:16px">{escape(day_label(court["date"]))}, {escape(court["venue"])}</p>'
-            f'<p style="margin:4px 0 12px;font-size:14px;color:#5B6675">{escape(" · ".join(details))}</p>'
-            f'{_button("Book at the venue", url, solid=False)}</div>'
-        )
-        lines.append(f"{day_label(court['date'])}, {court['venue']}: {', '.join(details)}\n{url}")
+    courts = sorted(courts, key=lambda c: (c["date"], c["start"]))
+    first, total = courts[0], len(courts) + more
+    when = f"{day_label(first['date'])}, {clock_label(first['start'])}"
+    lines = [
+        f"{day_label(c['date'])}, {c['venue']}: {', '.join([span_label(c['start'], c['end']), *_details(c)])}\n"
+        f"{booking_url(c['delivery_id'])}" for c in courts
+    ]
+    search = f"{settings.WEBSITE_URL}/search/{sport}"
     if more:
-        rows += f'<p style="font-size:14px;color:#5B6675">And {more} more that match.</p>'
-        lines.append(f"And {more} more that match.")
-    stop = unsubscribe_url(alert_id)
+        lines.append(f"{more} more on Sportscanner:\n{search}")
+    if total == 1 and not weekly:
+        subject = f"{when}: {sport} at {first['venue']}"
+        preview = ", ".join([span_label(first["start"], first["end"]), *_details(first)])
+        poster, body = _court_poster(first, sport, booking_url(first["delivery_id"])), ""
+    else:
+        venues = list(dict.fromkeys(c["venue"] for c in courts))
+        subject = f"Your week of {sport}" if weekly else f"{total} {sport} courts opened, from {when}"
+        preview = f"{when} at {first['venue']}" + (f", then {venues[1]}" if len(venues) > 1 else "")
+        heading = f"Your week of {sport}" if weekly else f"{total} courts just opened"
+        intro = (
+            f"{total} open court{'' if total == 1 else 's'} at the times you play." if weekly
+            else f"{sport.capitalize()}, {day_label(first['date'])}"
+            + (f" to {day_label(courts[-1]['date'])}" if courts[-1]["date"] != first["date"] else "")
+        )
+        poster = (
+            _line(heading, 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
+            + _line(intro, 19, 16)
+        )
+        body = _court_rows(courts)
+        if more:
+            body += (
+                f'<p class="rule" style="margin:0;padding:18px 0 0;border-top:1px solid #E3E5E8;font-size:16px">'
+                f'<a class="more" href="{escape(search)}" style="color:{BLUE}">See {more} more</a></p>'
+            )
     return Email(
         subject=subject,
-        html=_page(heading, rows, _footer(alert_id, label)),
+        html=_page(
+            preview, poster, body,
+            "You book on the venue's own site. Courts that reopen go quickly, so this may already be taken.<br><br>"
+            + _footer(alert_id, label),
+            sport,
+        ),
         text="\n\n".join(lines) + f"\n\nChange or stop this alert: {manage_url(alert_id)}",
-        unsubscribe_url=stop,
+        unsubscribe_url=unsubscribe_url(alert_id),
     )
 
 
-def followup_email(alert_id: str, label: str, venue: str, when: str, delivery_id: str) -> Email:
+def followup_email(
+    alert_id: str, label: str, venue: str, when: str, delivery_id: str, sport: Optional[str] = None
+) -> Email:
     def link(outcome: str) -> str:
         fragment = urlencode({
             "t": sign("manage", alert_id), "a": outcome, "d": sign("go", delivery_id),
@@ -133,10 +274,15 @@ def followup_email(alert_id: str, label: str, venue: str, when: str, delivery_id
     return Email(
         subject="Did you get the court?",
         html=_page(
-            "Did you get the court?",
-            f'<p style="font-size:16px;line-height:1.55">{escape(venue)}, {escape(when)}.</p>'
-            f'<p>{_button("Yes, booked it", link("booked"))} &nbsp; {_button("No, it had gone", link("missed"), solid=False)}</p>',
-            _footer(alert_id, label),
+            f"{venue}, {when}",
+            _line("Did you get the court?", 46, css="line-height:1.05;letter-spacing:-0.035em", name="head")
+            + _line(venue, 19, 16) + _line(when, 19)
+            + f'<div style="padding-top:28px">{_pill("Yes, booked it", link("booked"))}'
+            f'{_pill("No, it had gone", link("missed"), solid=False)}</div>',
+            "",
+            "Your answer shows us how quickly courts go.<br><br>"
+            + _footer(alert_id, label),
+            sport,
         ),
         text=f"{venue}, {when}\n\nYes, booked it: {link('booked')}\nNo, it had gone: {link('missed')}",
         unsubscribe_url=unsubscribe_url(alert_id),

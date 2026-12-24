@@ -242,7 +242,7 @@ def _followups(session: Session, now: datetime) -> None:
         return
     rows = session.execute(text("""
         SELECT DISTINCT ON (d.alert_id) d.id, d.alert_id, d.date, d.starting_time,
-               a.email, a.label, v.venue_name
+               a.email, a.label, a.sport, v.venue_name
         FROM public.alert_delivery d
         JOIN public.court_alert a ON a.id = d.alert_id AND a.status = 'active'
         JOIN public.sportsvenue v ON v.composite_key = d.composite_key
@@ -257,7 +257,7 @@ def _followups(session: Session, now: datetime) -> None:
     for row in rows:
         email = emails.followup_email(
             row.alert_id, row.label, row.venue_name,
-            f"{emails.day_label(row.date)}, {row.starting_time:%H:%M}", row.id,
+            f"{emails.day_label(row.date)}, {emails.clock_label(row.starting_time)}", row.id, row.sport,
         )
         try:
             if deliver(session, row.email, row.alert_id, "followup", email, now):
