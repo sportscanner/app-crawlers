@@ -19,6 +19,7 @@ def build_availability_request(
     activity_id: str,
     category: str,
     price: str,
+    estimate_price: bool = True,
 ) -> RequestDetailsWithMetadata:
     """One availability request for a venue/date/activityId.
 
@@ -44,6 +45,7 @@ def build_availability_request(
             category=category,
             date=fetch_date,
             price=price,
+            estimate_price=estimate_price,
             booking_url=f"https://www.everyoneactive.com/centre/{sports_venue.slug}/",
             sportsCentre=sports_venue,
         ),

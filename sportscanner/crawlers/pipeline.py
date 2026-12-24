@@ -254,7 +254,8 @@ def fill_estimated_prices(
 ) -> List[UnifiedParserSchema]:
     """Fills blank / "N/A" prices with an estimated figure derived from known
     prices for the same venue (composite_key), falling back to the same sport's
-    median, then a per-sport default. Estimates are prefixed with "~"."""
+    median, then a per-sport default. Estimates are prefixed with "~". Slots with
+    estimate_price=False are left without a price."""
     known_by_venue: dict = {}
     known_by_sport: dict = {}
     for slot in slots:
@@ -276,7 +277,7 @@ def fill_estimated_prices(
 
     filled = 0
     for slot in slots:
-        if _parse_price(slot.price) is not None:
+        if _parse_price(slot.price) is not None or not slot.estimate_price:
             continue
         if slot.composite_key in median_by_venue:
             estimate = median_by_venue[slot.composite_key]

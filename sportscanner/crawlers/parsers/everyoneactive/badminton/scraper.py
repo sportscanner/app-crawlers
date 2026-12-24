@@ -185,7 +185,9 @@ class EveryoneActiveBadmintonRequestStrategy(AbstractRequestStrategy):
                 fetch_date=fetch_date,
                 activity_id=activity_id,
                 category="Badminton",
-                price="£18.0",
+                # Availability carries no pricing, and prices differ by centre.
+                price="N/A",
+                estimate_price=False,
             )
         ]
 

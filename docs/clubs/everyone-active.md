@@ -95,7 +95,9 @@ pricing, so slots are stamped with `price="N/A"`.
 
 ## Badminton Activity Identifiers
 
-The full table is in `badminton/scraper.py`. The original London venues:
+The full table is in `badminton/scraper.py`. Slots carry `price="N/A"` with
+`estimate_price=False`, so the site shows "See website": the availability response
+has no pricing and it differs by centre. The original London venues:
 
 | Venue | slug | activityId |
 |---|---|---|

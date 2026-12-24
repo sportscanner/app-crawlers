@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date, time
+from datetime import date, datetime, time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -8,6 +8,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     AdditionalRequestMetadata,
     RawResponseData,
     RequestDetailsWithMetadata,
+    UnifiedParserSchema,
 )
 from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
     BADMINTON_ACTIVITY_IDS,
@@ -25,6 +26,7 @@ from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
     SQUASH_ACTIVITY_IDS,
     EveryoneActiveSquashRequestStrategy,
 )
+from sportscanner.crawlers.pipeline import fill_estimated_prices
 from sportscanner.storage.postgres.tables import SportsVenue
 from sportscanner.storage.postgres.utils import generate_composite_key
 
@@ -67,6 +69,21 @@ def test_badminton_request_strategy_uses_mapped_activity_id():
     assert req.metadata.booking_url == (
         "https://www.everyoneactive.com/centre/alton-sports-centre/"
     )
+    assert req.metadata.price == "N/A"
+    assert req.metadata.estimate_price is False
+
+
+def test_badminton_price_is_never_guessed():
+    def slot(key, price, **extra):
+        return UnifiedParserSchema(
+            category="Badminton", starting_time=time(18), ending_time=time(19), date=date(2026, 12, 27),
+            price=price, spaces=1, composite_key=key, last_refreshed=datetime(2026, 12, 25), booking_url=None, **extra,
+        )
+
+    unknown, missing, priced = fill_estimated_prices(
+        [slot("a", "N/A", estimate_price=False), slot("b", "N/A"), slot("c", "£12.00")]
+    )
+    assert (unknown.price, missing.price, priced.price) == ("N/A", "~£12.00", "£12.00")
 
 
 def test_pickleball_request_strategy_uses_mapped_activity_id():
@@ -158,6 +175,7 @@ def test_pickleball_response_parsing_sets_category():
     assert rows[0].ending_time == time(13, 0)
     assert rows[0].spaces == 3
     assert rows[0].price == "N/A"
+    assert rows[0].estimate_price
     assert rows[0].composite_key == venue.composite_key
 
 
