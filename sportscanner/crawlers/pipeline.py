@@ -3,6 +3,7 @@ import asyncio
 import itertools
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
@@ -305,6 +306,14 @@ def fill_estimated_prices(
     return slots
 
 
+def crawl_tower_hamlets_badminton(dates: List[date]) -> List[UnifiedParserSchema]:
+    """Runs in its own thread: the browser login uses Playwright's sync API, which
+    cannot share a thread with the event loop the other providers run on."""
+    return asyncio.run(
+        SportscannerCrawlerBot(TowerHamletsBadmintonScraperCoroutines(dates))
+    )
+
+
 @timeit
 def badminton_scraping_pipeline():
     logging.warning(f"Running data refresh for environment: `{settings.ENV}`")
@@ -312,29 +321,29 @@ def badminton_scraping_pipeline():
     today = date.today()
     dates = [today + timedelta(days=i) for i in range(10)]
     logging.info(f"Finding slots for dates: {dates}")
-    responses_for_upsertion: List[UnifiedParserSchema] = asyncio.run(
-        SportscannerCrawlerBot(
-            BetterLeisureBadmintonScraperCoroutines(dates),
-            FlowOnlScraperCoroutines(dates, "badminton"),
-            ActiveLambethBadmintonScraperCoroutines(dates),
-            CitySportsBadmintonScraperCoroutines(dates),
-            *unless_skipped("everyoneactive", EveryoneActiveBadmintonScraperCoroutines, dates),
-            SouthwarkLeisureBadmintonScraperCoroutines(dates),
-            HaringeyCouncilBadmintonScraperCoroutines(dates),
-            UELSportsDockBadmintonScraperCoroutines(dates),
-            # Places Leisure runs as its own slower job (see
-            # places_leisure_scraping_pipeline below and
-            # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
-            # availability API needs ~1,500 paced requests for a 10 day window,
-            # which cannot fit this pipeline's 15 minute budget.
-            VisionRclBadmintonScraperCoroutines(dates),
-            *unless_skipped("mytimeactive", MytimeActiveBadmintonScraperCoroutines, dates),
-            GladstoneGoBadmintonScraperCoroutines(dates),
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        tower_hamlets = pool.submit(crawl_tower_hamlets_badminton, dates)
+        responses_for_upsertion: List[UnifiedParserSchema] = asyncio.run(
+            SportscannerCrawlerBot(
+                BetterLeisureBadmintonScraperCoroutines(dates),
+                FlowOnlScraperCoroutines(dates, "badminton"),
+                ActiveLambethBadmintonScraperCoroutines(dates),
+                CitySportsBadmintonScraperCoroutines(dates),
+                *unless_skipped("everyoneactive", EveryoneActiveBadmintonScraperCoroutines, dates),
+                SouthwarkLeisureBadmintonScraperCoroutines(dates),
+                HaringeyCouncilBadmintonScraperCoroutines(dates),
+                UELSportsDockBadmintonScraperCoroutines(dates),
+                # Places Leisure runs as its own slower job (see
+                # places_leisure_scraping_pipeline below and
+                # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
+                # availability API needs ~1,500 paced requests for a 10 day window,
+                # which cannot fit this pipeline's 15 minute budget.
+                VisionRclBadmintonScraperCoroutines(dates),
+                *unless_skipped("mytimeactive", MytimeActiveBadmintonScraperCoroutines, dates),
+                GladstoneGoBadmintonScraperCoroutines(dates),
+            )
         )
-    )
-    responses_for_reload: List[UnifiedParserSchema] = asyncio.run(
-        SportscannerCrawlerBot(TowerHamletsBadmintonScraperCoroutines(dates))
-    )
+        responses_for_reload: List[UnifiedParserSchema] = tower_hamlets.result()
 
     # Flatten nested list structure and remove empty or failed responses
     flattened_responses_for_upsertion: List[UnifiedParserSchema] = (
