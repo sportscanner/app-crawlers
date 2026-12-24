@@ -122,6 +122,10 @@ data, and rebuilt rows to re-upsert. That was a full round trip and object
 reconstruction on every pipeline run for no reason: the database can express
 "rows that exist but weren't just written" directly.
 
+Tower Hamlets uses `truncate_by_composite_key_and_reload` instead: one response covers
+months, so a slot missing on any date is really gone. It upserts the same way, then
+deletes the venue's rows that were not in the batch.
+
 ## Housekeeping: delete_past_slots
 
 Nothing else in the write path removes rows. Without an explicit deletion step, every
@@ -188,7 +192,7 @@ insights (`sportscanner/insights/`) compute occupancy and booking value from.
   stale availability as fresh. A realised slot only counts in insights if
   `last_seen` is within 90 minutes of `starts_at`.
 - Keyed on the natural slot identity `(sport, composite_key, date, starting_time,
-  ending_time)`, not `uid`, because Tower Hamlets' reload path assigns random uids.
+  ending_time)`, not `uid`, because Tower Hamlets' reload path used to assign random uids.
 - `max_spaces` is the most courts ever seen free for the slot; a venue's court
   count is the max of that over the window.
 - `spaces_unit` is `court` for court bookings and `place` for participant

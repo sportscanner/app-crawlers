@@ -199,7 +199,7 @@ class SlotHistory(SQLModel, table=True):
     This table freezes each slot's last observation *before* it started, which is
     what the market insights (occupancy, booking value, price history) read from.
     Keyed on the natural slot identity rather than `uid`, because Tower Hamlets'
-    truncate-and-reload path assigns a fresh random uid on every run.
+    truncate-and-reload path used to assign a fresh random uid on every run.
     """
 
     sport: str = Field(primary_key=True)
