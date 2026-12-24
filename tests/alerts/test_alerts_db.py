@@ -325,6 +325,28 @@ def test_shortlist_votes(world):
     assert world.client.get(f"/shortlists/{ref}").status_code == 404
 
 
+def test_one_person_has_one_vote_on_every_device(world):
+    world.slot(1)
+    court = {"sport": "badminton", "composite_key": "aaaaaaaa", "date": "2030-01-08", "start": "19:00", "end": "20:00"}
+    ref = world.client.post("/shortlists/", json={"courts": [court]}).json()["id"]
+    url = f"/shortlists/{ref}"
+    world.client.post(f"{url}/votes", json={"voter_id": "browser-1", "name": "Sam", "picks": []})
+    world.client.post(f"{url}/votes", json={"voter_id": "browser-2", "name": "Ali", "picks": [0]})
+
+    # Signing in moves the vote made in this browser.
+    signed_in = {"voter_id": "account-sam", "name": "Sam", "picks": [0], "replaces": "browser-1"}
+    result = world.client.post(f"{url}/votes", json=signed_in).json()
+    assert result["votes"] == 2 and result["none_suit"] == []
+    assert sorted(result["courts"][0]["voters"]) == ["Ali", "Sam"]
+
+    # Another device with the same account sees that vote; nobody else does.
+    assert world.client.get(url, headers={"X-Voter-Id": "account-sam"}).json()["mine"] == {"name": "Sam", "picks": [0]}
+    assert world.client.get(url, headers={"X-Voter-Id": "someone-new"}).json()["mine"] is None
+    anonymous = world.client.get(url)
+    assert anonymous.json()["mine"] is None
+    assert "browser-2" not in anonymous.text and "account-sam" not in anonymous.text
+
+
 def test_venue_and_area_summaries(world):
     world.slot(1)
     world.slot(1, start="20:00", end="21:00", price="~£9")
