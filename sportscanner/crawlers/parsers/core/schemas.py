@@ -1,6 +1,7 @@
+import re
 from typing import Any, Dict, List, Optional
 from datetime import date, datetime, time
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -69,3 +70,10 @@ class UnifiedParserSchema(BaseModel):
     # None means unknown/unverified, not "outdoor" - never defaulted to a
     # guess, and must not be excluded by an indoor/outdoor filter.
     indoor: Optional[bool] = None
+
+    @field_validator("price")
+    @classmethod
+    def _show_pence(cls, value: str) -> str:
+        """Booking sites send "18.0" or "18"; people should always see "£18.00"."""
+        amount = re.fullmatch(r"(~?£)(\d+(?:\.\d+)?)", value)
+        return f"{amount[1]}{float(amount[2]):.2f}" if amount else value

@@ -196,7 +196,7 @@ def test_response_parsing_maps_court_bookings():
     assert slots[0].starting_time == time(21, 0)
     assert slots[0].ending_time == time(22, 0)
     assert slots[0].date == date(2026, 12, 9)
-    assert slots[0].price == "£15.9"
+    assert slots[0].price == "£15.90"
     assert slots[0].spaces == 4
     # AvailablePlaces counts player places on the court booking, not courts.
     assert slots[0].spaces_unit == "place"
@@ -204,7 +204,7 @@ def test_response_parsing_maps_court_bookings():
     assert slots[0].booking_url.endswith("/Public/Bookings/")
     # Booked-out rows are still emitted so the frontend can show them.
     assert slots[1].spaces == 0
-    assert slots[1].price == "£11.6"
+    assert slots[1].price == "£11.60"
 
 
 def test_unpriced_row_does_not_discard_the_day():
@@ -217,7 +217,7 @@ def test_unpriced_row_does_not_discard_the_day():
     ]
     slots = LeisureHubResponseParserStrategy().parse(_raw(venue, rows))
     # A blank price is estimated later by fill_estimated_prices().
-    assert [slot.price for slot in slots] == ["£15.9", ""]
+    assert [slot.price for slot in slots] == ["£15.90", ""]
 
 
 def test_response_parsing_honours_a_tenant_activity_filter(monkeypatch):
