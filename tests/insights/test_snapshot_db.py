@@ -168,3 +168,88 @@ def test_snapshot_tracks_sell_out_timing_and_reopenings(monkeypatch):
     finally:
         outer.rollback()
         connection.close()
+
+
+def test_unchanged_slots_are_not_rewritten(monkeypatch):
+    """A repeat crawl writes nothing until a value changes, the heartbeat is due
+    or the slot is about to start."""
+    from sqlalchemy import text
+    from sqlmodel import Session
+    from sportscanner.storage.postgres import database as db
+    from sportscanner.storage.postgres import tables
+
+    if os.getenv("ENV") == "prod":
+        pytest.fail("These tests must run against the development database")
+    db.ensure_slot_history_table(db.engine)
+    connection = db.engine.connect()
+    outer = connection.begin()
+    monkeypatch.setattr(db, "Session", lambda _: Session(bind=connection, join_transaction_mode="create_savepoint"))
+    monkeypatch.setattr(db, "ensure_slot_history_table", lambda _engine: None)
+    clock = [datetime.now(ZoneInfo("Europe/London")).replace(tzinfo=None, hour=12, minute=0, second=0, microsecond=0)]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0].replace(tzinfo=tz) if tz else clock[0]
+
+    monkeypatch.setattr(db, "datetime", Clock)
+    try:
+        venue = connection.execute(text("SELECT composite_key FROM public.sportsvenue LIMIT 1")).scalar_one()
+        noon = clock[0]
+        starts = {"far": noon + timedelta(days=2), "soon": noon + timedelta(hours=2)}
+        uids = {name: "insights-test-" + uuid.uuid4().hex for name in starts}
+        for name, start in starts.items():
+            connection.execute(text("""
+                INSERT INTO public.badminton
+                    (uid, category, starting_time, ending_time, date, price, spaces, last_refreshed, composite_key, starts_at)
+                VALUES (:uid, 'badminton', :start, '23:59', :day, '12', 2, :seen, :venue, :starts_at)
+            """), dict(uid=uids[name], start=start.time(), day=start.date(), seen=noon, venue=venue, starts_at=start))
+
+        def crawl(minutes):
+            clock[0] = noon + timedelta(minutes=minutes)
+            connection.execute(text("UPDATE public.badminton SET last_refreshed=:seen WHERE uid = ANY(:uids)"),
+                               dict(seen=clock[0], uids=list(uids.values())))
+            db.snapshot_slot_history(tables.BadmintonMasterTable, clock[0])
+
+        def history(name):
+            return connection.execute(text("""
+                SELECT last_seen, observations, last_spaces, price FROM public.slot_history
+                WHERE sport='badminton' AND composite_key=:venue AND date=:day AND starting_time=:start AND ending_time='23:59'
+            """), dict(venue=venue, day=starts[name].date(), start=starts[name].time())).one()
+
+        def quoted_at():
+            return connection.execute(text("""
+                SELECT observed_at FROM public.daily_price_snapshot WHERE sport='badminton' AND composite_key=:venue
+                  AND observed_on=:day AND starting_time='12:00' AND duration_min=719
+            """), dict(venue=venue, day=noon.date())).scalar_one()
+
+        crawl(0)
+        crawl(15)
+        assert history("far").last_seen == noon and history("far").observations == 1
+        assert history("soon").last_seen == clock[0]
+        assert quoted_at() == noon
+
+        connection.execute(text("UPDATE public.badminton SET spaces=1, price='14' WHERE uid=:uid"), dict(uid=uids["far"]))
+        crawl(30)
+        assert history("far")[:] == (clock[0], 2, 1, "14")
+        assert quoted_at() == clock[0]
+
+        # An estimated price is never stored, so it must not count as a change.
+        connection.execute(text("UPDATE public.badminton SET price='~£9.00' WHERE uid=:uid"), dict(uid=uids["far"]))
+        crawl(45)
+        assert history("far").observations == 2
+
+        crawl(30 + 90)
+        assert history("far").last_seen == clock[0]
+    finally:
+        outer.rollback()
+        connection.close()
+
+
+def test_heartbeat_stays_inside_the_freshness_readers_expect():
+    from sportscanner.insights import service
+    from sportscanner.storage.postgres import database as db
+
+    hourly_provider = timedelta(hours=1)
+    assert db.SLOT_HISTORY_HEARTBEAT + hourly_provider < service._FORWARD_FRESHNESS
+    assert db.SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START >= service._MAX_STALENESS_BEFORE_START

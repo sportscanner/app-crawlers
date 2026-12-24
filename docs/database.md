@@ -169,6 +169,12 @@ insights (`sportscanner/insights/`) compute occupancy and booking value from.
   failed (WAF 403s, outages) leaves its history untouched instead of re-stamping
   stale availability as fresh. A realised slot only counts in insights if
   `last_seen` is within 90 minutes of `starts_at`.
+- Only new information is written. An unchanged slot is re-stamped every 90 minutes
+  (`SLOT_HISTORY_HEARTBEAT`), or on every run in the last 3 hours before it starts.
+  Re-stamping every slot on every crawl was two thirds of all row updates in the
+  database. So `last_seen` and `last_available_at` can trail the latest crawl by up
+  to 90 minutes while a slot is still hours away, and `observations` counts writes,
+  not crawls. Anything that reads `last_seen` must tolerate that.
 - Keyed on the natural slot identity `(sport, composite_key, date, starting_time,
   ending_time)`, not `uid`, because Tower Hamlets' reload path assigns random uids.
 - `max_spaces` is the most courts ever seen free for the slot; a venue's court
@@ -203,7 +209,9 @@ The same five sport pipelines write two observation-day tables alongside
   each observation date. This measures observed supply, not opening dates.
 
 Both retain 400 days with sport/date indexes. Repeated crawls update the current
-day instead of retaining every identical 15-minute reading. The history API joins
+day instead of retaining every identical 15-minute reading, and a price row is only
+rewritten when its quote or lead time changes, so its `observed_at` is the time of
+the last change. The history API joins
 matching schedule samples to a baseline inside PostgreSQL, then transfers only
 per-venue daily aggregates to Python. It gives each venue equal weight and leaves
 calendar gaps empty. No separate warehouse or queue is required.

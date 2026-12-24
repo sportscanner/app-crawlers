@@ -521,6 +521,13 @@ def truncate_by_composite_key_and_reload(slots_from_all_venues, TableForLoading:
 
 SLOT_HISTORY_RETENTION_DAYS = 120
 PRICE_HISTORY_RETENTION_DAYS = 400
+# An unchanged slot is only re-stamped this often, except close to its start.
+# Readers accept `last_seen` up to 3 hours old, and hourly providers can add an
+# hour on top of this, so keep it under 2 hours.
+SLOT_HISTORY_HEARTBEAT = timedelta(minutes=90)
+# Inside this window every run is written: occupancy needs a reading within 90
+# minutes of the start and the demand model within 3 hours.
+SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START = timedelta(hours=3)
 # Five sports may start in parallel on the first run after a deploy. Without a
 # lock, their CREATE TABLE IF NOT EXISTS statements can race in PostgreSQL.
 _INSIGHTS_SCHEMA_LOCK_KEY = 0x5C0A12
@@ -640,6 +647,14 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
     and the stale-marking UPDATE zeroes it, which would read as fully booked.
 
     Runs as one INSERT ... SELECT per sport, so nothing is read back into Python.
+
+    Only rows that say something new are written. Most slots look the same on
+    every crawl, and re-stamping them all was two thirds of the database's row
+    updates. A slot is written when it is new, when a stored value changes, when
+    its last reading is older than SLOT_HISTORY_HEARTBEAT, or when it starts within
+    SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START. So `last_seen` and `last_available_at`
+    can trail the latest crawl by up to the heartbeat while a slot is hours away,
+    and `observations` counts writes, not crawls.
     """
     sport = TableForLoading.__tablename__
     if sport not in _SLOT_TABLES:
@@ -656,21 +671,43 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
             last_available_at, sold_out_at, reopened
         )
         SELECT
-            :sport, composite_key, date, starting_time, ending_time,
-            (date + starting_time),
-            ((EXTRACT(EPOCH FROM (ending_time - starting_time)) / 60)::int + 1440) % 1440,
-            price,
-            -- "~" marks a price the pipeline estimated (fill_estimated_prices),
-            -- sometimes from a sport-wide default; keep it out of market figures.
-            CASE WHEN price ~ '^[£ ]*[0-9]+([.][0-9]+)?[ ]*$'
-                 THEN regexp_replace(price, '[£ ]', '', 'g')::numeric END,
-            spaces, spaces, spaces, spaces_unit, capacity, {indoor_expr},
-            :now_london, :now_london, 1,
+            :sport, n.composite_key, n.date, n.starting_time, n.ending_time, n.starts_at,
+            n.duration_min, n.price, n.price_gbp, n.spaces, n.spaces, n.spaces,
+            n.spaces_unit, n.capacity, n.indoor, :now_london, :now_london, 1,
             -- Timing: a slot first seen at 0 was never observed selling out.
-            CASE WHEN spaces > 0 THEN CAST(:now_london AS timestamp) END, NULL, 0
-        FROM public.{sport}
-        WHERE last_refreshed >= :refreshed_since
-          AND (date + starting_time) > :now_london
+            CASE WHEN n.spaces > 0 THEN CAST(:now_london AS timestamp) END, NULL, 0
+        FROM (
+            SELECT
+                composite_key, date, starting_time, ending_time,
+                (date + starting_time) AS starts_at,
+                ((EXTRACT(EPOCH FROM (ending_time - starting_time)) / 60)::int + 1440) % 1440 AS duration_min,
+                price,
+                -- "~" marks a price the pipeline estimated (fill_estimated_prices),
+                -- sometimes from a sport-wide default; keep it out of market figures.
+                CASE WHEN price ~ '^[£ ]*[0-9]+([.][0-9]+)?[ ]*$'
+                     THEN regexp_replace(price, '[£ ]', '', 'g')::numeric END AS price_gbp,
+                spaces, spaces_unit, capacity, {indoor_expr} AS indoor
+            FROM public.{sport}
+            WHERE last_refreshed >= :refreshed_since
+              AND (date + starting_time) > :now_london
+        ) n
+        LEFT JOIN public.slot_history h
+          ON h.sport = :sport
+         AND h.composite_key = n.composite_key
+         AND h.date = n.date
+         AND h.starting_time = n.starting_time
+         AND h.ending_time = n.ending_time
+        WHERE h.sport IS NULL
+           OR n.starts_at <= :always_write_until
+           OR h.last_seen <= :heartbeat_cutoff
+           OR h.last_spaces <> n.spaces
+           -- Same conditions as the SET list below, so a value the update would
+           -- not store never counts as a change.
+           OR ((n.price_gbp > 0 OR (n.price_gbp = 0 AND n.spaces > 0))
+               AND h.price IS DISTINCT FROM n.price)
+           OR h.spaces_unit <> n.spaces_unit
+           OR (n.capacity IS NOT NULL AND h.capacity IS DISTINCT FROM n.capacity)
+           OR (n.indoor IS NOT NULL AND h.indoor IS DISTINCT FROM n.indoor)
         ON CONFLICT (sport, composite_key, date, starting_time, ending_time) DO UPDATE SET
             last_spaces = EXCLUDED.last_spaces,
             max_spaces = GREATEST(h.max_spaces, EXCLUDED.last_spaces),
@@ -722,26 +759,43 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
             "DELETE FROM public.daily_supply_snapshot WHERE sport = :sport AND observed_on < :cutoff"
         ), dict(sport=sport, cutoff=now_london.date() - timedelta(days=PRICE_HISTORY_RETENTION_DAYS)))
         session.execute(text(f"""
+            WITH fresh AS (
+                SELECT composite_key, CAST(:now_london AS date) AS observed_on,
+                       EXTRACT(ISODOW FROM date)::int AS dow, starting_time, duration_min,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY quote * 60.0 / duration_min)
+                           AS price_per_hour,
+                       MIN(date - CAST(:now_london AS date)) AS days_ahead
+                FROM (
+                    SELECT *,
+                        ((EXTRACT(EPOCH FROM (ending_time - starting_time)) / 60)::int + 1440) % 1440 AS duration_min,
+                        CASE WHEN price ~ '^[£ ]*[0-9]+([.][0-9]+)?[ ]*$'
+                             THEN regexp_replace(price, '[£ ]', '', 'g')::numeric END AS quote
+                    FROM public.{sport}
+                    WHERE last_refreshed >= :refreshed_since AND spaces > 0
+                      AND spaces_unit = 'court'
+                      AND date > CAST(:now_london AS date)
+                      AND date <= CAST(:now_london AS date) + 7
+                ) quotes
+                WHERE quote >= 0 AND duration_min > 0
+                GROUP BY composite_key, dow, starting_time, duration_min
+            )
             INSERT INTO public.daily_price_snapshot AS p
                 (sport, composite_key, observed_on, dow, starting_time,
                  duration_min, price_per_hour, observed_at, days_ahead)
-            SELECT :sport, composite_key, CAST(:now_london AS date),
-                   EXTRACT(ISODOW FROM date)::int AS dow, starting_time, duration_min,
-                   percentile_cont(0.5) WITHIN GROUP (ORDER BY quote * 60.0 / duration_min),
-                   :now_london, MIN(date - CAST(:now_london AS date))
-            FROM (
-                SELECT *,
-                    ((EXTRACT(EPOCH FROM (ending_time - starting_time)) / 60)::int + 1440) % 1440 AS duration_min,
-                    CASE WHEN price ~ '^[£ ]*[0-9]+([.][0-9]+)?[ ]*$'
-                         THEN regexp_replace(price, '[£ ]', '', 'g')::numeric END AS quote
-                FROM public.{sport}
-                WHERE last_refreshed >= :refreshed_since AND spaces > 0
-                  AND spaces_unit = 'court'
-                  AND date > CAST(:now_london AS date)
-                  AND date <= CAST(:now_london AS date) + 7
-            ) quotes
-            WHERE quote >= 0 AND duration_min > 0
-            GROUP BY composite_key, dow, starting_time, duration_min
+            SELECT :sport, f.composite_key, f.observed_on, f.dow, f.starting_time,
+                   f.duration_min, f.price_per_hour, :now_london, f.days_ahead
+            FROM fresh f
+            LEFT JOIN public.daily_price_snapshot d
+              ON d.sport = :sport
+             AND d.composite_key = f.composite_key
+             AND d.observed_on = f.observed_on
+             AND d.dow = f.dow
+             AND d.starting_time = f.starting_time
+             AND d.duration_min = f.duration_min
+            -- Today's row is rewritten only when the quote moved.
+            WHERE d.sport IS NULL
+               OR d.price_per_hour IS DISTINCT FROM f.price_per_hour
+               OR d.days_ahead IS DISTINCT FROM f.days_ahead
             ON CONFLICT (sport, composite_key, observed_on, dow, starting_time, duration_min)
             DO UPDATE SET price_per_hour = EXCLUDED.price_per_hour,
                           observed_at = EXCLUDED.observed_at, days_ahead = EXCLUDED.days_ahead
@@ -751,14 +805,20 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
         ), dict(sport=sport, cutoff=now_london.date() - timedelta(days=PRICE_HISTORY_RETENTION_DAYS)))
         result = session.execute(
             statement,
-            dict(sport=sport, now_london=now_london, refreshed_since=refreshed_since),
+            dict(
+                sport=sport,
+                now_london=now_london,
+                refreshed_since=refreshed_since,
+                heartbeat_cutoff=now_london - SLOT_HISTORY_HEARTBEAT,
+                always_write_until=now_london + SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START,
+            ),
         )
         session.execute(
             retention,
             dict(sport=sport, cutoff=now_london - timedelta(days=SLOT_HISTORY_RETENTION_DAYS)),
         )
         session.commit()
-    logging.success(f"Snapshotted {result.rowcount} {sport} slots into slot_history")
+    logging.success(f"Wrote {result.rowcount} new or changed {sport} slots to slot_history")
 
 
 def delete_past_slots(TableForLoading: sqlmodel.main.SQLModelMetaclass) -> int:
