@@ -166,7 +166,7 @@ public market reports built from `slot_history`. Definitions live in
   LSOA medians. ONS small-area income estimates publish a modelled mean, not a
   median, so `median_income` is null and `mean_income` carries the sourced
   figure (FYE 2023, equivalised net before housing costs).
-- Reports are cached in-process for 10 minutes and sent with
+- Reports are cached in-process for 30 minutes and sent with
   `Cache-Control: public, max-age=300`.
 
 ### Local reports and history
@@ -244,13 +244,13 @@ endpoints (agent chat) deliberately do not use it.
 market report costs 0.5 to 4 seconds, and `/insights/` builds all five, so a cold
 overview was taking 7.3 seconds.
 
-Reports are cached in-process for 10 minutes and rebuilt with
+Reports are cached in-process for 30 minutes and rebuilt with
 **stale-while-revalidate**: once a report exists, an expired copy is returned
 immediately (about 0.2ms) and a single background thread rebuilds it. A report is
 only built synchronously if no copy exists, or if it is older than
 `_CACHE_STALE_SECONDS` (1 hour). This matters because the pages are
-low-traffic: before this, every visitor arriving more than 10 minutes after the
-previous one paid the full rebuild.
+low-traffic: before this, every visitor arriving after the cache expired paid the
+full rebuild.
 
 Two supporting changes:
 
