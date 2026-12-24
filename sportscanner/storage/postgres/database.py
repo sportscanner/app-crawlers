@@ -209,32 +209,8 @@ def truncate_and_reload_all(slots_from_all_venues, TableForLoading: sqlmodel.mai
 _UPSERT_CHUNK_SIZE = 5000
 
 
-@timeit
-def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
-    """Bulk upsert slots into a table.
-
-    Also handles stale slots: for any existing slots in DB that are NOT in the incoming
-    data (i.e., the API no longer returns them), they will be marked as spaces=0.
-    This ensures stale slots don't show old availability.
-
-    Previously this read every existing row for the incoming composite_keys/dates into
-    Python, diffed it against the incoming batch, and re-upserted the stale ones — an
-    app-side read-modify-write on every pipeline run. Marking stale slots is now a
-    single indexed UPDATE (WHERE composite_key/date match AND uid wasn't refreshed),
-    so nothing is read back from the DB at all.
-
-    Large providers are written in bounded chunks inside one transaction. A national
-    Playtomic padel batch is ~130k rows; a single INSERT that size is a multi-megabyte
-    statement and Aiven drops the connection mid-flight (SSL SYSCALL EOF). The stale
-    UPDATE stages incoming uids in a temp table for the same reason: a NOT IN list of
-    130k values is the same failure mode.
-    """
-    if not slots_from_all_venues:
-        logging.warning("No slots provided for insert; skipping.")
-        return
-
-    now = datetime.now()
-
+def _slot_records(slots_from_all_venues, TableForLoading) -> List[dict]:
+    """One row dict per distinct slot, keyed by a uid derived from its identity."""
     # De-dup the incoming batch by uid, preferring the entry with spaces > 0. This
     # handles cases where both 40min and 60min API calls return the same slot, but one
     # returns spaces=0 (fallback from an empty response) and one returns real availability.
@@ -272,39 +248,74 @@ def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.mai
             record["indoor"] = slots.indoor
         all_data.append(record)
 
+    return all_data
+
+
+def _upsert_slots(session, all_data: List[dict], TableForLoading) -> None:
+    """Upserts the rows in chunks and leaves their uids in temp table `incoming_uid`,
+    so the caller can deal with the rows the provider no longer returns."""
+    for start in range(0, len(all_data), _UPSERT_CHUNK_SIZE):
+        chunk = all_data[start : start + _UPSERT_CHUNK_SIZE]
+        stmt = insert(TableForLoading).values(chunk)
+        stmt = stmt.on_conflict_do_update(
+            index_elements=["uid"],
+            set_={c: stmt.excluded[c] for c in chunk[0] if c != "uid"},
+        )
+        session.exec(stmt)
+
+    # Stage the incoming uids so the stale-mark UPDATE does not carry a
+    # 130k-value NOT IN list.
+    session.execute(
+        text(
+            "CREATE TEMP TABLE IF NOT EXISTS incoming_uid "
+            "(uid text PRIMARY KEY) ON COMMIT DROP"
+        )
+    )
+    session.execute(text("TRUNCATE incoming_uid"))
+    session.execute(
+        text("INSERT INTO incoming_uid (uid) SELECT unnest(:uids)").bindparams(
+            bindparam("uids", type_=ARRAY(String))
+        ),
+        {"uids": [row["uid"] for row in all_data]},
+    )
+
+
+@timeit
+def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
+    """Bulk upsert slots into a table.
+
+    Also handles stale slots: for any existing slots in DB that are NOT in the incoming
+    data (i.e., the API no longer returns them), they will be marked as spaces=0.
+    This ensures stale slots don't show old availability.
+
+    Previously this read every existing row for the incoming composite_keys/dates into
+    Python, diffed it against the incoming batch, and re-upserted the stale ones — an
+    app-side read-modify-write on every pipeline run. Marking stale slots is now a
+    single indexed UPDATE (WHERE composite_key/date match AND uid wasn't refreshed),
+    so nothing is read back from the DB at all.
+
+    Large providers are written in bounded chunks inside one transaction. A national
+    Playtomic padel batch is ~130k rows; a single INSERT that size is a multi-megabyte
+    statement and Aiven drops the connection mid-flight (SSL SYSCALL EOF). The stale
+    UPDATE stages incoming uids in a temp table for the same reason: a NOT IN list of
+    130k values is the same failure mode.
+    """
+    if not slots_from_all_venues:
+        logging.warning("No slots provided for insert; skipping.")
+        return
+
+    now = datetime.now()
+
+    all_data = _slot_records(slots_from_all_venues, TableForLoading)
     if not all_data:
         logging.warning("No data to insert after processing.")
         return
 
     composite_keys = {slots.composite_key for slots in slots_from_all_venues}
     dates = {slots.date for slots in slots_from_all_venues}
-    incoming_uids = list(uid_to_slots.keys())
 
     with Session(engine) as session:
-        for start in range(0, len(all_data), _UPSERT_CHUNK_SIZE):
-            chunk = all_data[start : start + _UPSERT_CHUNK_SIZE]
-            stmt = insert(TableForLoading).values(chunk)
-            stmt = stmt.on_conflict_do_update(
-                index_elements=["uid"],
-                set_={c: stmt.excluded[c] for c in chunk[0] if c != "uid"},
-            )
-            session.exec(stmt)
-
-        # Stage the incoming uids so the stale-mark UPDATE does not carry a
-        # 130k-value NOT IN list.
-        session.execute(
-            text(
-                "CREATE TEMP TABLE IF NOT EXISTS incoming_uid "
-                "(uid text PRIMARY KEY) ON COMMIT DROP"
-            )
-        )
-        session.execute(text("TRUNCATE incoming_uid"))
-        session.execute(
-            text("INSERT INTO incoming_uid (uid) SELECT unnest(:uids)").bindparams(
-                bindparam("uids", type_=ARRAY(String))
-            ),
-            {"uids": incoming_uids},
-        )
+        _upsert_slots(session, all_data, TableForLoading)
 
         # Any row already in the DB for these composite_keys/dates that wasn't just
         # refreshed above no longer appears in the source API response — mark it
@@ -511,43 +522,36 @@ def get_all_sports_venues(engine) -> List[SportsVenue]:
 @timeit
 def truncate_by_composite_key_and_reload(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
     """
-    Deletes rows for matching composite_key values in TableForLoading 
-    and inserts fresh slots for those keys.
+    Makes the table match the incoming slots exactly for their composite_keys: rows
+    the provider no longer returns are deleted, whatever their date.
+
+    It used to delete and re-insert every row. Tower Hamlets returns about 5,000
+    slots for 4 venues and almost none change between crawls, yet that rewrote all of
+    them, with their indexes and foreign key checks, every 15 minutes.
     """
     if not slots_from_all_venues:
         logging.warning("No slots provided for `Truncate by Composite Key and Reload`; skipping.")
         return
 
-    # Collect unique composite keys from incoming data
-    composite_keys_to_delete = {slots.composite_key for slots in slots_from_all_venues}
+    all_data = _slot_records(slots_from_all_venues, TableForLoading)
+    composite_keys = {row["composite_key"] for row in all_data}
+    table = TableForLoading.__tablename__
 
     with Session(engine) as session:
-        # Delete only matching composite_key rows
-        delete_stmt = delete(TableForLoading).where(
-            TableForLoading.composite_key.in_(composite_keys_to_delete)
+        _upsert_slots(session, all_data, TableForLoading)
+        deleted = session.execute(
+            text(f"""
+                DELETE FROM public.{table} t
+                WHERE t.composite_key IN :composite_keys
+                  AND NOT EXISTS (SELECT 1 FROM incoming_uid i WHERE i.uid = t.uid)
+            """).bindparams(bindparam("composite_keys", expanding=True)),
+            {"composite_keys": list(composite_keys)},
         )
-        deleted_count = session.exec(delete_stmt)
-        logging.info(f"Deleted {deleted_count.rowcount} rows from {TableForLoading.__tablename__} for composite_keys={composite_keys_to_delete}")
-
-        # Insert new rows
-        for slots in slots_from_all_venues:
-            orm_object = TableForLoading(
-                uid=str(uuid.uuid4()),
-                composite_key=slots.composite_key,
-                category=slots.category,
-                starting_time=slots.starting_time,
-                ending_time=slots.ending_time,
-                date=slots.date,
-                price=slots.price,
-                spaces=slots.spaces,
-                last_refreshed=slots.last_refreshed,
-                booking_url=slots.booking_url,
-                starts_at=datetime.combine(slots.date, slots.starting_time),
-            )
-            session.add(orm_object)
-
         session.commit()
-        logging.success(f"Reloaded {len(slots_from_all_venues)} slots into {TableForLoading.__tablename__}")
+        logging.success(
+            f"Reloaded {len(all_data)} slots into {table} "
+            f"(deleted {deleted.rowcount} no longer listed) for composite_keys={composite_keys}"
+        )
 
 
 SLOT_HISTORY_RETENTION_DAYS = 120
