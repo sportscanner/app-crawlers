@@ -6,7 +6,7 @@ sport and day. Cached: the crawl changes these every 15 minutes at most.
 
 import json
 from datetime import timedelta
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import text
@@ -135,9 +135,13 @@ def area_summary(
 # The same parts of the day as the website's filters and saved times.
 _PARTS = {"m": ("06:00", "12:00"), "a": ("12:00", "17:00"), "e": ("17:00", "23:30")}
 VENUES_PER_DAY = 3
+# Favourites may take a day past three venues, up to this many.
+FAVOURITES_PER_DAY = 6
 
 
-def _load_week(sport: str, latitude: float, longitude: float, radius: float, times: str) -> list:
+def _load_week(
+    sport: str, latitude: float, longitude: float, radius: float, times: str, favourites: List[str]
+) -> list:
     now = now_london()
     windows = [
         {"day": int(item[0]), "start": _PARTS[part][0], "end": _PARTS[part][1]}
@@ -146,7 +150,7 @@ def _load_week(sport: str, latitude: float, longitude: float, radius: float, tim
     with Session(db.engine) as session:
         rows = session.execute(text(f"""
             WITH near AS (
-                SELECT composite_key, venue_name,
+                SELECT composite_key, venue_name, composite_key = ANY(:favourites) AS favourite,
                        3959 * 2 * asin(sqrt(
                          power(sin(radians(latitude - :lat) / 2), 2)
                          + cos(radians(:lat)) * cos(radians(latitude))
@@ -157,11 +161,11 @@ def _load_week(sport: str, latitude: float, longitude: float, radius: float, tim
                 SELECT * FROM jsonb_to_recordset(CAST(:windows AS jsonb)) AS w(day int, "start" time, "end" time)
             ), slots AS (
                 SELECT DISTINCT ON (s.composite_key, s.starts_at)
-                       s.composite_key, n.venue_name, n.miles, s.date, s.starting_time, s.ending_time,
+                       s.composite_key, n.venue_name, n.miles, n.favourite, s.date, s.starting_time, s.ending_time,
                        s.starts_at, s.booking_url, {_PRICE.replace("price", "s.price")}::float AS price
                 FROM near n
                 JOIN public.{sport} s ON s.composite_key = n.composite_key
-                WHERE n.miles <= :radius AND s.spaces > 0 AND s.starts_at > :now
+                WHERE (n.miles <= :radius OR n.favourite) AND s.spaces > 0 AND s.starts_at > :now
                   AND s.date BETWEEN CAST(:now AS date) AND CAST(:now AS date) + :days
                   AND EXISTS (SELECT 1 FROM wanted w
                               WHERE w.day = EXTRACT(ISODOW FROM s.date)
@@ -169,17 +173,21 @@ def _load_week(sport: str, latitude: float, longitude: float, radius: float, tim
                 ORDER BY s.composite_key, s.starts_at, s.price
             ), ranked AS (
                 SELECT *, count(*) OVER (PARTITION BY date) AS total,
+                       array_agg(to_char(starting_time, 'HH24:MI')) OVER (PARTITION BY date, composite_key) AS starts,
                        row_number() OVER (PARTITION BY date, composite_key ORDER BY starts_at) AS nth
                 FROM slots
             ), firsts AS (
-                SELECT *, row_number() OVER (PARTITION BY date ORDER BY miles, composite_key) AS venue_rank
+                SELECT *, row_number() OVER (
+                         PARTITION BY date ORDER BY favourite DESC, miles, composite_key) AS venue_rank
                 FROM ranked WHERE nth = 1
             )
-            SELECT * FROM firsts WHERE venue_rank <= :venues ORDER BY date, starts_at, miles
+            SELECT * FROM firsts
+            WHERE venue_rank <= :venues OR (favourite AND venue_rank <= :favourite_venues)
+            ORDER BY date, venue_rank
         """), {
             "sport": sport, "lat": latitude, "lon": longitude, "radius": radius, "now": now,
             "days": DAYS - 1, "games": list(GAMES_ORGANISATIONS), "windows": json.dumps(windows),
-            "venues": VENUES_PER_DAY,
+            "venues": VENUES_PER_DAY, "favourites": favourites, "favourite_venues": FAVOURITES_PER_DAY,
         }).mappings().all()
     found = {}
     for row in rows:
@@ -187,7 +195,8 @@ def _load_week(sport: str, latitude: float, longitude: float, radius: float, tim
         day["courts"].append({
             "composite_key": row["composite_key"], "venue_name": row["venue_name"],
             "miles": round(row["miles"], 1), "start": f"{row['starting_time']:%H:%M}",
-            "end": f"{row['ending_time']:%H:%M}", "price": row["price"], "booking_url": row["booking_url"],
+            "end": f"{row['ending_time']:%H:%M}", "times": sorted(row["starts"]),
+            "favourite": row["favourite"], "price": row["price"], "booking_url": row["booking_url"],
         })
     wanted_days = {window["day"] for window in windows}
     week = [now.date() + timedelta(days=i) for i in range(DAYS)]
@@ -208,10 +217,18 @@ def week_summary(
         description="ISO weekday then parts of the day (m, a, e): `2e,6ma` is Tuesday evening, "
                     "Saturday morning and afternoon",
     ),
+    favourites: Optional[str] = Query(
+        None, max_length=90, pattern="^[0-9a-f]{8}(,[0-9a-f]{8}){0,9}$",
+        description="Venue composite keys listed first, however far away",
+    ),
 ) -> list:
     """Open courts at someone's usual times over the next 7 days: for each of
-    their days, how many times are open and the first at the nearest venues."""
-    key = f"courts_week:v1:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}"
+    their days, how many times are open, and the venues to look at first:
+    favourites, then the nearest."""
+    first = sorted(set((favourites or "").split(",")) - {""})
+    key = f"courts_week:v2:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}:{','.join(first)}"
     return get_or_load_json(
-        key, lambda: _load_week(sport.value, round(latitude, 2), round(longitude, 2), radius, times), CACHE_SECONDS
+        key,
+        lambda: _load_week(sport.value, round(latitude, 2), round(longitude, 2), radius, times, first),
+        CACHE_SECONDS,
     )

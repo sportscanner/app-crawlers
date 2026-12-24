@@ -369,7 +369,12 @@ def test_week_lists_open_courts_at_someones_usual_times(world):
     assert (tuesday["date"], tuesday["total"], len(tuesday["courts"])) == ("2030-01-08", 2, 1)
     [court] = tuesday["courts"]
     assert (court["start"], court["end"], court["venue_name"]) == ("19:00", "20:00", "Near Centre")
+    assert court["times"] == ["19:00", "20:00"] and court["favourite"] is False
     assert court["price"] is None  # estimates are never quoted
+    # A favourite comes first however far away it is.
+    [tuesday] = world.client.get(url + "2e&favourites=bbbbbbbb").json()
+    assert [(c["venue_name"], c["favourite"]) for c in tuesday["courts"]] == [("Far Centre", True), ("Near Centre", False)]
+    assert world.client.get(url + "2e&favourites=nope").status_code == 422
     assert saturday == {"date": "2030-01-12", "total": 0, "courts": []}
     assert world.client.get(url + "2m").json()[0]["courts"][0]["price"] == 12.7
     assert world.client.get(url + "8e").status_code == 422
