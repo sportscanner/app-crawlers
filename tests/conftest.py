@@ -2,7 +2,8 @@
 
 `sportscanner.variables` has no defaults for these and is imported by nearly
 every module, so they must exist before collection. They are set rather than
-defaulted so a test can never reach the real database, whatever the shell or
+defaulted so a test can never reach the real database, the cache the live API reads, or send
+email and analytics, whatever the shell or
 a local .env file holds.
 """
 
@@ -21,4 +22,7 @@ os.environ.update(
     KINDE_DOMAIN="https://kinde.invalid",
     KINDE_CLIENT_ID="test",
     CRAWL_SKIP_PROVIDERS="",
+    VALKEY_URL="",
+    RESEND_API_KEY="",
+    MIXPANEL_TOKEN="",
 )

@@ -25,9 +25,9 @@ class Settings(BaseSettings):
     # Comma-separated providers the pipeline leaves to another machine, e.g.
     # "everyoneactive,matchi". See pipeline.unless_skipped.
     CRAWL_SKIP_PROVIDERS: str = ""
-    # Per-process database pool. The API keeps the default (5 total); parallel
-    # crawler containers override this to 1 + 1 so five sports plus the API stay
-    # under Aiven's 20-connection limit.
+    # Per-process database pool. The API keeps the default (5 total). Crawl jobs
+    # set DB_POOL_SIZE=1, which holds no connection between reads and writes, so
+    # they and the API stay under Aiven's 20-connection limit.
     DB_POOL_SIZE: int = 3
     DB_MAX_OVERFLOW: int = 2
     API_BASE_URL: Optional[str] = "http://localhost:8000/"

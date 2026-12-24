@@ -99,8 +99,9 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    ```
 
    Get the connection string from the Aiven console. It must start with
-   `postgresql://`; Aiven shows `postgres://`, which SQLAlchemy rejects. Keep the
-   pool at 1 + 1, because the database allows 20 connections in total.
+   `postgresql://`; Aiven shows `postgres://`, which SQLAlchemy rejects. Keep
+   `DB_POOL_SIZE=1`: it makes the job connect only while it reads or writes, and
+   the database allows 20 connections in total.
 
 4. Check that the providers accept the new address. This never touches the
    database and does not read the settings file:

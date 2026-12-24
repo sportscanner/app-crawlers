@@ -1,6 +1,8 @@
 """A shared shortlist: pick a few courts, send the link, friends vote.
 
-No accounts. The link is unguessable, everything shown about a court comes from
+No account needed: the website sends an id for the browser, or one derived from the
+account when signed in, so one person has one vote on every device. Ids are never
+returned. The link is unguessable, everything shown about a court comes from
 our own tables, and the list with its votes is deleted after the last court.
 """
 
@@ -8,7 +10,7 @@ import secrets
 from datetime import date, datetime, time, timedelta
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import text
 from sqlmodel import Session, select
@@ -35,6 +37,8 @@ class ShortlistIn(BaseModel):
 
 class VoteIn(BaseModel):
     voter_id: str = Field(min_length=8, max_length=64)
+    # A vote the same person made in this browser before signing in.
+    replaces: Optional[str] = Field(default=None, min_length=8, max_length=64)
     name: str = Field(min_length=1, max_length=24)
     # Indexes of the courts that suit them; empty means none do.
     picks: List[int] = Field(max_length=6)
@@ -112,13 +116,17 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
             "booking_url": row.booking_url if row else None,
             "voters": [v.name for v in votes if index in v.picks],
         })
-    return {"id": shortlist.id, "courts": courts, "none_suit": [v.name for v in votes if not v.picks], "votes": len(votes)}
+    mine = next((v for v in votes if voter_id and v.voter_id == voter_id), None)
+    return {
+        "id": shortlist.id, "courts": courts, "none_suit": [v.name for v in votes if not v.picks],
+        "votes": len(votes), "mine": {"name": mine.name, "picks": mine.picks} if mine else None,
+    }
 
 
 @router.get("/{shortlist_id}")
-def get_shortlist(shortlist_id: str) -> dict:
+def get_shortlist(shortlist_id: str, x_voter_id: Optional[str] = Header(default=None)) -> dict:
     with Session(db.engine) as session:
-        return _output(session, _get(session, shortlist_id))
+        return _output(session, _get(session, shortlist_id), x_voter_id)
 
 
 @router.post("/{shortlist_id}/votes")
@@ -127,6 +135,11 @@ def vote(shortlist_id: str, body: VoteIn) -> dict:
         shortlist = _get(session, shortlist_id)
         if any(pick not in range(len(shortlist.items)) for pick in body.picks):
             raise HTTPException(400, "Unknown court")
+        if body.replaces and body.replaces != body.voter_id:
+            session.execute(
+                text("DELETE FROM public.shortlist_vote WHERE shortlist_id = :list AND voter_id = :voter"),
+                {"list": shortlist_id, "voter": body.replaces},
+            )
         voters = session.exec(select(ShortlistVote.voter_id).where(ShortlistVote.shortlist_id == shortlist_id)).all()
         if body.voter_id not in voters and len(voters) >= MAX_VOTERS:
             raise HTTPException(409, "This shortlist already has the most votes it can take")
@@ -135,4 +148,4 @@ def vote(shortlist_id: str, body: VoteIn) -> dict:
             picks=sorted(set(body.picks)), voted_at=now_london(),
         ))
         session.commit()
-        return _output(session, shortlist)
+        return _output(session, shortlist, body.voter_id)

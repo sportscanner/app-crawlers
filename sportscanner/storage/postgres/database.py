@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime, timedelta
 from enum import Enum
+from time import sleep
 from zoneinfo import ZoneInfo
 
 import sqlmodel
 from sportscanner.logger import logging
-from sqlalchemy import Engine, String, bindparam, text, func
+from sqlalchemy import Engine, String, bindparam, event, text, func
 from sqlalchemy.dialects.postgresql import ARRAY, insert
+from sqlalchemy.pool import NullPool
 import hashlib
 
 import sportscanner.storage.postgres.tables
@@ -19,18 +21,49 @@ from sportscanner.variables import settings
 connection_string = settings.DB_CONNECTION_STRING
 
 engine_configs = {"timeout": 5}
-# Aiven max_connections is 20 (3 reserved for SUPERUSER). The API keeps the
-# default 3 + 2 pool; each parallel crawler container overrides DB_POOL_SIZE=1
-# and DB_MAX_OVERFLOW=1 (two connections) so five sports plus the API fit.
+
+
+def _pool_options(pool_size: int, max_overflow: int) -> dict:
+    """Aiven allows 20 connections, 3 of them reserved, so none may sit idle.
+
+    The API pools a few. Crawl jobs run with DB_POOL_SIZE=1 and keep none: they
+    spend most of a run, up to an hour, waiting on booking sites, and a pooled
+    connection stayed open all that time. They connect for each read or write.
+    """
+    if pool_size <= 1:
+        return {"poolclass": NullPool}
+    return {
+        "pool_pre_ping": True,
+        "pool_size": pool_size,
+        "max_overflow": max_overflow,
+        "pool_recycle": 300,
+        "pool_timeout": 10,
+    }
+
+
+# Crawls save in bursts, so a full database usually frees up within a second.
+_CONNECT_RETRY_DELAYS = (0.25, 0.5, 1.0)
+
+
+def _connect_with_retry(dialect, _record, cargs, cparams):
+    """Wait briefly when every connection is taken instead of failing the request."""
+    for delay in (*_CONNECT_RETRY_DELAYS, None):
+        try:
+            return dialect.connect(*cargs, **cparams)
+        except dialect.dbapi.OperationalError as exc:
+            full = "remaining connection slots" in str(exc) or "too many clients" in str(exc)
+            if delay is None or not full:
+                raise
+            logging.warning(f"Database is full, retrying in {delay}s")
+            sleep(delay)
+
+
 engine = create_engine(
     connection_string,
-    pool_pre_ping=True,
-    pool_size=settings.DB_POOL_SIZE,
-    max_overflow=settings.DB_MAX_OVERFLOW,
-    pool_recycle=300,
-    pool_timeout=10,
     echo=False,
+    **_pool_options(settings.DB_POOL_SIZE, settings.DB_MAX_OVERFLOW),
 )
+event.listen(engine, "do_connect", _connect_with_retry)
 
 
 class PipelineRefreshStatus(Enum):
