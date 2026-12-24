@@ -1,4 +1,7 @@
-"""A shared shortlist: pick a few courts, send the link, friends vote.
+"""A shared shortlist: pick a few courts and send the link to a group chat.
+
+The group answers there with a letter, which is the court's place in the list. The
+link shows what is still open, and which one was booked. Older links also had votes.
 
 No account needed: the website sends an id for the browser, or one derived from the
 account when signed in, so one person has one vote on every device. Ids are never
@@ -18,9 +21,12 @@ from sqlmodel import Session, select
 import sportscanner.storage.postgres.database as db
 from sportscanner.alerts.models import Shortlist, ShortlistVote, now_london
 from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
+from sportscanner.api.routers.games.endpoints import GAMES_ORGANISATIONS
 
 router = APIRouter()
 MAX_VOTERS = 30
+# A court that has gone is replaced by one this near, in miles.
+CLOSEST_WITHIN = 3
 
 
 class CourtRef(BaseModel):
@@ -33,6 +39,10 @@ class CourtRef(BaseModel):
 
 class ShortlistIn(BaseModel):
     courts: List[CourtRef] = Field(min_length=1, max_length=6)
+
+
+class BookedIn(BaseModel):
+    index: int = Field(ge=0, le=5)
 
 
 class VoteIn(BaseModel):
@@ -65,6 +75,44 @@ def _live(session: Session, court: dict):
            "start": court["start"], "end": court["end"]}).first()
 
 
+def _closest(session: Session, court: dict, listed: list, now: datetime) -> Optional[dict]:
+    """The open court most like one that has gone, and not already on the list: near its time first, then at the
+    same venue or close by. Half an hour's shift is worth about as much as a venue
+    change plus three miles."""
+    sport = SportscannerSupportedSports(court["sport"]).value
+    row = session.execute(text(f"""
+        SELECT s.composite_key, v.venue_name, v.address, s.starting_time, s.ending_time,
+               max(s.price) AS price, max(s.booking_url) AS booking_url
+        FROM public.sportsvenue home
+        CROSS JOIN LATERAL (
+            SELECT o.composite_key, o.venue_name, o.address,
+                   3959 * 2 * asin(sqrt(
+                     power(sin(radians(o.latitude - home.latitude) / 2), 2)
+                     + cos(radians(home.latitude)) * cos(radians(o.latitude))
+                       * power(sin(radians(o.longitude - home.longitude) / 2), 2))) AS miles
+            FROM public.sportsvenue o WHERE :sport = ANY(o.sports) AND NOT o.organisation = ANY(:games)
+        ) v
+        JOIN public.{sport} s ON s.composite_key = v.composite_key
+        WHERE home.composite_key = :key AND v.miles <= :within
+          AND s.date = :date AND s.spaces > 0 AND s.starts_at > :now
+          AND NOT (s.composite_key || to_char(s.starting_time, 'HH24:MI:SS')) = ANY(:listed)
+        GROUP BY s.composite_key, v.venue_name, v.address, v.miles, home.composite_key, s.starting_time, s.ending_time
+        ORDER BY abs(extract(epoch FROM s.starting_time - CAST(:start AS time))) / 60
+                 + CASE WHEN s.composite_key = home.composite_key THEN 0 ELSE 15 + 5 * v.miles END,
+                 s.starting_time
+        LIMIT 1
+    """), {"sport": sport, "key": court["composite_key"], "within": CLOSEST_WITHIN, "date": court["date"],
+           "start": court["start"], "now": now, "games": list(GAMES_ORGANISATIONS),
+           "listed": [f"{c['composite_key']}{c['start']}" for c in listed if c["date"] == court["date"]]}).first()
+    if row is None:
+        return None
+    return {
+        "sport": sport, "composite_key": row.composite_key, "venue": row.venue_name, "address": row.address,
+        "date": court["date"], "start": f"{row.starting_time:%H:%M:%S}", "end": f"{row.ending_time:%H:%M:%S}",
+        "price": row.price, "booking_url": row.booking_url,
+    }
+
+
 @router.post("/", status_code=201)
 def create_shortlist(body: ShortlistIn) -> dict:
     now = now_london()
@@ -80,6 +128,8 @@ def create_shortlist(body: ShortlistIn) -> dict:
                 raise HTTPException(400, "One of those courts is no longer available")
             items.append({**item, "venue": row.venue_name, "address": row.address})
             last = max(last, starts_at)
+        # The picture, the page and the replies all go by this order: A, B, C.
+        items.sort(key=lambda item: (item["date"], item["start"], item["venue"]))
         for table, column in (("shortlist_vote", "shortlist_id"), ("shortlist", "id")):
             session.execute(text(
                 f"DELETE FROM public.{table} WHERE {column} IN "
@@ -110,8 +160,12 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
     for index, item in enumerate(shortlist.items):
         row = _live(session, item)
         upcoming = datetime.combine(date.fromisoformat(item["date"]), time.fromisoformat(item["start"])) > now
+        is_open = bool(row and row.open and upcoming)
+        taken = any(other.get("booked") for other in shortlist.items)
         courts.append({
-            **item, "open": bool(row and row.open and upcoming),
+            **item, "open": is_open, "booked": bool(item.get("booked")),
+            "checked": row.checked.isoformat() if row and row.checked else None,
+            "closest": None if is_open or taken or not upcoming else _closest(session, item, shortlist.items, now),
             "price": row.price if row else None,
             "booking_url": row.booking_url if row else None,
             "voters": [v.name for v in votes if index in v.picks],
@@ -127,6 +181,23 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
 def get_shortlist(shortlist_id: str, x_voter_id: Optional[str] = Header(default=None)) -> dict:
     with Session(db.engine) as session:
         return _output(session, _get(session, shortlist_id), x_voter_id)
+
+
+@router.post("/{shortlist_id}/booked")
+def mark_booked(shortlist_id: str, body: BookedIn) -> dict:
+    """Someone in the group has the court. Anyone with the link may say so, and a
+    later answer replaces an earlier one."""
+    with Session(db.engine) as session:
+        shortlist = _get(session, shortlist_id)
+        if body.index >= len(shortlist.items):
+            raise HTTPException(400, "Unknown court")
+        shortlist.items = [
+            {**{k: v for k, v in item.items() if k != "booked"}, **({"booked": True} if i == body.index else {})}
+            for i, item in enumerate(shortlist.items)
+        ]
+        session.add(shortlist)
+        session.commit()
+        return _output(session, shortlist)
 
 
 @router.post("/{shortlist_id}/votes")

@@ -395,3 +395,33 @@ def test_week_keeps_a_place_for_a_court_after_work(world, monkeypatch):
     assert names("&favourites=aaaaaaaa") == ["Near Centre", "Far Centre"]  # never at a favourite's expense
     world.slot(1, start="19:00", end="20:00")
     assert names() == ["Near Centre"]  # the nearest is open late itself
+
+
+def test_group_link_keeps_letter_order_and_offers_the_closest_court(world):
+    def court(start, end, key="aaaaaaaa"):
+        return {"sport": "badminton", "composite_key": key, "date": "2030-01-08", "start": start, "end": end}
+    with db.engine.begin() as conn:
+        conn.execute(text("UPDATE public.sportsvenue SET latitude = 51.53 WHERE composite_key = 'bbbbbbbb'"))
+    world.slot(1, start="19:00", end="20:00")
+    world.slot(1, start="18:00", end="19:00")
+    ref = world.client.post("/shortlists/", json={"courts": [court("19:00", "20:00"), court("18:00", "19:00")]}).json()["id"]
+    url = f"/shortlists/{ref}"
+    a, b = world.client.get(url).json()["courts"]
+    assert (a["start"], b["start"]) == ("18:00:00", "19:00:00")
+    assert a["closest"] is None and a["checked"] and not a["booked"]
+
+    world.slot(0, start="18:00", end="19:00")
+    world.slot(1, start="21:00", end="22:00")
+    # 21:00 here is hours off; 18:00 up the road is the better swap.
+    world.slot(1, start="18:00", end="19:00", key="bbbbbbbb")
+    assert world.client.get(url).json()["courts"][0]["closest"]["venue"] == "Far Centre"
+    world.slot(0, start="18:00", end="19:00", key="bbbbbbbb")
+    # 19:00 is nearer, but the group already has it as B.
+    assert world.client.get(url).json()["courts"][0]["closest"]["start"] == "21:00:00"
+
+    world.slot(0, start="19:00", end="20:00")  # the group just took it
+    a, b = world.client.post(f"{url}/booked", json={"index": 1}).json()["courts"]
+    assert b["booked"] and not a["booked"] and a["closest"] is None
+    a, b = world.client.post(f"{url}/booked", json={"index": 0}).json()["courts"]
+    assert a["booked"] and not b["booked"]
+    assert world.client.post(f"{url}/booked", json={"index": 4}).status_code == 400
