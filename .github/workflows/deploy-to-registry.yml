@@ -19,8 +19,9 @@ jobs:
       - name: Unit tests
         uses: ./.github/actions/unit-tests
 
+  # Runs alongside the tests and pushes only the commit tag. Render and the crawl
+  # jobs read `latest`, which moves in deploy-to-cloud once the tests have passed.
   push-to-registry:
-    needs: unit-test
     runs-on: ubuntu-latest
     permissions:
       packages: write
@@ -39,13 +40,20 @@ jobs:
           docker buildx build --platform linux/amd64 --provenance=false --push \
             --cache-from "type=registry,ref=$IMAGE:latest" \
             --cache-to type=inline \
-            --tag "$IMAGE:latest" \
             --tag "$IMAGE:${GITHUB_SHA::7}" .
 
   deploy-to-cloud:
-    needs: push-to-registry
+    needs: [unit-test, push-to-registry]
     runs-on: ubuntu-latest
+    permissions:
+      packages: write
     steps:
+      - name: Login to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - name: Point latest at the tested image
+        run: |
+          image=ghcr.io/sportscanner/app-crawlers
+          docker buildx imagetools create --prefer-index=false --tag "$image:latest" "$image:${GITHUB_SHA::7}"
       - name: Trigger Webhook / Deploy to Render
         run: |
           curl -X POST ${{ secrets.RENDER_DEPLOYMENT_WEBHOOK }}
