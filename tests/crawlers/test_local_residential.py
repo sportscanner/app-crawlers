@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -241,3 +241,50 @@ def test_writers_never_exceed_the_connection_pool(monkeypatch):
         monkeypatch.setattr(local_residential.settings, "DB_POOL_SIZE", size)
         monkeypatch.setattr(local_residential.settings, "DB_MAX_OVERFLOW", overflow)
         assert local_residential._max_writers() == expected
+
+
+def _freshness(monkeypatch, ages):
+    """`ages` maps a provider's website to the age of its newest row, or an error."""
+    def last_refreshed(website, sports):
+        age = ages[website]
+        if isinstance(age, Exception):
+            raise age
+        return [None if age is None else datetime.now() - age for _ in sports]
+
+    monkeypatch.setattr(local_residential, "_last_refreshed", last_refreshed)
+
+
+def test_providers_kept_fresh_elsewhere_are_skipped_until_they_go_stale(monkeypatch):
+    sites = {name: site for name, (site, _) in local_residential.COVERED_ELSEWHERE.items()}
+    names = ["everyoneactive", "matchi", "uelsportsdock", "gladstonego"]
+    _freshness(monkeypatch, {
+        sites["everyoneactive"]: timedelta(minutes=10),
+        sites["matchi"]: timedelta(minutes=46),  # the server has stopped
+        sites["uelsportsdock"]: None,  # no rows at all
+    })
+    assert local_residential._covered_elsewhere(names, scheduled=True) == ["everyoneactive"]
+    # The crawl server asks for its providers by name and always crawls them.
+    assert local_residential._covered_elsewhere(names, scheduled=False) == []
+
+
+def test_places_leisure_is_skipped_even_when_named(monkeypatch):
+    site, limit = local_residential.COVERED_ELSEWHERE["placesleisure"]
+    _freshness(monkeypatch, {site: timedelta(hours=2)})
+    assert local_residential._covered_elsewhere(["placesleisure"], scheduled=False) == ["placesleisure"]
+    _freshness(monkeypatch, {site: limit + timedelta(minutes=1)})
+    assert local_residential._covered_elsewhere(["placesleisure"], scheduled=False) == []
+
+
+def test_a_failed_freshness_check_crawls_everything(monkeypatch):
+    sites = {name: site for name, (site, _) in local_residential.COVERED_ELSEWHERE.items()}
+    _freshness(monkeypatch, {site: RuntimeError("database down") for site in sites.values()})
+    assert local_residential._covered_elsewhere(list(sites), scheduled=True) == []
+
+
+def test_covered_websites_match_the_venue_list():
+    import json
+    from pathlib import Path
+
+    listed = json.loads((Path(local_residential.__file__).parents[1] / "venues.json").read_text())
+    websites = {organisation["organisation_website"] for organisation in listed}
+    assert {site for site, _ in local_residential.COVERED_ELSEWHERE.values()} <= websites

@@ -16,7 +16,7 @@ if it stops, nothing goes down, but the data below gets old.
 | This server | real court prices for Gladstone venues (the crawls look them up) | 03:35 nightly |
 | This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
-| Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Also still runs the server's three providers | 15 minutes to hourly, only while awake |
+| Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Steps in for the server's three providers and Places Leisure only when their data goes stale | 15 minutes to hourly, only while awake |
 
 Server times use the server's clock, which is UTC. The crawl is offset from the
 GitHub runs (:00, :15, :30, :45) so they do not compete for database connections.
@@ -179,8 +179,6 @@ full run once in a while is worthwhile.
 - Playtomic, ClubSpark, Mytime Active and most of Gladstone Go depend on the
   laptop being awake. They need a home connection or another address that is not
   blocked.
-- The laptop still crawls the server's three providers too. Harmless; remove them
-  from its schedule once the server has proved itself.
 - Durham's 11 centres have no data from any machine tried so far.
 - Tennis planning data dates from October 2026. It is about 43 pages, and PlanIt
   rate-limits it before it finishes.
