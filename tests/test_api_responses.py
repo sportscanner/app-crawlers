@@ -27,9 +27,14 @@ PAYLOAD = {
 }
 
 
-def make_request(accept_encoding: str) -> Request:
+def make_request(accept_encoding: str, path: str = "/insights/padel", query: str = "") -> Request:
     return Request(
-        {"type": "http", "headers": [(b"accept-encoding", accept_encoding.encode())]}
+        {
+            "type": "http",
+            "path": path,
+            "query_string": query.encode(),
+            "headers": [(b"accept-encoding", accept_encoding.encode())],
+        }
     )
 
 
@@ -101,12 +106,35 @@ def test_a_rebuilt_report_is_encoded_fresh():
     )
 
 
-def test_encoded_cache_is_bounded():
+def test_a_rebuilt_report_replaces_the_old_one():
+    """Old copies used to stay in memory until 64 newer responses pushed them out."""
     from sportscanner.api import responses
 
-    payloads = [
-        {"i": i, "pad": "x" * 2000} for i in range(responses._ENCODED_MAX_ENTRIES + 10)
-    ]
-    for payload in payloads:
-        json_response(payload, make_request("gzip"))
-    assert len(responses._encoded) <= responses._ENCODED_MAX_ENTRIES
+    responses._encoded.clear()
+    for build in range(5):
+        latest = {**PAYLOAD, "build": build}
+        json_response(latest, make_request("gzip"))
+    assert [entry[0] for entry in responses._encoded.values()] == [latest]
+
+
+def test_urls_do_not_share_an_encoded_body():
+    limited = json_response({"n": 1}, make_request("identity", "/venues/", "limit=1"))
+    everything = json_response({"n": 2}, make_request("identity", "/venues/"))
+    assert limited.body != everything.body
+
+
+def test_encoded_cache_is_bounded(monkeypatch):
+    from sportscanner.api import responses
+
+    responses._encoded.clear()
+    for i in range(responses._ENCODED_MAX_ENTRIES + 10):
+        json_response({"i": i, "pad": "x" * 2000}, make_request("gzip", query=f"i={i}"))
+    assert len(responses._encoded) == responses._ENCODED_MAX_ENTRIES
+
+    monkeypatch.setattr(responses, "_ENCODED_MAX_BYTES", 5000)
+    json_response({"i": "last", "pad": "x" * 2000}, make_request("gzip", query="last"))
+    assert sum(len(entry[1]) for entry in responses._encoded.values()) <= 5000
+
+    # A body over the limit on its own is still served and kept.
+    json_response({"pad": "x" * 9000}, make_request("gzip", query="big"))
+    assert len(responses._encoded) == 1
