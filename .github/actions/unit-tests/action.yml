@@ -1,0 +1,26 @@
+name: Unit tests
+description: Install dependencies with uv and run pytest. Shared by the PR and deploy workflows.
+
+runs:
+  using: composite
+  steps:
+    - name: Set up uv and Python
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        python-version: "3.10"
+        activate-environment: true
+        enable-cache: true
+        # Keep downloaded wheels in the cache, not only the ones built from source.
+        prune-cache: false
+        cache-dependency-glob: |
+          requirements.txt
+          setup.py
+
+    # No Playwright browser: no test launches one.
+    - name: Install dependencies
+      shell: bash
+      run: uv pip install -r requirements.txt -e . black pytest pytest-asyncio
+
+    - name: Run pytest
+      shell: bash
+      run: make test
