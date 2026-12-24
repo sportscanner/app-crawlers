@@ -2,8 +2,8 @@
 
 The database does the heavy lifting (one pass bucketing slots into venue-hours);
 everything after that is the pure metric code in `metrics.py`. Reports are
-cached in-process for a few minutes: the history only changes once per 15-minute
-crawl, and the market report scans up to 35 days of slots.
+cached in-process for half an hour: one crawl barely moves a 28-day average, and
+the market report scans up to 35 days of slots.
 """
 
 import math
@@ -51,7 +51,9 @@ NEARBY_RADIUS_MILES = 3.0
 # observations would miss late bookings and cancellations.
 _MAX_STALENESS_BEFORE_START = timedelta(minutes=90)
 _FORWARD_FRESHNESS = timedelta(hours=3)
-_CACHE_TTL_SECONDS = 10 * 60
+# Each padel build reads the whole 35-day window (5 to 17 seconds of database time in
+# production) and the keep-warm loop pays it all day, visitors or not.
+_CACHE_TTL_SECONDS = 30 * 60
 # A report past its TTL is still served instantly while one background thread
 # rebuilds it. Building one costs 0.5 to 4 seconds of aggregation over 35 days
 # of slot_history, and before this the first visitor after any quiet spell paid
@@ -1227,8 +1229,8 @@ def _due(key: str) -> bool:
 
     Not earlier: a stale entry is still served instantly, so the loop only has
     to keep entries well inside their stale limit. Reports are then at most
-    TTL + one interval old (about 14 minutes, under the 15 minute crawl
-    cadence) and the database pays one rebuild per TTL.
+    TTL + one interval old (about 34 minutes) and the database pays one
+    rebuild per TTL.
     """
     with _cache_lock:
         hit = _cache.get(key)

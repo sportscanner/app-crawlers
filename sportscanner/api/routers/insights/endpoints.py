@@ -14,7 +14,7 @@ from sportscanner.api.routers.insights.schemas import HistoricalReport
 
 router = APIRouter()
 
-# Reports are rebuilt at most every 10 minutes server-side; let browsers and the
+# Reports are rebuilt at most every 30 minutes server-side; let browsers and the
 # CDN reuse them for 5.
 _CACHE_HEADER = "public, max-age=300, stale-while-revalidate=600"
 

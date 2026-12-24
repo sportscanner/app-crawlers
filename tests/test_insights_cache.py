@@ -233,7 +233,7 @@ def test_per_key_ttl_keeps_long_lived_entries_fresh():
         return {"value": len(calls)}
 
     service._cached("h", build, ttl=3600, stale_after=86400)
-    # Past the default 10 minute TTL but inside its own hour: still fresh.
+    # Past the default 30 minute TTL but inside its own hour: still fresh.
     _age("h", service._CACHE_TTL_SECONDS + 1)
     assert service._cached("h", build, ttl=3600, stale_after=86400) == {"value": 1}
     assert calls == [1]
@@ -265,6 +265,12 @@ def test_keep_warm_rebuilds_only_reports_close_to_expiry(monkeypatch):
     _age("market:squash:None", service._CACHE_TTL_SECONDS)
     assert service.refresh_due_reports() == 1
     assert built[0] == ("market", "squash")
+
+
+def test_keep_warm_rebuilds_well_before_a_report_goes_stale():
+    # A report past the stale limit makes a visitor wait for the whole build.
+    oldest = service._CACHE_TTL_SECONDS + 2 * service._KEEP_WARM_INTERVAL_SECONDS
+    assert oldest < service._CACHE_STALE_SECONDS
 
 
 def test_keep_warm_survives_a_failing_build(monkeypatch):
