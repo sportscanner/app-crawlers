@@ -76,6 +76,22 @@ class Settings(BaseSettings):
     AGENT_CHAT_MESSAGES_PER_HOUR: int = 40
     AGENT_CHAT_ANON_MESSAGES_PER_HOUR: int = 10
 
+    # Court alerts (docs/alerts.md). Email is off until RESEND_API_KEY is set and
+    # browser push until both VAPID keys are; the website hides alerts when
+    # email is off.
+    RESEND_API_KEY: Optional[str] = None
+    ALERTS_FROM_EMAIL: str = "Sportscanner <alerts@sportscanner.co.uk>"
+    ALERTS_REPLY_TO: str = "info@sportscanner.co.uk"
+    # Stay inside the email plan. Confirmation emails count towards it too.
+    ALERTS_DAILY_EMAIL_LIMIT: int = 90
+    ALERTS_POLL_SECONDS: int = 300
+    VAPID_PUBLIC_KEY: Optional[str] = None
+    VAPID_PRIVATE_KEY: Optional[str] = None
+    WEBSITE_URL: str = "https://www.sportscanner.co.uk"
+    # Server-side alert events, only for people who accepted analytics.
+    MIXPANEL_TOKEN: Optional[str] = None
+    MIXPANEL_API_HOST: str = "https://api-eu.mixpanel.com"
+
     model_config = SettingsConfigDict(
         env_file=env_file, env_file_encoding="utf-8", extra="ignore"
     )

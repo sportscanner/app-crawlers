@@ -24,6 +24,9 @@ from sportscanner.api.routers.games.endpoints import router as GamesRouter
 from sportscanner.api.routers.health.endpoints import router as HealthRouter
 from sportscanner.api.routers.insights.endpoints import router as InsightsRouter
 from sportscanner.api.routers.demand.endpoints import router as DemandRouter
+from sportscanner.api.routers.alerts.endpoints import router as AlertsRouter
+from sportscanner.api.routers.courts.endpoints import router as CourtsRouter
+from sportscanner.api.routers.shortlists.endpoints import router as ShortlistsRouter
 from sportscanner.api.routers.notifications.endpoints import (
     router as NotificationsRouter,
 )
@@ -89,6 +92,18 @@ def _warm_insights_in_background() -> None:
         logging.warning(f"Insights warm-up not scheduled: {exc!r}")
 
 
+def _start_court_alerts() -> None:
+    """Match and send court alerts for as long as the API runs."""
+    if "pytest" in sys.modules:
+        return
+    from sportscanner.alerts import matcher
+    from sportscanner.storage.postgres.database import engine
+
+    threading.Thread(
+        target=matcher.run_forever, args=(engine,), name="court-alerts", daemon=True
+    ).start()
+
+
 # How long start-up may wait for the market reports before accepting traffic.
 # Render keeps routing to the previous instance until this one listens, so a
 # deploy no longer hands the first visitors a cold 10 second padel report.
@@ -118,6 +133,7 @@ async def _app_lifespan(app: FastAPI):
     supplied, so the warm-up is composed into the lifespan itself.
     """
     _warm_insights_in_background()
+    _start_court_alerts()
     await _wait_for_warm_reports()
     if _mcp_app is not None:
         async with _mcp_app.lifespan(app):
@@ -188,6 +204,17 @@ app.include_router(router=GamesRouter, prefix="/games", tags=["Games"])
 app.include_router(router=InsightsRouter, prefix="/insights", tags=["Insights"])
 
 app.include_router(router=DemandRouter, prefix="/demand", tags=["Demand"])
+
+app.include_router(router=CourtsRouter, prefix="/courts", tags=["Courts"])
+
+# Website features that hold people's addresses and votes, not part of the
+# public API.
+app.include_router(
+    router=AlertsRouter, prefix="/alerts", tags=["internal"], include_in_schema=False
+)
+app.include_router(
+    router=ShortlistsRouter, prefix="/shortlists", tags=["internal"], include_in_schema=False
+)
 
 app.include_router(
     router=GeolocationRouter, prefix="/geolocation", tags=["Geolocation"]
