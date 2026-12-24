@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    # None of these are in the running API or crawlers, and every deploy makes the
+    # API rebuild its reports from cold. `*.md` is the repo root only: the API
+    # serves markdown files from sportscanner/. Run it by hand if ever needed.
+    paths-ignore: ["docs/**", "deploy/**", ".github/**", "*.md"]
   workflow_dispatch:
 
 jobs:
