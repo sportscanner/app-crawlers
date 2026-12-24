@@ -155,6 +155,24 @@ plain timestamp column, so the same comparison is a direct range check.
   against this column; without a spatial index this sequential-scans as venue count
   grows.
 
+## Free space in the slot tables
+
+Every crawl updates every slot it saw, if only to move `last_refreshed`. Postgres
+normally writes the new version to another page and adds an entry to every index. When
+the row's own page has room it does neither (a heap-only, or HOT, update). The slot
+tables are set to `fillfactor = 50` so there is always room. On a local copy of the
+upsert path that cut write-ahead log per crawl by about 70%.
+
+`ensure_slot_fillfactor()` applies it. Schema setup is not part of any deploy step, so
+run it once per database (safe while the site is live, and to repeat):
+
+```bash
+ENV=prod python -c "from sportscanner.storage.postgres.database import engine, ensure_slot_fillfactor as f; f(engine)"
+```
+
+To see whether it works, compare `n_tup_hot_upd` with `n_tup_upd` in
+`pg_stat_user_tables`.
+
 ## slot_history: the insights time series
 
 The slot tables only hold today-forward rows, and once a slot starts its provider

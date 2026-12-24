@@ -395,6 +395,7 @@ def create_db_and_tables(engine):
     ensure_starts_at_column(engine)
     ensure_indoor_column(engine)
     ensure_performance_indexes(engine)
+    ensure_slot_fillfactor(engine)
 
 
 _SLOT_TABLES = ("badminton", "squash", "pickleball", "padel", "tennis")
@@ -457,6 +458,27 @@ def ensure_performance_indexes(engine):
             "ON public.sportsvenue USING GIST (srid)"
         ))
         conn.commit()
+
+
+# Every crawl updates every slot it saw, if only `last_refreshed`. Postgres can do
+# that inside the row's own page, without touching any index, but only when the page
+# has room for the new version. Half-empty pages leave exactly that room.
+SLOT_TABLE_FILLFACTOR = 50
+
+
+def ensure_slot_fillfactor(engine):
+    """Leaves free space in each slot table page so updates stay in place (HOT).
+
+    Safe on a live database and to run repeatedly: it changes a table setting
+    without rewriting rows or blocking reads and writes. Existing full pages
+    empty out as the next crawls update their rows.
+    """
+    with engine.connect() as conn:
+        for table in _SLOT_TABLES:
+            conn.execute(text(
+                f"ALTER TABLE public.{table} SET (fillfactor = {SLOT_TABLE_FILLFACTOR})"
+            ))
+            conn.commit()
 
 
 def initialize_db_and_tables(engine):
