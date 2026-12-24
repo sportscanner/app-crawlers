@@ -1,5 +1,7 @@
 import asyncio
 import itertools
+import threading
+import time
 from abc import ABC, abstractmethod
 from datetime import date
 from typing import Any, Coroutine, Dict, List, Optional, Tuple
@@ -31,6 +33,28 @@ from sportscanner.utils import async_timer, timeit
 from sportscanner.variables import settings
 
 SportsVenue = sportscanner.storage.postgres.tables.SportsVenue
+
+# A crawl asks for its sport's venues once per provider, and crawl jobs open a new
+# database connection for every query (about a second each). One query per sport
+# answers all of them. The short lifetime keeps long-running workers up to date.
+_VENUE_LOOKUP_TTL_SECONDS = 60
+_venue_lookups: Dict[str, Tuple[float, List[SportsVenue]]] = {}
+_venue_lookup_lock = threading.Lock()
+
+
+def _venues_offering(sport: str) -> List[SportsVenue]:
+    """Every provider's venues for `sport`, queried at most once a minute."""
+    with _venue_lookup_lock:
+        cached = _venue_lookups.get(sport)
+        if cached and time.monotonic() - cached[0] < _VENUE_LOOKUP_TTL_SECONDS:
+            return cached[1]
+        venues = db.get_all_rows(
+            db.engine,
+            table=SportsVenue,
+            expression=select(SportsVenue).where(sport == any_(SportsVenue.sports)),
+        )
+        _venue_lookups[sport] = (time.monotonic(), venues)
+        return venues
 
 
 class _CircuitBreaker:
@@ -528,14 +552,12 @@ class BaseCrawler(ABC):
         return sports_centre_lists
 
     def get_venues_by_sport_offering(self, sport: str) -> List[SportsVenue]:
-        """Queries database for Sports venue records against the provided Sport category"""
-        sports_centre_lists: List[SportsVenue] = db.get_all_rows(
-            db.engine,
-            table=SportsVenue,
-            expression=select(SportsVenue)
-            .where(SportsVenue.organisation_website == self.organisation_website)
-            .where(sport == any_(SportsVenue.sports))
-        )
+        """This provider's venues that offer `sport`"""
+        sports_centre_lists: List[SportsVenue] = [
+            venue
+            for venue in _venues_offering(sport)
+            if venue.organisation_website == self.organisation_website
+        ]
         logging.success(
             f"{len(sports_centre_lists)} Sports venue data queried from database for {self.organisation_website}"
         )
