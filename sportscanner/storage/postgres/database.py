@@ -1,6 +1,7 @@
 import uuid
 from datetime import datetime, timedelta
 from enum import Enum
+from random import uniform
 from time import sleep
 from zoneinfo import ZoneInfo
 
@@ -41,20 +42,28 @@ def _pool_options(pool_size: int, max_overflow: int) -> dict:
     }
 
 
-# Crawls save in bursts, so a full database usually frees up within a second.
-_CONNECT_RETRY_DELAYS = (0.25, 0.5, 1.0)
+# Crawls save in bursts, so a full database usually frees up within a second. A
+# visitor should not wait longer; a job can, and eight of them start at once.
+_API_RETRY_DELAYS = (0.25, 0.5, 1.0)
+_JOB_RETRY_DELAYS = (1, 2, 4, 8, 15, 30)
+
+
+def _retry_delays(pool_size: int) -> tuple:
+    return _JOB_RETRY_DELAYS if pool_size <= 1 else _API_RETRY_DELAYS
 
 
 def _connect_with_retry(dialect, _record, cargs, cparams):
     """Wait briefly when every connection is taken instead of failing the request."""
-    for delay in (*_CONNECT_RETRY_DELAYS, None):
+    for delay in (*_retry_delays(settings.DB_POOL_SIZE), None):
         try:
             return dialect.connect(*cargs, **cparams)
         except dialect.dbapi.OperationalError as exc:
             full = "remaining connection slots" in str(exc) or "too many clients" in str(exc)
             if delay is None or not full:
                 raise
-            logging.warning(f"Database is full, retrying in {delay}s")
+            # Spread out, so jobs that were refused together do not return together.
+            delay *= uniform(0.5, 1.5)
+            logging.warning(f"Database is full, retrying in {delay:.1f}s")
             sleep(delay)
 
 

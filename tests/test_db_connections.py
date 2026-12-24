@@ -51,11 +51,21 @@ def test_retries_while_the_database_is_full():
     assert dialect.attempts == 3
 
 
+@pytest.mark.parametrize("pool_size, most_seconds", [(3, 3), (1, 90)])
+def test_visitors_wait_briefly_and_jobs_wait_longer(monkeypatch, pool_size, most_seconds):
+    waited = []
+    monkeypatch.setattr(database, "sleep", waited.append)
+    monkeypatch.setattr(database.settings, "DB_POOL_SIZE", pool_size)
+    with pytest.raises(_Refused):
+        database._connect_with_retry(_Dialect(*[FULL] * 20), None, [], {})
+    assert most_seconds / 6 < sum(waited) <= most_seconds
+
+
 def test_gives_up_when_it_stays_full():
     dialect = _Dialect(*[FULL] * 10)
     with pytest.raises(_Refused):
         database._connect_with_retry(dialect, None, [], {})
-    assert dialect.attempts == 1 + len(database._CONNECT_RETRY_DELAYS)
+    assert dialect.attempts == 1 + len(database._retry_delays(database.settings.DB_POOL_SIZE))
 
 
 def test_other_failures_are_not_retried():
