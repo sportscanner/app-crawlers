@@ -190,7 +190,7 @@ PICKLEBALL = {
     "frogmore-leisure-centre": "135PICK060SH001",
     "greenbank-leisure-centre": "334PICK055SH001",
     "hamble-sports-complex": "199PICK055SH001",
-    "harborough-leisure-centre": "216PICK055OD001",
+    "harborough-leisure-centre": "216PICK060SH002",
     "harpenden-leisure-centre": "275PICK060SH001",
     "hart-leisure-centre": "136PICK060SH001",
     "hemel-hempstead-leisure-centre": "189PICK050SH001",

@@ -117,10 +117,61 @@ jobs:
       cancel-in-progress: true
     steps: *crawl-steps
 
+  # Everyone Active's open data feed accepts GitHub's addresses. The cache carries the
+  # place each run stopped reading; without it a run reads everything, about 5 minutes.
+  everyone-active:
+    name: "Everyone Active open data"
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    # Never cancelled half-way: the next run would have to read everything again.
+    concurrency:
+      group: crawler-everyone-active
+      cancel-in-progress: false
+    steps:
+      - name: Log in to GitHub Container Registry
+        run: echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      - name: Write settings from secrets
+        run: |
+          echo "${{ secrets.FIREBASE_ADMIN_SDK_JSON }}" > /tmp/sportscanner-firebase-adminsdk.json
+          echo "${{ secrets.ENV_FILE_CONTENT }}" > .env
+
+      - name: Restore feed position
+        uses: actions/cache/restore@v4
+        with:
+          path: feed-state
+          key: everyone-active-feed-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: everyone-active-feed-
+
+      - name: Read the feed
+        id: read
+        run: |
+          mkdir -p feed-state
+          image=ghcr.io/sportscanner/app-crawlers:latest
+          for attempt in 1 2 3; do docker pull -q "$image" && break || sleep 10; done
+          docker run --rm --platform=linux/amd64 --network=host --env-file .env \
+            -e GITHUB_ACTIONS \
+            -e DB_POOL_SIZE=1 \
+            -e DB_MAX_OVERFLOW=1 \
+            -e STATE_DIRECTORY=/state \
+            -v "$PWD/feed-state:/state" \
+            -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
+            "$image" \
+            python sportscanner/crawlers/pipeline.py --task everyoneactive
+
+      - name: Save feed position
+        uses: actions/cache/save@v4
+        with:
+          path: feed-state
+          key: everyone-active-feed-${{ github.run_id }}-${{ github.run_attempt }}
+
   update-heartbeat-monitor:
-    needs: [crawl, retry-elsewhere]
+    needs: [crawl, retry-elsewhere, everyone-active]
     # The retry is normally skipped, which must not skip the heartbeat too.
-    if: ${{ needs.crawl.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.retry-elsewhere.result) && !cancelled() }}
+    if: ${{ needs.crawl.result == 'success' && needs.everyone-active.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.retry-elsewhere.result) && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Update heartbeat monitor

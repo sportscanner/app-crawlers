@@ -148,6 +148,7 @@ from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
     coroutines as EveryoneActivePickleballScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
+from sportscanner.crawlers.parsers.everyoneactive import open_feed as everyone_active
 from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
 from sportscanner.crawlers.parsers.gladstonego.core.prices import (
     refresh_prices as refresh_gladstone_prices,
@@ -689,6 +690,47 @@ def bookteq_scraping_pipeline() -> bool:
     return any(slots_by_sport.values())
 
 
+# A read that finds fewer centres than this is broken, not a quiet day.
+_MIN_EVERYONE_ACTIVE_CENTRES = 100
+
+
+@timeit
+def everyone_active_scraping_pipeline() -> bool:
+    """Everyone Active from its open data feed; see parsers/everyoneactive/open_feed.py.
+
+    STATE_DIRECTORY remembers where the feed was left. Without it every run reads the
+    whole feed, which takes about five minutes instead of seconds.
+    """
+    run_started = datetime.now()
+    dates = [
+        date.today() + timedelta(days=i) for i in range(everyone_active.BOOKING_DAYS + 1)
+    ]
+    venues = [
+        v
+        for v in get_all_sports_venues(engine)
+        if v.organisation_website == everyone_active.ORGANISATION_WEBSITE
+    ]
+    slots_by_sport = asyncio.run(
+        everyone_active.crawl(venues, dates, os.environ.get("STATE_DIRECTORY"))
+    )
+    centres = {slot.composite_key for slots in slots_by_sport.values() for slot in slots}
+    if len(centres) < _MIN_EVERYONE_ACTIVE_CENTRES:
+        logging.error(f"Everyone Active: only {len(centres)} centres, tables left untouched")
+        return False
+    for sport, table in (
+        ("badminton", BadmintonMasterTable),
+        ("pickleball", PickleballMasterTable),
+        ("squash", SquashMasterTable),
+    ):
+        slots = fill_estimated_prices(slots_by_sport[sport])
+        if not slots:
+            logging.warning(f"Everyone Active {sport}: no slots, table left untouched")
+            continue
+        insert_records_to_table(slots, table)
+        record_slot_history(table, run_started)
+    return True
+
+
 if __name__ == "__main__":
     """Gathers data from all sources/providers and loads to SQL database"""
 
@@ -704,6 +746,7 @@ if __name__ == "__main__":
             "placesleisure",
             "leisurehub",
             "bookteq",
+            "everyoneactive",
             "gladstoneprices",
             "all",
         ],
@@ -746,6 +789,9 @@ if __name__ == "__main__":
     elif args.task == "bookteq":
         logging.info("Starting Bookteq scraping pipeline...")
         sys.exit(0 if bookteq_scraping_pipeline() else 1)
+    elif args.task == "everyoneactive":
+        logging.info("Starting Everyone Active scraping pipeline...")
+        sys.exit(0 if everyone_active_scraping_pipeline() else 1)
     elif args.task == "gladstoneprices":
         logging.info("Refreshing Gladstone Go prices...")
         sys.exit(0 if refresh_gladstone_prices() else 1)

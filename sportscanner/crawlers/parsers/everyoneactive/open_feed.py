@@ -16,7 +16,7 @@ import asyncio
 import gzip
 import json
 from collections import defaultdict
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 from zoneinfo import ZoneInfo
@@ -32,6 +32,9 @@ from sportscanner.storage.postgres.tables import SportsVenue
 SLOTS_URL = "https://opendata.leisurecloud.live/api/feeds/EveryoneActive-live-slots"
 ORGANISATION_WEBSITE = "https://www.everyoneactive.com/"
 STATE_FILE = "everyoneactive.json.gz"
+
+# The public can book this many days ahead. The feed lists later days too, as 0 left.
+BOOKING_DAYS = 7
 
 _LONDON = ZoneInfo("Europe/London")
 _SECTIONS = 60
@@ -161,25 +164,35 @@ def _save_state(path: Optional[Path], state: dict) -> None:
 def build_rows(
     venues: Sequence[SportsVenue], slots: Iterable[dict], dates: Sequence[date]
 ) -> Dict[str, List[UnifiedParserSchema]]:
-    """One row per centre, sport and time that is on sale to the public."""
+    """One row per centre, sport and time that is on sale to the public.
+
+    Times nobody can book yet also read "0 left". They are not sold out, so they must
+    not be stored as full: later days are left out, and so is an activity's furthest day
+    until it has something free (booking opens at different hours).
+    """
     owners: Dict[str, List[Tuple[SportsVenue, str]]] = defaultdict(list)
     for venue in venues:
         for sport, activities in ACTIVITY_IDS.items():
             if sport in venue.sports and venue.slug in activities:
                 owners[activities[venue.slug]].append((venue, sport))
 
-    wanted, now = set(dates), datetime.now(timezone.utc)
+    now = datetime.now(timezone.utc)
+    furthest = now.astimezone(_LONDON).date() + timedelta(days=BOOKING_DAYS)
+    wanted = {day for day in dates if day <= furthest}
+    slots = list(slots)
+
+    def uk(value: str) -> datetime:
+        return datetime.fromisoformat(value).astimezone(_LONDON)
+
+    opened = {s["activity"] for s in slots if s["free"] and uk(s["start"]).date() == furthest}
     rows: Dict[str, List[UnifiedParserSchema]] = defaultdict(list)
     for slot in slots:
-        # About a week ahead the feed lists times nobody can book yet as 0 left with
-        # no price. They are not sold out, so they must not be stored as full.
         if not slot["free"] and slot["price"] is None:
             continue
-        start = datetime.fromisoformat(slot["start"])
-        if start <= now:
+        start, end = uk(slot["start"]), uk(slot["end"])
+        if start <= now or start.date() not in wanted:
             continue
-        start, end = start.astimezone(_LONDON), datetime.fromisoformat(slot["end"]).astimezone(_LONDON)
-        if start.date() not in wanted:
+        if start.date() == furthest and slot["activity"] not in opened:
             continue
         for venue, sport in owners.get(slot["activity"], ()):
             rows[sport].append(
