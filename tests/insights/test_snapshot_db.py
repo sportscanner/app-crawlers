@@ -24,6 +24,8 @@ def test_daily_snapshots_preserve_genuine_quotes_and_reject_stale_or_estimated_r
     outer = connection.begin()
     monkeypatch.setattr(db, "Session", lambda _: Session(bind=connection, join_transaction_mode="create_savepoint"))
     monkeypatch.setattr(db, "engine", connection)
+    # Already ensured above; the patched engine is a Connection, which has no connect().
+    monkeypatch.setattr(db, "ensure_slot_history_table", lambda _engine: None)
     try:
         venue = connection.execute(text("SELECT composite_key FROM public.sportsvenue LIMIT 1")).scalar_one()
         refreshed = datetime.now(ZoneInfo("Europe/London")).replace(tzinfo=None) + timedelta(seconds=5)
