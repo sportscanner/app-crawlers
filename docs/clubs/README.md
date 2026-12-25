@@ -34,7 +34,7 @@ detail that sits underneath it.
 | TPC-MatchPoint | [matchpoint.md](matchpoint.md) | padel | 12 (+ Stratford Padel Club) | healthy (4 PadelStars venues added Dec 2026; one shared grid mixes pickleball and is filtered by court name) |
 | Padel Mates | [padel-mates.md](padel-mates.md) | padel, pickleball | 77 | healthy (added Aug 2026; 14 UK clubs added Dec 2026 from the public club registry) |
 | Mytime Active (Bromley) | [mytime-active.md](mytime-active.md) | badminton, squash | 2 | healthy (added Aug 2026, Gladstone Go tenant) |
-| LTA ClubSpark | [clubspark.md](clubspark.md) | tennis | 6 (starting seed) | new (added Aug 2026); API confirmed live in research, but got Cloudflare 403 on re-verification from a different IP: needs a real scheduled run checked before calling this healthy |
+| LTA ClubSpark | [clubspark.md](clubspark.md) | tennis | 6 (starting seed) | paused 25 Dec 2026: terms forbid automated access without written consent |
 | PadelOS (UK Padel) | [padelos.md](padelos.md) | padel | 5 | healthy (added Dec 2026, all 5 UK PADEL clubs verified live on 2 dates, 249 60-minute slots) |
 | Leisure Hub (LhWeb tenants) | [leisure-hub.md](leisure-hub.md) | badminton, pickleball, squash | 123 (41 operators) | healthy, crawled hourly by the crawl server; 89 venues added 2026-12-22 |
 

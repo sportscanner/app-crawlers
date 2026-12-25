@@ -22,6 +22,9 @@ class Settings(BaseSettings):
     # make the padel crawl so slow that it stalls and drags down the other
     # padel providers. Set PLAYTOMIC_PADEL_ENABLED=true to bring it back.
     PLAYTOMIC_PADEL_ENABLED: bool = False
+    # Off since 25 Dec 2026: ClubSpark's terms (4.3) forbid automated access without
+    # written consent. Turn on only once they have given it.
+    CLUBSPARK_ENABLED: bool = False
     # Comma-separated providers the pipeline leaves to another machine, e.g.
     # "everyoneactive,matchi". See pipeline.unless_skipped.
     CRAWL_SKIP_PROVIDERS: str = ""

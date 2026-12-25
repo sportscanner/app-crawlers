@@ -16,7 +16,7 @@ if it stops, nothing goes down, but the data below gets old.
 | This server | real court prices for Gladstone venues (the crawls look them up) | 03:35 nightly |
 | This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
-| Laptop (launchd) | Playtomic, ClubSpark, Mytime Active, Gladstone Go. Steps in for the server's three providers and Places Leisure only when their data goes stale | 15 minutes to hourly, only while awake |
+| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for the server's three providers and Places Leisure only when their data goes stale | 15 minutes to hourly, only while awake |
 
 Server times use the server's clock, which is UTC. The crawl is offset from the
 GitHub runs (:00, :15, :30, :45) so they do not compete for database connections.
@@ -176,7 +176,8 @@ full run once in a while is worthwhile.
 
 ## Known gaps (2026-12-21)
 
-- Playtomic, ClubSpark, Mytime Active and most of Gladstone Go depend on the
+- ClubSpark is paused until they consent (`docs/clubs/clubspark.md`).
+- Playtomic, Mytime Active and most of Gladstone Go depend on the
   laptop being awake. They need a home connection or another address that is not
   blocked.
 - Durham's 11 centres have no data from any machine tried so far.

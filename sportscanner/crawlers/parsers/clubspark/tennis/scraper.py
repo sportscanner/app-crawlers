@@ -128,6 +128,10 @@ class ClubSparkTennisCrawler(BaseCrawler):
     async def _crawl_async(
         self, sports_venues: List[SportsVenue], dates: List[date]
     ) -> List[UnifiedParserSchema]:
+        # Every route in (pipeline, laptop, scheduler, direct run) ends here.
+        if not settings.CLUBSPARK_ENABLED:
+            logging.info("ClubSpark is paused (CLUBSPARK_ENABLED); no requests sent")
+            return []
         start_date, end_date = min(dates), max(dates)
         logging.info(
             f"ClubSpark: crawling {len(sports_venues)} venue(s) for {start_date}..{end_date} "

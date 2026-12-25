@@ -1,5 +1,11 @@
 # LTA ClubSpark
 
+> **Paused since 25 December 2026.** ClubSpark's terms (clause 4.3) forbid automated
+> access and availability monitoring without written consent. `CLUBSPARK_ENABLED`
+> in `sportscanner/variables.py` is off, so no route sends a request. Turn it on only
+> with that consent, and use the access they agree to, not the workarounds below.
+> Venue records stay in `venues.json`; they show no times.
+
 49 verified London park tennis venues in `reports/venue-fragments/clubspark.json`, `https://clubspark.lta.org.uk`. Tennis.
 Code: `sportscanner/crawlers/parsers/clubspark/`.
 

@@ -31,8 +31,11 @@ providers' rows are never touched.
 Run manually:
 
     python -m sportscanner.crawlers.local_residential
-    python -m sportscanner.crawlers.local_residential --only clubspark
+    python -m sportscanner.crawlers.local_residential --only mytimeactive
     python -m sportscanner.crawlers.local_residential --dry-run
+
+ClubSpark is paused (`CLUBSPARK_ENABLED` in variables.py): it is left out below and
+`--only clubspark` refuses to run.
 
 Scheduled runs (no `--only`) run Everyone Active, UEL, Matchi, Gladstone Go,
 ClubSpark and Mytime Active, with ClubSpark and Mytime Active held to an hourly
@@ -399,7 +402,12 @@ def _acquire_lock(scope: str) -> Optional[object]:
 
 def _selected_providers(only: Optional[str]) -> List[str]:
     if not only:
-        return [name for name in PROVIDER_SCRAPERS if name not in DEDICATED_PROVIDERS]
+        return [
+            name
+            for name in PROVIDER_SCRAPERS
+            if name not in DEDICATED_PROVIDERS
+            and (name != "clubspark" or settings.CLUBSPARK_ENABLED)
+        ]
     requested = [name.strip().lower() for name in only.split(",") if name.strip()]
     unknown = [name for name in requested if name not in PROVIDER_SCRAPERS]
     if unknown:
@@ -407,6 +415,8 @@ def _selected_providers(only: Optional[str]) -> List[str]:
             f"Unknown provider(s): {', '.join(unknown)}. "
             f"Choose from: {', '.join(PROVIDER_SCRAPERS)}"
         )
+    if "clubspark" in requested and not settings.CLUBSPARK_ENABLED:
+        raise SystemExit("ClubSpark is paused until they give written consent")
     return requested
 
 
