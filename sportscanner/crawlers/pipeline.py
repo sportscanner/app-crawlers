@@ -22,9 +22,6 @@ from sportscanner.crawlers.parsers.activelambeth.badminton.scraper import (
 from sportscanner.crawlers.parsers.citysports.badminton.scraper import (
     coroutines as CitySportsBadmintonScraperCoroutines,
 )
-from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
-    coroutines as EveryoneActiveBadmintonScraperCoroutines,
-)
 from sportscanner.crawlers.parsers.towerhamlets.badminton.scraper import (
     coroutines as TowerHamletsBadmintonScraperCoroutines,
 )
@@ -46,9 +43,6 @@ from sportscanner.crawlers.parsers.better.squash.scraper import (
 )
 from sportscanner.crawlers.parsers.activelambeth.squash.scraper import (
     coroutines as ActiveLambethSquashScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
-    coroutines as EveryoneActiveSquashScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.visionrcl.squash.scraper import (
     coroutines as VisionRclSquashScraperCoroutines,
@@ -143,9 +137,6 @@ from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
     coroutines as GladstoneGoPickleballScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
-    coroutines as EveryoneActivePickleballScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
 from sportscanner.crawlers.parsers.everyoneactive import open_feed as everyone_active
@@ -330,7 +321,6 @@ def badminton_scraping_pipeline():
                 FlowOnlScraperCoroutines(dates, "badminton"),
                 ActiveLambethBadmintonScraperCoroutines(dates),
                 CitySportsBadmintonScraperCoroutines(dates),
-                *unless_skipped("everyoneactive", EveryoneActiveBadmintonScraperCoroutines, dates),
                 SouthwarkLeisureBadmintonScraperCoroutines(dates),
                 HaringeyCouncilBadmintonScraperCoroutines(dates),
                 UELSportsDockBadmintonScraperCoroutines(dates),
@@ -396,7 +386,6 @@ def squash_scraping_pipeline():
             FlowOnlScraperCoroutines(dates, "squash"),
             GladstoneGoSquashScraperCoroutines(dates),
             ActiveLambethSquashScraperCoroutines(dates),
-            *unless_skipped("everyoneactive", EveryoneActiveSquashScraperCoroutines, dates),
             VisionRclSquashScraperCoroutines(dates),
             *unless_skipped("mytimeactive", MytimeActiveSquashScraperCoroutines, dates),
         )
@@ -442,7 +431,6 @@ def pickleball_scraping_pipeline():
             *unless_skipped("playtomic", PlaytomicPickleballScraperCoroutines, dates),
             CourtReservePickleballScraperCoroutines(dates),
             GladstoneGoPickleballScraperCoroutines(dates),
-            *unless_skipped("everyoneactive", EveryoneActivePickleballScraperCoroutines, dates),
         )
     )
     # Flatten nested list structure and remove empty or failed responses

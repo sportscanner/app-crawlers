@@ -16,7 +16,7 @@ on:
 # or writes. Aiven allows 20 connections in total, shared with the API.
 #
 # CRAWL_SKIP_PROVIDERS lists providers that answer 403 to every request from a
-# GitHub runner. Everyone Active and Matchi are crawled by the crawl server
+# GitHub runner. Matchi is crawled by the crawl server
 # (deploy/server-crawler), the others only work from a home connection.
 #
 # Gladstone Go answers 502 to every availability request from GitHub's Canada East
@@ -88,7 +88,7 @@ jobs:
             -e GITHUB_ACTIONS \
             -e DB_POOL_SIZE=1 \
             -e DB_MAX_OVERFLOW=1 \
-            -e CRAWL_SKIP_PROVIDERS=everyoneactive,matchi,playtomic,clubspark,mytimeactive,gladstonego-blocked \
+            -e CRAWL_SKIP_PROVIDERS=matchi,playtomic,clubspark,mytimeactive,gladstonego-blocked \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             "$image" \
             python sportscanner/crawlers/pipeline.py --task ${{ matrix.sport }}

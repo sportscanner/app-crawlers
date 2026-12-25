@@ -5,8 +5,8 @@ and reports what came back. It never connects to the database: venues come from
 `venues.json` and the connection string is replaced with an unusable one.
 
     python scripts/probe_providers.py
-    python scripts/probe_providers.py --only everyoneactive clubspark
-    python scripts/probe_providers.py --only everyoneactive:squash --venues 6
+    python scripts/probe_providers.py --only matchi playtomic
+    python scripts/probe_providers.py --only matchi:padel --venues 6
 
 Verdicts:
     WORKS     availability parsed from at least one venue, nothing refused
@@ -57,7 +57,6 @@ from sportscanner.storage.postgres.tables import SportsVenue  # noqa: E402
 
 DEFAULT_TARGETS = [
     # Handled by the laptop worker today.
-    "everyoneactive:badminton",
     "clubspark:tennis",
     "mytimeactive:badminton",
     "playtomic:padel",

@@ -385,12 +385,11 @@ order — later steps assume earlier ones are done.
   verification is not sufficient on its own. Multiple providers this session
   worked perfectly from a local/dev connection but failed from GitHub
   Actions' runner IPs specifically: CitySport (TLS fingerprint block, fixed
-  with `curl_cffi`), Everyone Active (soft IP block, fixed by routing through
-  the rotating proxy), UEL SportsDock (`ReadTimeout` from GH Actions only,
+  with `curl_cffi`), UEL SportsDock (`ReadTimeout` from GH Actions only,
   same proxy fix), and a handful of Matchi/Playtomic venues (403 on ~40-70%
   of runs, IP-dependent). Always pull the actual job log from the next
   scheduled run and grep for your new provider before calling it done — see
-  `docs/clubs/everyone-active.md` and `docs/clubs/citysport.md` for how this
+  `docs/clubs/citysport.md` for how this
   class of bug was diagnosed each time.
 - If GitHub Actions fails where local succeeds, don't guess — check for a
   clean HTTP error (403 → `get_with_proxy_fallback_on_403()` in
@@ -398,7 +397,7 @@ order — later steps assume earlier ones are done.
   TLS-fingerprint stage before touching the paid rotating proxy; used by
   Matchi/Playtomic/ClubSpark) versus a
   silent hang/timeout (→ the venue needs to route through the proxy directly
-  from the first attempt, like Everyone Active and UEL SportsDock do — a 403
+  from the first attempt, like UEL SportsDock does — a 403
   fallback doesn't trigger on a timeout, there's no clean error to catch).
 - Re-run a couple of *other* already-working providers after your change to
   confirm you didn't regress shared code (`core/interfaces.py`,
@@ -458,8 +457,9 @@ order — later steps assume earlier ones are done.
 - **API Response Format**: Sometimes returns dict with numeric keys, sometimes list
 
 ### Everyone Active (`everyoneactive/`)
-- Uses XML-based booking system
-- Different parsing strategy required
+- Read from its open data feed (OpenActive, CC BY 4.0) by its own job in
+  `crawler-pipeline.yml`; see `docs/clubs/everyone-active.md`
+- Before crawling any provider, check its terms and whether it publishes such a feed
 
 ### Tower Hamlets (`towerhamlets/`)
 - Requires authentication token

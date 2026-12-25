@@ -1,5 +1,5 @@
 [Unit]
-Description=Sportscanner crawl: Everyone Active, Matchi, UEL SportsDock
+Description=Sportscanner crawl: Matchi, UEL SportsDock
 Wants=network-online.target
 After=network-online.target
 
@@ -16,6 +16,6 @@ Environment=CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER=20
 # Follow main, like the image the GitHub Actions crawlers use. A failed pull
 # keeps the current version.
 ExecStartPre=-/usr/bin/git pull --quiet --ff-only
-ExecStart=/home/ubuntu/services/sportscanner-crawler/.venv/bin/python -m sportscanner.crawlers.local_residential --only everyoneactive,matchi,uelsportsdock
+ExecStart=/home/ubuntu/services/sportscanner-crawler/.venv/bin/python -m sportscanner.crawlers.local_residential --only matchi,uelsportsdock
 TimeoutStartSec=12min
 Nice=5

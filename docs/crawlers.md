@@ -44,9 +44,8 @@ Several providers don't fit the per-venue request loop and override
 `ScraperCoroutines` directly instead of forcing their shape through the standard
 strategies: Playtomic and Matchi, since their APIs return all venues for a date
 in one call; CitySport, which needs a TLS-impersonating client instead of httpx
-(see `docs/clubs/citysport.md`); and Everyone Active, which needs a
-TLS-impersonation-with-retry fetch to work around a WAF that blocks GitHub
-Actions runner IPs (see `docs/clubs/everyone-active.md`).
+(see `docs/clubs/citysport.md`). Everyone Active and Bookteq have no crawler at all:
+they are read from their open data feeds.
 
 ## Concurrency: the semaphore
 

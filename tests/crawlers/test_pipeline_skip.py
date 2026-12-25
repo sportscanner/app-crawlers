@@ -12,7 +12,7 @@ def test_unless_skipped_never_calls_a_skipped_scraper(monkeypatch):
 
     dates = [date(2026, 12, 21)]
     monkeypatch.setattr(
-        pipeline.settings, "CRAWL_SKIP_PROVIDERS", "everyoneactive, matchi"
+        pipeline.settings, "CRAWL_SKIP_PROVIDERS", "playtomic, matchi"
     )
     assert pipeline.unless_skipped("matchi", scraper, dates) == []
     assert calls == []

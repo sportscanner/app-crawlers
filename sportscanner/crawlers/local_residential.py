@@ -1,8 +1,8 @@
 """Crawl the providers that GitHub Actions cannot keep fresh.
 
-Everyone Active, UEL SportsDock, LTA ClubSpark and Mytime Active fail 100% from
+UEL SportsDock, LTA ClubSpark and Mytime Active fail 100% from
 GitHub Actions runner IPs and answer normally from a residential one (see
-docs/clubs/everyone-active.md, uel-sportsdock.md, clubspark.md and
+docs/clubs/uel-sportsdock.md, clubspark.md and
 mytime-active.md). The paid rotating proxy was removed in August 2026 because
 its exits were blocklisted by the same WAFs as the runner range, so the laptop
 connection is the egress now.
@@ -37,7 +37,7 @@ Run manually:
 ClubSpark is paused (`CLUBSPARK_ENABLED` in variables.py): it is left out below and
 `--only clubspark` refuses to run.
 
-Scheduled runs (no `--only`) run Everyone Active, UEL, Matchi, Gladstone Go,
+Scheduled runs (no `--only`) run UEL, Matchi, Gladstone Go,
 ClubSpark and Mytime Active, with ClubSpark and Mytime Active held to an hourly
 cadence. Playtomic and Places Leisure are excluded from the default set and run
 from their own launchd agents and locks, because one pass of either is far
@@ -53,7 +53,7 @@ mixed providers every 15 minutes, `uk.co.sportscanner.residential-crawl-playtomi
 every 30 minutes and `uk.co.sportscanner.residential-crawl-placesleisure` every
 two hours.
 
-Everyone Active, Matchi and UEL SportsDock also answer from the Linux server,
+Matchi and UEL SportsDock also answer from the Linux server,
 which runs them with `--only` from a systemd timer. See deploy/server-crawler.
 GitHub Actions crawls Places Leisure. The laptop only steps in for these four when
 their data is older than COVERED_ELSEWHERE allows; `--force` crawls them anyway.
@@ -101,15 +101,6 @@ from sportscanner.crawlers.parsers.clubspark.tennis.scraper import (
     coroutines as ClubSparkTennisScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
-from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
-    coroutines as EveryoneActiveBadmintonScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
-    coroutines as EveryoneActiveSquashScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
-    coroutines as EveryoneActivePickleballScraperCoroutines,
-)
 from sportscanner.crawlers.parsers.gladstonego.padel.scraper import (
     coroutines as GladstoneGoPadelScraperCoroutines,
 )
@@ -209,14 +200,6 @@ PROVIDER_HORIZON_DAYS = {
 }
 
 PROVIDER_SCRAPERS = {
-    "everyoneactive": {
-        "label": "Everyone Active",
-        "scrapers": {
-            "badminton": EveryoneActiveBadmintonScraperCoroutines,
-            "squash": EveryoneActiveSquashScraperCoroutines,
-            "pickleball": EveryoneActivePickleballScraperCoroutines,
-        },
-    },
     "uelsportsdock": {
         "label": "UEL SportsDock",
         "scrapers": {
@@ -284,13 +267,12 @@ STATE_LOCK_PATH = LOG_DIR / "residential-crawl-state.lock"
 # cannot starve the providers that need to be fresh every 15 minutes.
 DEDICATED_PROVIDERS = {"playtomic", "placesleisure"}
 
-# Everyone Active, UEL, Matchi and Gladstone Go run on every tick. Playtomic,
+# UEL, Matchi and Gladstone Go run on every tick. Playtomic,
 # ClubSpark and Mytime Active rate-limit back-to-back probing per source IP:
 # Playtomic returned 14,238 padel slots on a cold IP, then 1,106 and 953 on the
 # next two 15-minute passes; ClubSpark dropped from ~4,500 slots to ~500 on a
 # second pass a minute later. Those three run hourly.
 MIN_INTERVAL_SECONDS = {
-    "everyoneactive": 0,
     "uelsportsdock": 0,
     "matchi": 0,
     "gladstonego": 0,
@@ -308,7 +290,6 @@ _TICK_SLACK_SECONDS = 120
 # laptop crawls them as a fallback. The crawl server runs the first three every 15
 # minutes; GitHub Actions runs Places Leisure every 2 hours for up to 45 minutes.
 COVERED_ELSEWHERE = {
-    "everyoneactive": ("https://www.everyoneactive.com/", timedelta(minutes=45)),
     "matchi": ("https://www.matchi.se", timedelta(minutes=45)),
     "uelsportsdock": ("https://www.uel.ac.uk", timedelta(minutes=45)),
     "placesleisure": ("https://www.placesleisure.org", timedelta(hours=3, minutes=30)),
@@ -400,6 +381,11 @@ def _acquire_lock(scope: str) -> Optional[object]:
     return handle
 
 
+# Crawled another way now. Still accepted, because the crawl server's unit file names
+# them and is only updated by hand.
+RETIRED_PROVIDERS = {"everyoneactive"}
+
+
 def _selected_providers(only: Optional[str]) -> List[str]:
     if not only:
         return [
@@ -409,6 +395,7 @@ def _selected_providers(only: Optional[str]) -> List[str]:
             and (name != "clubspark" or settings.CLUBSPARK_ENABLED)
         ]
     requested = [name.strip().lower() for name in only.split(",") if name.strip()]
+    requested = [name for name in requested if name not in RETIRED_PROVIDERS]
     unknown = [name for name in requested if name not in PROVIDER_SCRAPERS]
     if unknown:
         raise SystemExit(
@@ -787,7 +774,7 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     parser.add_argument(
         "--only",
         help=(
-            "Comma-separated subset: everyoneactive, uelsportsdock, playtomic, "
+            "Comma-separated subset: uelsportsdock, playtomic, "
             "matchi, gladstonego, clubspark, mytimeactive, placesleisure"
         ),
     )

@@ -27,7 +27,8 @@ _PRICED_VENUES = text("""
     JOIN public.sportsvenue v ON v.composite_key = p.composite_key
     WHERE p.sport = :sport AND p.price_per_hour > 0
       AND p.observed_on >= CURRENT_DATE - 3
-      AND NOT (p.sport = 'badminton' AND v.organisation = 'Everyone Active')
+      AND NOT (p.sport = 'badminton' AND v.organisation = 'Everyone Active'
+               AND p.observed_on <= DATE '2026-12-25')
     GROUP BY v.composite_key, v.latitude, v.longitude
 """)
 _VENUES = text(

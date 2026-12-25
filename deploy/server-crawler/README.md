@@ -10,22 +10,23 @@ if it stops, nothing goes down, but the data below gets old.
 |---|---|---|
 | Render | the API | always |
 | GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure (started by this server), the nightly demand model | every 15 minutes, every 2 hours, nightly |
-| This server | Everyone Active, Matchi, UEL SportsDock | :10, :25, :40, :55 |
+| GitHub Actions | Everyone Active, from its open data feed | every 15 minutes |
+| This server | Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
 | This server | Bookteq schools and community halls | :05, :20, :35, :50 |
 | This server | real court prices for Gladstone venues (the crawls look them up) | 03:35 nightly |
 | This server | starts the Places Leisure crawl on GitHub | :47 every 2 hours |
 | This server | planning snapshots for `/insights/planning` | 02:20 |
-| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for the server's three providers and Places Leisure only when their data goes stale | 15 minutes to hourly, only while awake |
+| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for the server's two providers and Places Leisure only when their data goes stale | 15 minutes to hourly, only while awake |
 
 Server times use the server's clock, which is UTC. The crawl is offset from the
 GitHub runs (:00, :15, :30, :45) so they do not compete for database connections.
 
-`crawler-pipeline.yml` sets `CRAWL_SKIP_PROVIDERS` for the five providers that
-answer 403 to every GitHub request: Everyone Active, Matchi, Playtomic, ClubSpark
+`crawler-pipeline.yml` sets `CRAWL_SKIP_PROVIDERS` for the four providers that
+answer 403 to every GitHub request: Matchi, Playtomic, ClubSpark
 and Mytime Active. `gladstonego-blocked` in the same list skips the 24 Gladstone Go
 operators (82 venues) that refuse GitHub and this server. If this server is retired without a replacement, nothing but
-the laptop refreshes the first two.
+the laptop refreshes Matchi.
 
 ## Which providers accept which address
 
@@ -34,7 +35,6 @@ a different answer**, even with the same host. Test before moving.
 
 | Provider | GitHub Actions | This server (AWS Stockholm) | Home connection |
 |---|---|---|---|
-| Everyone Active | blocked | works | works |
 | Matchi | blocked | works | works |
 | UEL SportsDock | works | works | works |
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
@@ -110,7 +110,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    .venv/bin/python scripts/probe_providers.py
    ```
 
-   If Everyone Active or Matchi is blocked, stop here and try another host or
+   If Matchi is blocked, stop here and try another host or
    region.
 
 5. Stop the timers on the old server (last section), then start them on the new
@@ -129,8 +129,7 @@ Built on Ubuntu 24.04 with Python 3.11 and 16 GB of memory.
    journalctl -u sportscanner-crawl -n 200 | grep "crawl finished"
    ```
 
-   A healthy run lists roughly 13,900 badminton, 13,700 pickleball and 10,300
-   squash slots for Everyone Active, and 7,400 padel for Matchi. Zeros mean the
+   A healthy run lists roughly 7,400 padel slots for Matchi. Zeros mean the
    address is blocked.
 
 7. Delete `/etc/sportscanner/crawler.env` and run `gh auth logout` on the old
@@ -153,8 +152,7 @@ change to `requirements.txt`, repeat the `uv pip install` line; after a change t
 the unit files, repeat the `cp` and `daemon-reload` lines.
 
 If a venue goes quiet while the crawl looks healthy, its booking code has probably
-changed. See `docs/clubs/`, in particular `everyone-active.md` and
-`active-lambeth.md`.
+changed. See `docs/clubs/`, in particular `active-lambeth.md`.
 
 ## Planning snapshots
 
@@ -183,8 +181,5 @@ full run once in a while is worthwhile.
 - Durham's 11 centres have no data from any machine tried so far.
 - Tennis planning data dates from October 2026. It is about 43 pages, and PlanIt
   rate-limits it before it finishes.
-- Everyone Active reads one booking code per venue, so Harrow courts 11 to 15
-  (`091BADM060SH001`) and Watford Woodside's after-5pm code (`056BADM06SH002`)
-  are missing.
 - Announcements cannot be posted until `ADMIN_USER_IDS` is set in Render (a Render
   setting, not a server one).

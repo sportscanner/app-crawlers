@@ -256,15 +256,21 @@ def _freshness(monkeypatch, ages):
 
 def test_providers_kept_fresh_elsewhere_are_skipped_until_they_go_stale(monkeypatch):
     sites = {name: site for name, (site, _) in local_residential.COVERED_ELSEWHERE.items()}
-    names = ["everyoneactive", "matchi", "uelsportsdock", "gladstonego"]
+    names = ["placesleisure", "matchi", "uelsportsdock", "gladstonego"]
     _freshness(monkeypatch, {
-        sites["everyoneactive"]: timedelta(minutes=10),
+        sites["placesleisure"]: timedelta(minutes=10),
         sites["matchi"]: timedelta(minutes=46),  # the server has stopped
         sites["uelsportsdock"]: None,  # no rows at all
     })
-    assert local_residential._covered_elsewhere(names, scheduled=True) == ["everyoneactive"]
+    assert local_residential._covered_elsewhere(names, scheduled=True) == ["placesleisure"]
     # The crawl server asks for its providers by name and always crawls them.
-    assert local_residential._covered_elsewhere(names, scheduled=False) == []
+    assert local_residential._covered_elsewhere(names[1:], scheduled=False) == []
+
+
+def test_a_retired_provider_is_ignored_not_refused():
+    assert local_residential._selected_providers("everyoneactive,matchi,uelsportsdock") == [
+        "matchi", "uelsportsdock"
+    ]
 
 
 def test_places_leisure_is_skipped_even_when_named(monkeypatch):

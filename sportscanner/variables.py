@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # written consent. Turn on only once they have given it.
     CLUBSPARK_ENABLED: bool = False
     # Comma-separated providers the pipeline leaves to another machine, e.g.
-    # "everyoneactive,matchi". See pipeline.unless_skipped.
+    # "matchi,playtomic". See pipeline.unless_skipped.
     CRAWL_SKIP_PROVIDERS: str = ""
     # Per-process database pool. The API keeps the default (5 total). Crawl jobs
     # set DB_POOL_SIZE=1, which holds no connection between reads and writes, so

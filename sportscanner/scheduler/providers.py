@@ -67,18 +67,6 @@ from sportscanner.crawlers.parsers.courtreserve.pickleball.scraper import (
 from sportscanner.crawlers.parsers.decathlon.pickleball.scraper import (
     DecathlonCrawler,
 )
-from sportscanner.crawlers.parsers.everyoneactive.core.crawler import (
-    EveryoneActiveCrawler,
-)
-from sportscanner.crawlers.parsers.everyoneactive.badminton.scraper import (
-    EveryoneActiveBadmintonRequestStrategy,
-)
-from sportscanner.crawlers.parsers.everyoneactive.squash.scraper import (
-    EveryoneActiveSquashRequestStrategy,
-)
-from sportscanner.crawlers.parsers.everyoneactive.pickleball.scraper import (
-    EveryoneActivePickleballRequestStrategy,
-)
 from sportscanner.crawlers.parsers.gladstonego.padel.scraper import (
     GladstoneGoPadelCrawler,
 )
@@ -301,28 +289,6 @@ _NAMED_PROVIDERS: tuple[ProviderSpec, ...] = (
         "uel",
         "https://www.uel.ac.uk",
         {"badminton": UELSportsDockCrawler},
-        max_concurrent=1,
-        min_interval_seconds=1.0,
-    ),
-    ProviderSpec(
-        "everyoneactive",
-        "https://www.everyoneactive.com/",
-        {
-            # The shared crawler takes the sport's request strategy; the
-            # registry calls factories with no arguments.
-            "badminton": partial(
-                EveryoneActiveCrawler,
-                request_strategy=EveryoneActiveBadmintonRequestStrategy(),
-            ),
-            "squash": partial(
-                EveryoneActiveCrawler,
-                request_strategy=EveryoneActiveSquashRequestStrategy(),
-            ),
-            "pickleball": partial(
-                EveryoneActiveCrawler,
-                request_strategy=EveryoneActivePickleballRequestStrategy(),
-            ),
-        },
         max_concurrent=1,
         min_interval_seconds=1.0,
     ),
