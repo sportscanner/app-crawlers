@@ -205,6 +205,21 @@ def _load_buckets(
               AND starts_at >= :window_start AND starts_at < :forward_end {venue_filter}
             GROUP BY composite_key
         ),
+        -- Until 25 December 2026 a closing booking window overwrote the last count
+        -- with 0, so a whole day read as fully booked. The real counts are gone:
+        -- leave out days with at least as many such slots as open ones. New rows
+        -- keep their count (BOOKING_CUTOFF in storage/postgres/database.py).
+        cut_off_days AS (
+            SELECT composite_key, date
+            FROM public.slot_history h
+            WHERE sport = :sport
+              AND h.spaces_unit = 'court'
+              AND starts_at >= :window_start AND starts_at <= :now {venue_filter}
+            GROUP BY composite_key, date
+            HAVING COUNT(*) FILTER (
+                       WHERE last_spaces = 0 AND last_available_at >= starts_at - :booking_cutoff
+                   ) >= GREATEST(COUNT(*) FILTER (WHERE last_spaces > 0), 1)
+        ),
         slots AS (
             SELECT
                 h.composite_key,
@@ -223,6 +238,8 @@ def _load_buckets(
               AND CASE WHEN h.starts_at <= :now
                        THEN h.last_seen >= h.starts_at - :staleness
                        ELSE h.last_seen >= :now - :freshness END
+              AND (h.starts_at > :now
+                   OR (h.composite_key, h.date) NOT IN (SELECT composite_key, date FROM cut_off_days))
         )
         SELECT
             composite_key,
@@ -246,6 +263,7 @@ def _load_buckets(
         forward_end=forward_end,
         staleness=_MAX_STALENESS_BEFORE_START,
         freshness=_FORWARD_FRESHNESS,
+        booking_cutoff=db.BOOKING_CUTOFF,
         **({"composite_key": composite_key} if composite_key else {}),
     )
     buckets: List[Bucket] = []

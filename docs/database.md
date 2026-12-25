@@ -197,6 +197,10 @@ insights (`sportscanner/insights/`) compute occupancy and booking value from.
   database. So `last_seen` and `last_available_at` can trail the latest crawl by up
   to 90 minutes while a slot is still hours away, and `observations` counts writes,
   not crawls. Anything that reads `last_seen` must tolerate that.
+- A drop to 0 in the last 30 minutes (`BOOKING_CUTOFF`) is not written. Providers
+  close online booking around then (Everyone Active about 15 minutes before) and
+  every slot reads 0. Rows from before 25 December 2026 have that 0, so insights
+  leaves out venue-days where such slots at least equal the open ones.
 - Keyed on the natural slot identity `(sport, composite_key, date, starting_time,
   ending_time)`, not `uid`, because Tower Hamlets' reload path used to assign random uids.
 - `max_spaces` is the most courts ever seen free for the slot; a venue's court

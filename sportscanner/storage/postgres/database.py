@@ -563,6 +563,9 @@ SLOT_HISTORY_HEARTBEAT = timedelta(minutes=90)
 # Inside this window every run is written: occupancy needs a reading within 90
 # minutes of the start and the demand model within 3 hours.
 SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START = timedelta(hours=3)
+# Providers stop online booking shortly before the start (Everyone Active about 15
+# minutes before) and every slot then reads 0. A drop to 0 this late is not a sale.
+BOOKING_CUTOFF = timedelta(minutes=30)
 # Five sports may start in parallel on the first run after a deploy. Without a
 # lock, their CREATE TABLE IF NOT EXISTS statements can race in PostgreSQL.
 _INSIGHTS_SCHEMA_LOCK_KEY = 0x5C0A12
@@ -690,6 +693,9 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
     SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START. So `last_seen` and `last_available_at`
     can trail the latest crawl by up to the heartbeat while a slot is hours away,
     and `observations` counts writes, not crawls.
+
+    A slot that drops to 0 within BOOKING_CUTOFF of its start is not written: its
+    booking window closed, and the last real count is what occupancy needs.
     """
     sport = TableForLoading.__tablename__
     if sport not in _SLOT_TABLES:
@@ -732,7 +738,9 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
          AND h.date = n.date
          AND h.starting_time = n.starting_time
          AND h.ending_time = n.ending_time
-        WHERE h.sport IS NULL
+        WHERE NOT (n.spaces = 0 AND COALESCE(h.last_spaces, 0) > 0
+                   AND n.starts_at <= :booking_cutoff_until)
+          AND (h.sport IS NULL
            OR n.starts_at <= :always_write_until
            OR h.last_seen <= :heartbeat_cutoff
            OR h.last_spaces <> n.spaces
@@ -742,7 +750,7 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
                AND h.price IS DISTINCT FROM n.price)
            OR h.spaces_unit <> n.spaces_unit
            OR (n.capacity IS NOT NULL AND h.capacity IS DISTINCT FROM n.capacity)
-           OR (n.indoor IS NOT NULL AND h.indoor IS DISTINCT FROM n.indoor)
+           OR (n.indoor IS NOT NULL AND h.indoor IS DISTINCT FROM n.indoor))
         ON CONFLICT (sport, composite_key, date, starting_time, ending_time) DO UPDATE SET
             last_spaces = EXCLUDED.last_spaces,
             max_spaces = GREATEST(h.max_spaces, EXCLUDED.last_spaces),
@@ -845,6 +853,7 @@ def snapshot_slot_history(TableForLoading: sqlmodel.main.SQLModelMetaclass, refr
                 now_london=now_london,
                 refreshed_since=refreshed_since,
                 heartbeat_cutoff=now_london - SLOT_HISTORY_HEARTBEAT,
+                booking_cutoff_until=now_london + BOOKING_CUTOFF,
                 always_write_until=now_london + SLOT_HISTORY_ALWAYS_WRITE_BEFORE_START,
             ),
         )

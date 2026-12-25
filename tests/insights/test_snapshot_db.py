@@ -246,6 +246,65 @@ def test_unchanged_slots_are_not_rewritten(monkeypatch):
         connection.close()
 
 
+def test_closed_booking_window_keeps_the_last_real_count(monkeypatch):
+    """A drop to 0 just before the start is the booking window closing, not a sale."""
+    from sqlalchemy import text
+    from sqlmodel import Session
+    from sportscanner.storage.postgres import database as db
+    from sportscanner.storage.postgres import tables
+
+    if os.getenv("ENV") == "prod":
+        pytest.fail("These tests must run against the development database")
+    db.ensure_slot_history_table(db.engine)
+    noon = datetime.combine(datetime.now(ZoneInfo("Europe/London")).date() + timedelta(days=1), time(12))
+    clock = [noon]
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return clock[0].replace(tzinfo=tz)
+
+    connection = db.engine.connect()
+    outer = connection.begin()
+    monkeypatch.setattr(db, "Session", lambda _: Session(bind=connection, join_transaction_mode="create_savepoint"))
+    monkeypatch.setattr(db, "engine", connection)
+    monkeypatch.setattr(db, "ensure_slot_history_table", lambda _engine: None)
+    monkeypatch.setattr(db, "datetime", Clock)
+    try:
+        venue = connection.execute(text("SELECT composite_key FROM public.sportsvenue LIMIT 1")).scalar_one()
+        starts = {"closing": noon + timedelta(minutes=33), "sold": noon + timedelta(minutes=93)}
+        uids = {name: "insights-test-" + uuid.uuid4().hex for name in starts}
+        for name, start in starts.items():
+            connection.execute(text("""
+                INSERT INTO public.badminton
+                    (uid, category, starting_time, ending_time, date, price, spaces, last_refreshed, composite_key, starts_at)
+                VALUES (:uid, 'badminton', :start, '23:58', :day, '12', 3, :now, :venue, :starts_at)
+            """), dict(uid=uids[name], start=start.time(), day=start.date(), now=noon, venue=venue, starts_at=start))
+
+        def crawl(minutes, spaces):
+            clock[0] = noon + timedelta(minutes=minutes)
+            connection.execute(text("UPDATE public.badminton SET spaces=:spaces, last_refreshed=:now WHERE uid = ANY(:uids)"),
+                               dict(spaces=spaces, now=clock[0], uids=list(uids.values())))
+            db.snapshot_slot_history(tables.BadmintonMasterTable, refreshed_since=clock[0])
+
+        def history(name):
+            return tuple(connection.execute(text("""
+                SELECT last_spaces, last_seen, sold_out_at FROM public.slot_history
+                WHERE sport='badminton' AND composite_key=:venue AND date=:day AND starting_time=:start AND ending_time='23:58'
+            """), dict(venue=venue, day=starts[name].date(), start=starts[name].time())).one())
+
+        crawl(0, 3)
+        crawl(18, 0)
+        assert history("closing") == (3, noon, None)
+        assert history("sold") == (0, clock[0], clock[0])
+        # Real late bookings that leave a court open are still recorded.
+        crawl(20, 1)
+        assert history("closing") == (1, clock[0], None)
+    finally:
+        outer.rollback()
+        connection.close()
+
+
 def test_heartbeat_stays_inside_the_freshness_readers_expect():
     from sportscanner.insights import service
     from sportscanner.storage.postgres import database as db
