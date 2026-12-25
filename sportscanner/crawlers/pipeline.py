@@ -705,7 +705,6 @@ if __name__ == "__main__":
             "leisurehub",
             "bookteq",
             "opendata",
-            "everyoneactive",  # old name of "opendata", until the workflow stops using it
             "gladstoneprices",
             "all",
         ],
@@ -748,7 +747,7 @@ if __name__ == "__main__":
     elif args.task == "bookteq":
         logging.info("Starting Bookteq scraping pipeline...")
         sys.exit(0 if bookteq_scraping_pipeline() else 1)
-    elif args.task in ("opendata", "everyoneactive"):
+    elif args.task == "opendata":
         logging.info("Starting open data pipeline...")
         sys.exit(0 if open_data_scraping_pipeline() else 1)
     elif args.task == "gladstoneprices":

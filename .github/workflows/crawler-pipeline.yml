@@ -117,10 +117,11 @@ jobs:
       cancel-in-progress: true
     steps: *crawl-steps
 
-  # Everyone Active's open data feed accepts GitHub's addresses. The cache carries the
-  # place each run stopped reading; without it a run reads everything, about 5 minutes.
-  everyone-active:
-    name: "Everyone Active open data"
+  # Everyone Active, Tower Hamlets and Southwark. Their open data feeds accept GitHub's
+  # addresses. The cache carries the place each run stopped reading; without it a run
+  # reads everything, about 5 minutes.
+  open-data:
+    name: "Open data feeds"
     permissions:
       contents: read
       packages: read
@@ -128,7 +129,7 @@ jobs:
     timeout-minutes: 14
     # Never cancelled half-way: the next run would have to read everything again.
     concurrency:
-      group: crawler-everyone-active
+      group: crawler-open-data
       cancel-in-progress: false
     steps:
       - name: Log in to GitHub Container Registry
@@ -143,10 +144,13 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: feed-state
-          key: everyone-active-feed-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: everyone-active-feed-
+          key: open-data-feed-${{ github.run_id }}-${{ github.run_attempt }}
+          # The second name is from before 26 December 2026.
+          restore-keys: |
+            open-data-feed-
+            everyone-active-feed-
 
-      - name: Read the feed
+      - name: Read the feeds
         id: read
         run: |
           mkdir -p feed-state
@@ -160,18 +164,18 @@ jobs:
             -v "$PWD/feed-state:/state" \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             "$image" \
-            python sportscanner/crawlers/pipeline.py --task everyoneactive
+            python sportscanner/crawlers/pipeline.py --task opendata
 
       - name: Save feed position
         uses: actions/cache/save@v4
         with:
           path: feed-state
-          key: everyone-active-feed-${{ github.run_id }}-${{ github.run_attempt }}
+          key: open-data-feed-${{ github.run_id }}-${{ github.run_attempt }}
 
   update-heartbeat-monitor:
-    needs: [crawl, retry-elsewhere, everyone-active]
+    needs: [crawl, retry-elsewhere, open-data]
     # The retry is normally skipped, which must not skip the heartbeat too.
-    if: ${{ needs.crawl.result == 'success' && needs.everyone-active.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.retry-elsewhere.result) && !cancelled() }}
+    if: ${{ needs.crawl.result == 'success' && needs.open-data.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.retry-elsewhere.result) && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Update heartbeat monitor
