@@ -100,7 +100,7 @@ def is_bookable(slot: dict, now: datetime) -> bool:
     return notice > (closes or timedelta(0)) and (opens is None or notice <= opens)
 
 
-async def _get(client: httpx.AsyncClient, url: str) -> dict:
+async def get_page(client: httpx.AsyncClient, url: str) -> dict:
     for attempt in range(1, _ATTEMPTS + 1):
         try:
             response = await client.get(url, timeout=_TIMEOUT)
@@ -119,7 +119,7 @@ async def _get(client: httpx.AsyncClient, url: str) -> dict:
 async def _read_feed(client: httpx.AsyncClient, url: str, items: dict, keep) -> str:
     """Apply every change from `url` onwards to `items`; returns the link to resume from."""
     for _ in range(_MAX_PAGES):
-        page = await _get(client, url)
+        page = await get_page(client, url)
         for item in page["items"]:
             data = None if item["state"] == "deleted" else keep(item["data"])
             if data is None:
