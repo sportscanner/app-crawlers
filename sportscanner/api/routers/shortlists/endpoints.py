@@ -71,7 +71,8 @@ def _live(session: Session, court: dict):
         SELECT v.venue_name, v.address, max(s.price) AS price, max(s.booking_url) AS booking_url,
                bool_or(s.spaces > 0) AS open, max(s.last_refreshed) AS checked,
                -- Some venues list places in a session, not courts: never call those courts.
-               max(s.spaces) FILTER (WHERE s.spaces_unit = 'court') AS courts_open
+               -- Capacity 1 is a single court, or a hall where only "some court is free" is known.
+               max(s.spaces) FILTER (WHERE s.spaces_unit = 'court' AND s.capacity IS DISTINCT FROM 1) AS courts_open
         FROM public.{SportscannerSupportedSports(court["sport"]).value} s
         JOIN public.sportsvenue v ON v.composite_key = s.composite_key
         WHERE s.composite_key = :key AND s.date = :date

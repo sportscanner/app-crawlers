@@ -65,7 +65,6 @@ DEFAULT_TARGETS = [
     "uelsportsdock:badminton",
     # Known to work from GitHub Actions, so they show the probe itself is sound.
     "better:badminton",
-    "towerhamlets:badminton",
 ]
 DEFAULT_SPORT = dict(target.split(":") for target in DEFAULT_TARGETS)
 
@@ -158,7 +157,6 @@ def probe(provider: str, sport: str, limit: int, day: date) -> dict:
         module = importlib.import_module(
             f"sportscanner.crawlers.parsers.{provider}.{sport}.scraper"
         )
-        # Called outside an event loop: Tower Hamlets starts a synchronous browser.
         pending = module.coroutines([day])
         jobs = pending if isinstance(pending, list) else [pending]
 

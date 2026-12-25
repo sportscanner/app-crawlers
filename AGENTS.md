@@ -42,7 +42,7 @@ Sportscanner is a court availability aggregator for racket sports (badminton, sq
 - **BadmintonMasterTable**, **SquashMasterTable**, **PickleballMasterTable**, **PadelMasterTable**: Court availability slots, written directly (no staging/swap tables exist in the current schema)
 - **Notification**, **NotificationAck**: User notifications system
 - **Critical**: `srid` column must be populated with `ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)`
-- Writes go through `insert_records_to_table()` (upsert on `uid`, stale rows marked `spaces=0` via SQL `UPDATE`) or `truncate_by_composite_key_and_reload()` (delete + reinsert by `composite_key`, used by TowerHamlets). See `docs/database.md` for the write-path rationale.
+- Writes go through `insert_records_to_table()` (upsert on `uid`, stale rows marked `spaces=0` via SQL `UPDATE`). See `docs/database.md` for the write-path rationale.
 
 ### 3. Crawler System (`sportscanner/crawlers/parsers/`)
 Strategy pattern implementation. A provider supplies only two strategies:
@@ -456,14 +456,10 @@ order — later steps assume earlier ones are done.
 - **API Response Format**: slots under a top-level `data` key; sometimes dict with numeric keys, sometimes list
 - **API Response Format**: Sometimes returns dict with numeric keys, sometimes list
 
-### Everyone Active (`everyoneactive/`)
-- Read from its open data feed (OpenActive, CC BY 4.0) by its own job in
+### Everyone Active, Tower Hamlets, Southwark (`leisurecloud/`)
+- Read from their open data feeds (OpenActive, CC BY 4.0) by the `open-data` job in
   `crawler-pipeline.yml`; see `docs/clubs/everyone-active.md`
 - Before crawling any provider, check its terms and whether it publishes such a feed
-
-### Tower Hamlets (`towerhamlets/`)
-- Requires authentication token
-- `authenticate.py` handles session management
 
 ### CitySports (`citysports/`)
 - University-based booking system

@@ -1,12 +1,13 @@
-"""Everyone Active from its open data feed (OpenActive, CC BY 4.0).
+"""Operators' open data feeds on Leisurecloud (OpenActive, CC BY 4.0).
 
     https://opendata.leisurecloud.live/api/feeds/EveryoneActive-live-slots
 
-The feed is one list of changes for every activity at every centre, 500 rows a page,
-about 2,800 pages from the start. It cannot be filtered. Each page links to the next
-and the last link returns only what changed since, so `crawl` keeps that link and the
-slots we show in `state_dir`: a normal run is a handful of pages. Without a state it
-reads everything, a few sections at a time, in about five minutes.
+A feed is one list of changes for every activity at every centre, 500 rows a page:
+about 2,800 pages from the start for Everyone Active, under 10 for a council. It cannot
+be filtered. Each page links to the next and the last link returns only what changed
+since, so `crawl` keeps that link and the slots we show in `state_dir`: a normal run is
+a handful of pages. Without a state it reads everything, a long feed a few sections at a
+time.
 
 Never build a link to "the end" and ask it twice: pages are cached for hours by their
 address. Following `next` always lands on an address nobody has asked for yet.
@@ -25,25 +26,16 @@ import httpx
 
 from sportscanner.crawlers.parsers.bookteq.feed import get_page
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
-from sportscanner.crawlers.parsers.everyoneactive.activities import ACTIVITY_IDS
+from sportscanner.crawlers.parsers.leisurecloud.sources import Source
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
 
-SLOTS_URL = "https://opendata.leisurecloud.live/api/feeds/EveryoneActive-live-slots"
-ORGANISATION_WEBSITE = "https://www.everyoneactive.com/"
-STATE_FILE = "everyoneactive.json.gz"
-
-# The public can book this many days ahead. The feed lists later days too, as 0 left.
+# The public can book this many days ahead. The feeds list later days too, as 0 left.
 BOOKING_DAYS = 7
 
 _LONDON = ZoneInfo("Europe/London")
-_SECTIONS = 60
 _READERS = 4
 _MAX_PAGES = 1000
-
-
-def _link(after: int) -> str:
-    return f"{SLOTS_URL}?afterTimestamp={after}&afterId=0"
 
 
 def compact_slot(slot: dict) -> dict:
@@ -61,9 +53,13 @@ def compact_slot(slot: dict) -> dict:
 class _Reader:
     """Reads pages and keeps the rows for our activities from today onwards."""
 
-    def __init__(self, client: httpx.AsyncClient, wanted: Iterable[str], today: str):
-        self.client, self.wanted, self.today = client, set(wanted), today
+    def __init__(self, client: httpx.AsyncClient, source: Source, today: str):
+        self.client, self.source, self.today = client, source, today
+        self.wanted = source.activity_ids
         self.pages = 0
+
+    def _link(self, after: int) -> str:
+        return f"{self.source.slots_url}?afterTimestamp={after}&afterId=0"
 
     def _apply(self, page: dict, changes: dict) -> None:
         for item in page["items"]:
@@ -90,15 +86,15 @@ class _Reader:
 
     async def _bounds(self) -> Tuple[int, int]:
         """Where the feed starts, and a position at or past its end."""
-        first = (await get_page(self.client, SLOTS_URL))["items"][0]["modified"]
+        first = (await get_page(self.client, self.source.slots_url))["items"][0]["modified"]
         step = 1_000_000
-        while (await get_page(self.client, _link(first + step)))["items"]:
+        while (await get_page(self.client, self._link(first + step)))["items"]:
             step *= 2
         # Tighten, so the sections hold a similar amount.
         low, high = step // 2, step
         for _ in range(6):
             middle = (low + high) // 2
-            if (await get_page(self.client, _link(first + middle)))["items"]:
+            if (await get_page(self.client, self._link(first + middle)))["items"]:
                 low = middle
             else:
                 high = middle
@@ -107,18 +103,24 @@ class _Reader:
     async def everything(self) -> Tuple[dict, str]:
         """The whole feed, read in sections. A row that changes meanwhile moves to the
         end, so the last section and the next run always see its newest state."""
+        sections_wanted = self.source.sections
+        if sections_wanted == 1:
+            changes, resume = await self.follow(self.source.slots_url)
+            slots = {}
+            _merge(slots, changes)
+            return slots, resume
         first, last = await self._bounds()
-        size = (last - first) // _SECTIONS + 1
+        size = (last - first) // sections_wanted + 1
         limit = asyncio.Semaphore(_READERS)
 
         async def section(number: int) -> Tuple[dict, str]:
             async with limit:
                 start = first - 1 + number * size
-                until = None if number == _SECTIONS - 1 else start + size
-                return await self.follow(_link(start), until)
+                until = None if number == sections_wanted - 1 else start + size
+                return await self.follow(self._link(start), until)
 
-        sections = await asyncio.gather(*(section(n) for n in range(_SECTIONS)))
-        slots: dict = {}
+        sections = await asyncio.gather(*(section(n) for n in range(sections_wanted)))
+        slots = {}
         for changes, _ in sections:
             _merge(slots, changes)
         # The last section starts near the end, so an empty one must not set the link
@@ -139,7 +141,7 @@ def _merge(slots: dict, changes: dict) -> None:
             slots[key] = slot
 
 
-def _load_state(path: Optional[Path], wanted: Sequence[str]) -> Optional[dict]:
+def _load_state(path: Optional[Path], wanted: Iterable[str]) -> Optional[dict]:
     if path is None or not path.exists():
         return None
     try:
@@ -148,7 +150,7 @@ def _load_state(path: Optional[Path], wanted: Sequence[str]) -> Optional[dict]:
         if set(wanted) <= set(state["activities"]) and state["next"]:
             return state
     except (OSError, ValueError, KeyError) as exc:
-        logging.warning(f"Everyone Active: ignoring unreadable state {path}: {exc!r}")
+        logging.warning(f"Open data: ignoring unreadable state {path}: {exc!r}")
     return None
 
 
@@ -161,40 +163,76 @@ def _save_state(path: Optional[Path], state: dict) -> None:
     partial.replace(path)
 
 
+def price_rule_holds(source: Source, slots: Iterable[dict]) -> bool:
+    """Whether a price still means "a court is free", judged by the one-court activities:
+    there the count can be trusted, so a price beside a count of 0 breaks the rule."""
+    broken = [
+        slot
+        for slot in slots
+        if slot["activity"] in source.price_rule_checks
+        and slot["price"] is not None
+        and not slot["free"]
+    ]
+    if broken:
+        logging.error(
+            f"{source.name}: a price no longer means a free court ({len(broken)} times, "
+            f"e.g. {broken[0]}). Using the feed's own counts, which miss open courts."
+        )
+    return not broken
+
+
 def build_rows(
-    venues: Sequence[SportsVenue], slots: Iterable[dict], dates: Sequence[date]
+    source: Source,
+    venues: Sequence[SportsVenue],
+    slots: Iterable[dict],
+    dates: Sequence[date],
+    trust_prices: bool = True,
 ) -> Dict[str, List[UnifiedParserSchema]]:
     """One row per centre, sport and time that is on sale to the public.
 
     Times nobody can book yet also read "0 left". They are not sold out, so they must
     not be stored as full: later days are left out, and so is an activity's furthest day
     until it has something free (booking opens at different hours).
+
+    Southwark gives its badminton halls a count of 1 at most, and 0 when some of the
+    courts are taken. It does give a price only while a court is free, so there a price
+    counts as one free court. The real number is not known: `capacity` 1 says so.
     """
     owners: Dict[str, List[Tuple[SportsVenue, str]]] = defaultdict(list)
     for venue in venues:
-        for sport, activities in ACTIVITY_IDS.items():
-            if sport in venue.sports and venue.slug in activities:
-                owners[activities[venue.slug]].append((venue, sport))
+        for sport, activities in source.activities.items():
+            if sport in venue.sports:
+                for activity in activities.get(venue.slug, ()):
+                    owners[activity].append((venue, sport))
 
     now = datetime.now(timezone.utc)
     furthest = now.astimezone(_LONDON).date() + timedelta(days=BOOKING_DAYS)
     wanted = {day for day in dates if day <= furthest}
     slots = list(slots)
+    by_price = source.count_unreliable if trust_prices else frozenset()
 
     def uk(value: str) -> datetime:
         return datetime.fromisoformat(value).astimezone(_LONDON)
 
-    opened = {s["activity"] for s in slots if s["free"] and uk(s["start"]).date() == furthest}
+    def free_courts(slot: dict) -> int:
+        if slot["activity"] in by_price and slot["price"] is not None:
+            return 1
+        return slot["free"]
+
+    opened = {
+        s["activity"] for s in slots if free_courts(s) and uk(s["start"]).date() == furthest
+    }
     rows: Dict[str, List[UnifiedParserSchema]] = defaultdict(list)
     for slot in slots:
-        if not slot["free"] and slot["price"] is None:
+        free, activity = free_courts(slot), slot["activity"]
+        if not free and slot["price"] is None and not source.unpriced_is_full:
             continue
         start, end = uk(slot["start"]), uk(slot["end"])
         if start <= now or start.date() not in wanted:
             continue
-        if start.date() == furthest and slot["activity"] not in opened:
+        if start.date() == furthest and activity not in opened:
             continue
-        for venue, sport in owners.get(slot["activity"], ()):
+        for venue, sport in owners.get(activity, ()):
             rows[sport].append(
                 UnifiedParserSchema(
                     category=sport.capitalize(),
@@ -202,31 +240,34 @@ def build_rows(
                     ending_time=end.time(),
                     date=start.date(),
                     price=f"£{slot['price']:.2f}" if slot["price"] else "",
-                    spaces=slot["free"],
+                    spaces=free,
+                    capacity=1 if activity in source.count_unreliable else None,
                     composite_key=venue.composite_key,
                     last_refreshed=datetime.now(),
-                    booking_url=f"https://www.everyoneactive.com/centre/{venue.slug}/",
+                    booking_url=source.booking_url(venue.slug, activity, start),
+                    indoor=source.indoor,
                 )
             )
     return rows
 
 
 async def crawl(
+    source: Source,
     venues: Sequence[SportsVenue],
     dates: Sequence[date],
     state_dir: Union[str, Path, None] = None,
-) -> Dict[str, List[UnifiedParserSchema]]:
-    """Slots per sport for every Everyone Active centre."""
-    wanted = sorted({i for activities in ACTIVITY_IDS.values() for i in activities.values()})
-    path = Path(state_dir) / STATE_FILE if state_dir else None
+) -> Tuple[Dict[str, List[UnifiedParserSchema]], bool]:
+    """Slots per sport for every centre of one operator, and whether the feed still
+    works the way we read it."""
+    path = Path(state_dir) / source.state_file if state_dir else None
     today = datetime.now(timezone.utc).date().isoformat()
-    state = _load_state(path, wanted)
+    state = _load_state(path, source.activity_ids)
     started = datetime.now()
 
     async with httpx.AsyncClient(
         follow_redirects=True, headers={"user-agent": "sportscanner-crawler"}
     ) as client:
-        reader = _Reader(client, wanted, today)
+        reader = _Reader(client, source, today)
         if state:
             slots = state["slots"]
             changes, resume = await reader.follow(state["next"])
@@ -235,11 +276,12 @@ async def crawl(
             slots, resume = await reader.everything()
 
     slots = {key: slot for key, slot in slots.items() if slot["start"] >= today}
-    _save_state(path, {"next": resume, "slots": slots, "activities": wanted})
-    rows = build_rows(venues, slots.values(), dates)
+    _save_state(path, {"next": resume, "slots": slots, "activities": sorted(source.activity_ids)})
+    sound = price_rule_holds(source, slots.values())
+    rows = build_rows(source, venues, slots.values(), dates, trust_prices=sound)
     logging.info(
-        f"Everyone Active: {'changes' if state else 'full read'}, {reader.pages} page(s) in "
+        f"{source.name}: {'changes' if state else 'full read'}, {reader.pages} page(s) in "
         f"{(datetime.now() - started).seconds}s :: "
-        + ", ".join(f"{sport}={len(rows[sport])}" for sport in ACTIVITY_IDS)
+        + ", ".join(f"{sport}={len(rows[sport])}" for sport in source.activities)
     )
-    return rows
+    return rows, sound

@@ -10,8 +10,7 @@ Added July 2026 with 8 London centres, expanded UK-wide in December 2026.
 
 Places Leisure runs on the same Gladstone booking engine as Better/GLL and
 Tower Hamlets (`placesleisure.gladstonego.cloud`), but that domain 401s on
-anonymous requests, same auth wall as Tower Hamlets. Unlike Tower Hamlets,
-there's no need for the Playwright/JWT dance here: `placesleisure.org`
+anonymous requests. It is not needed: `placesleisure.org`
 (Umbraco CMS) proxies a public, anonymous subset of the same booking data
 through its own API, used by the site's own timetable widget. No auth needed
 anywhere in this flow, confirmed live.

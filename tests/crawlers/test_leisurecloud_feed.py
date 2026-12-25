@@ -7,8 +7,12 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 
-from sportscanner.crawlers.parsers.everyoneactive import open_feed
-from sportscanner.crawlers.parsers.everyoneactive.activities import ACTIVITY_IDS, BADMINTON
+from sportscanner.crawlers import pipeline
+from sportscanner.crawlers.parsers.leisurecloud import feed as open_feed
+from sportscanner.crawlers.parsers.leisurecloud.everyone_active import BADMINTON
+from sportscanner.crawlers.parsers.leisurecloud.sources import (
+    EVERYONE_ACTIVE, SOURCES, SOUTHWARK, TOWER_HAMLETS,
+)
 from sportscanner.storage.postgres.tables import SportsVenue
 
 VENUES = json.loads((Path(__file__).parents[2] / "sportscanner" / "venues.json").read_text())
@@ -21,7 +25,7 @@ START = 1_500_000_000
 def _venue() -> SportsVenue:
     return SportsVenue(
         composite_key="key", organisation="Everyone Active",
-        organisation_website=open_feed.ORGANISATION_WEBSITE, venue_name="Alton", slug=SLUG,
+        organisation_website=EVERYONE_ACTIVE.organisation_website, venue_name="Alton", slug=SLUG,
         postcode="GU34 1ST", address="", latitude=0, longitude=0, sports=["badminton"],
     )
 
@@ -53,7 +57,7 @@ class Feed:
         following = url
         if page:
             last = page[-1]
-            following = f"{open_feed.SLOTS_URL}?afterTimestamp={last['modified']}&afterId={last['id']}"
+            following = f"{EVERYONE_ACTIVE.slots_url}?afterTimestamp={last['modified']}&afterId={last['id']}"
         return httpx.Response(200, json={"items": page, "next": following})
 
     def change(self, item):
@@ -70,19 +74,23 @@ def run(monkeypatch, tmp_path):
             lambda **kw: client(transport=httpx.MockTransport(feed), **kw),
         )
         feed.asked.clear()
-        rows = asyncio.run(open_feed.crawl([_venue()], list(dates), tmp_path))["badminton"]
+        rows = asyncio.run(open_feed.crawl(EVERYONE_ACTIVE, [_venue()], list(dates), tmp_path))[0]["badminton"]
         return sorted((r.starting_time.hour, r.spaces, r.price) for r in rows)
 
     return _run
 
 
-def test_every_activity_belongs_to_a_listed_centre():
+@pytest.mark.parametrize("source", SOURCES, ids=lambda s: s.name)
+def test_every_activity_belongs_to_a_listed_centre(source):
     listed = {
-        v["slug"]
-        for o in VENUES if o["organisation_website"] == open_feed.ORGANISATION_WEBSITE
-        for v in o["venues"]
+        (sport, v["slug"])
+        for o in VENUES if o["organisation_website"] == source.organisation_website
+        for v in o["venues"] for sport in v["sports"]
     }
-    assert {slug for ids in ACTIVITY_IDS.values() for slug in ids} <= listed
+    shown = {(sport, slug) for sport, ids in source.activities.items() for slug in ids}
+    assert shown <= listed
+    if source is not EVERYONE_ACTIVE:
+        assert shown == listed
 
 
 def test_full_read_then_only_changes(run):
@@ -128,3 +136,54 @@ def test_days_beyond_public_booking_are_not_called_full(run):
     assert run(feed, (last, later)) == []
     feed.change(_item("open", START + 9, hour=11, free=1, day=last))
     assert [spaces for _, spaces, _ in run(feed, (last, later))] == [0, 1]
+
+
+def _council_rows(source, slug, sports, *slots, trust=True):
+    venue = _venue().model_copy(update={"slug": slug, "sports": sports})
+    compact = [
+        {"activity": a, "start": f"{DAY}T{h:02}:00:00+00:00", "end": f"{DAY}T{h:02}:55:00+00:00",
+         "free": free, "price": price}
+        for a, h, free, price in slots
+    ]
+    return open_feed.build_rows(source, [venue], compact, [DAY], trust), compact
+
+
+def test_southwark_badminton_is_open_when_it_has_a_price():
+    slots = [("CWACT00001", 10, 0, 16.35), ("CWACT00001", 11, 1, 16.35), ("CWACT00001", 12, 0, None),
+             ("CWACT00003", 13, 1, 17.2)]
+    rows, compact = _council_rows(SOUTHWARK, "CWLC", ["badminton", "pickleball"], *slots)
+    assert [(r.spaces, r.capacity) for r in rows["badminton"]] == [(1, 1), (1, 1), (0, 1)]
+    assert [(r.spaces, r.price, r.indoor) for r in rows["pickleball"]] == [(1, "£17.20", True)]
+    assert rows["badminton"][0].booking_url == (
+        "https://southwarkcouncil.gladstonego.cloud/book/calendar/CWACT00001"
+        f"?activityDate={DAY}T00:00:00.000Z"
+    )
+    assert open_feed.price_rule_holds(SOUTHWARK, compact)
+
+
+def test_a_price_on_a_taken_single_court_ends_the_price_rule():
+    slots = [("CWACT00001", 10, 0, 16.35), ("CWACT00003", 10, 0, 17.2)]
+    rows, compact = _council_rows(SOUTHWARK, "CWLC", ["badminton"], *slots, trust=False)
+    assert not open_feed.price_rule_holds(SOUTHWARK, compact)
+    assert [r.spaces for r in rows["badminton"]] == [0]
+
+
+def test_tower_hamlets_shows_both_lengths_and_keeps_sold_out_times():
+    slots = [("JACT000010", 10, 3, 13.4), ("JACT000011", 10, 2, 18.05), ("JACT000011", 11, 0, None)]
+    rows, _ = _council_rows(TOWER_HAMLETS, "JOSC", ["badminton"], *slots)
+    assert [(r.spaces, r.price) for r in rows["badminton"]] == [(3, "£13.40"), (2, "£18.05"), (0, "")]
+
+
+def test_one_broken_feed_does_not_stop_the_others(monkeypatch):
+    done = []
+
+    def load(source, _venues, _dates):
+        if source is EVERYONE_ACTIVE:
+            raise ValueError("down")
+        done.append(source.name)
+        return True
+
+    monkeypatch.setattr(pipeline, "get_all_sports_venues", lambda _engine: [])
+    monkeypatch.setattr(pipeline, "_load_open_data", load)
+    assert pipeline.open_data_scraping_pipeline() is False
+    assert done == ["Tower Hamlets", "Southwark"]

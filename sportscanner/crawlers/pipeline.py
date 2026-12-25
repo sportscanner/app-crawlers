@@ -3,7 +3,6 @@ import asyncio
 import itertools
 import os
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
@@ -21,12 +20,6 @@ from sportscanner.crawlers.parsers.activelambeth.badminton.scraper import (
 )
 from sportscanner.crawlers.parsers.citysports.badminton.scraper import (
     coroutines as CitySportsBadmintonScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.towerhamlets.badminton.scraper import (
-    coroutines as TowerHamletsBadmintonScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.southwarkleisure.badminton.scraper import (
-    coroutines as SouthwarkLeisureBadmintonScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.haringey.badminton.scraper import (
     coroutines as HaringeyCouncilBadmintonScraperCoroutines,
@@ -53,9 +46,6 @@ from sportscanner.crawlers.parsers.mytimeactive.squash.scraper import (
 
 from sportscanner.crawlers.parsers.better.pickleball.scraper import (
     coroutines as BetterLeisurePickleballScraperCoroutines,
-)
-from sportscanner.crawlers.parsers.southwarkleisure.pickleball.scraper import (
-    coroutines as SouthwarkLeisurePickleballScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.decathlon.pickleball.scraper import (
     coroutines as DecathlonPickleballScraperCoroutines,
@@ -139,7 +129,8 @@ from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
     coroutines as GladstoneGoPickleballScraperCoroutines,
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
-from sportscanner.crawlers.parsers.everyoneactive import open_feed as everyone_active
+from sportscanner.crawlers.parsers.leisurecloud import feed as open_data
+from sportscanner.crawlers.parsers.leisurecloud.sources import SOURCES as OPEN_DATA_SOURCES
 from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
 from sportscanner.crawlers.parsers.gladstonego.core.prices import (
     refresh_prices as refresh_gladstone_prices,
@@ -165,7 +156,6 @@ from sportscanner.storage.postgres.database import (
     engine,
     get_all_sports_venues,
     insert_records_to_table,
-    truncate_by_composite_key_and_reload,
     delete_past_slots,
     snapshot_slot_history,
 )
@@ -298,14 +288,6 @@ def fill_estimated_prices(
     return slots
 
 
-def crawl_tower_hamlets_badminton(dates: List[date]) -> List[UnifiedParserSchema]:
-    """Runs in its own thread: the browser login uses Playwright's sync API, which
-    cannot share a thread with the event loop the other providers run on."""
-    return asyncio.run(
-        SportscannerCrawlerBot(TowerHamletsBadmintonScraperCoroutines(dates))
-    )
-
-
 @timeit
 def badminton_scraping_pipeline():
     logging.warning(f"Running data refresh for environment: `{settings.ENV}`")
@@ -313,57 +295,36 @@ def badminton_scraping_pipeline():
     today = date.today()
     dates = [today + timedelta(days=i) for i in range(10)]
     logging.info(f"Finding slots for dates: {dates}")
-    with ThreadPoolExecutor(max_workers=1) as pool:
-        tower_hamlets = pool.submit(crawl_tower_hamlets_badminton, dates)
-        responses_for_upsertion: List[UnifiedParserSchema] = asyncio.run(
-            SportscannerCrawlerBot(
-                BetterLeisureBadmintonScraperCoroutines(dates),
-                FlowOnlScraperCoroutines(dates, "badminton"),
-                ActiveLambethBadmintonScraperCoroutines(dates),
-                CitySportsBadmintonScraperCoroutines(dates),
-                SouthwarkLeisureBadmintonScraperCoroutines(dates),
-                HaringeyCouncilBadmintonScraperCoroutines(dates),
-                UELSportsDockBadmintonScraperCoroutines(dates),
-                # Places Leisure runs as its own slower job (see
-                # places_leisure_scraping_pipeline below and
-                # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
-                # availability API needs ~1,500 paced requests for a 10 day window,
-                # which cannot fit this pipeline's 15 minute budget.
-                VisionRclBadmintonScraperCoroutines(dates),
-                *unless_skipped("mytimeactive", MytimeActiveBadmintonScraperCoroutines, dates),
-                GladstoneGoBadmintonScraperCoroutines(dates),
-            )
+    responses_from_all_sources: List[UnifiedParserSchema] = asyncio.run(
+        SportscannerCrawlerBot(
+            BetterLeisureBadmintonScraperCoroutines(dates),
+            FlowOnlScraperCoroutines(dates, "badminton"),
+            ActiveLambethBadmintonScraperCoroutines(dates),
+            CitySportsBadmintonScraperCoroutines(dates),
+            HaringeyCouncilBadmintonScraperCoroutines(dates),
+            UELSportsDockBadmintonScraperCoroutines(dates),
+            # Places Leisure runs as its own slower job (see
+            # places_leisure_scraping_pipeline below and
+            # .github/workflows/places-leisure-pipeline.yml). Its per-timeslot
+            # availability API needs ~1,500 paced requests for a 10 day window,
+            # which cannot fit this pipeline's 15 minute budget.
+            VisionRclBadmintonScraperCoroutines(dates),
+            *unless_skipped("mytimeactive", MytimeActiveBadmintonScraperCoroutines, dates),
+            GladstoneGoBadmintonScraperCoroutines(dates),
         )
-        responses_for_reload: List[UnifiedParserSchema] = tower_hamlets.result()
-
+    )
     # Flatten nested list structure and remove empty or failed responses
-    flattened_responses_for_upsertion: List[UnifiedParserSchema] = (
-        fill_estimated_prices(flatten_responses(responses_for_upsertion))
+    all_slots: List[UnifiedParserSchema] = fill_estimated_prices(
+        flatten_responses(responses_from_all_sources)
     )
-    flattened_responses_for_reload: List[UnifiedParserSchema] = fill_estimated_prices(
-        flatten_responses(responses_for_reload)
-    )
-
     # Housekeeping: drop past-date rows so the table doesn't grow unbounded over time.
     delete_past_slots(BadmintonMasterTable)
-
-    if flattened_responses_for_upsertion or flattened_responses_for_reload:
-        logging.success(
-            f"Total slots collected for Upsert: {len(flattened_responses_for_upsertion)}"
-        )
-        logging.success(
-            f"Total slots collected for Reload: {len(flattened_responses_for_reload)}"
-        )
+    if all_slots:
+        logging.success(f"Total slots collected: {len(all_slots)}")
         logging.info(
             f"Upserting all data to master table: {BadmintonMasterTable.__tablename__}"
         )
-        insert_records_to_table(flattened_responses_for_upsertion, BadmintonMasterTable)
-        logging.info(
-            f"Reloading all data to master table: {BadmintonMasterTable.__tablename__}"
-        )
-        truncate_by_composite_key_and_reload(
-            flattened_responses_for_reload, BadmintonMasterTable
-        )
+        insert_records_to_table(all_slots, BadmintonMasterTable)
         record_slot_history(BadmintonMasterTable, run_started)
         return True
     else:
@@ -424,7 +385,6 @@ def pickleball_scraping_pipeline():
             FlowOnlScraperCoroutines(dates, "pickleball"),
             PadelMatesPickleballScraperCoroutines(dates),
             *unless_skipped("matchi", MatchiPickleballScraperCoroutines, dates),
-            SouthwarkLeisurePickleballScraperCoroutines(dates),
             DecathlonPickleballScraperCoroutines(dates),
             # Places Leisure runs as its own slower job - same provider, same
             # per-timeslot fan-out as the badminton pipeline.
@@ -678,45 +638,55 @@ def bookteq_scraping_pipeline() -> bool:
     return any(slots_by_sport.values())
 
 
-# A read that finds fewer centres than this is broken, not a quiet day.
-_MIN_EVERYONE_ACTIVE_CENTRES = 100
-
-
 @timeit
-def everyone_active_scraping_pipeline() -> bool:
-    """Everyone Active from its open data feed; see parsers/everyoneactive/open_feed.py.
+def open_data_scraping_pipeline() -> bool:
+    """Everyone Active, Tower Hamlets and Southwark from their open data feeds; see
+    parsers/leisurecloud/feed.py.
 
-    STATE_DIRECTORY remembers where the feed was left. Without it every run reads the
-    whole feed, which takes about five minutes instead of seconds.
+    STATE_DIRECTORY remembers where each feed was left. Without it every run reads the
+    whole of each, which takes minutes instead of seconds. One operator failing does not
+    stop the others, but the run still counts as failed.
     """
+    dates = [date.today() + timedelta(days=i) for i in range(open_data.BOOKING_DAYS + 1)]
+    all_venues = get_all_sports_venues(engine)
+    failed = []
+    for source in OPEN_DATA_SOURCES:
+        try:
+            if not _load_open_data(source, all_venues, dates):
+                failed.append(source.name)
+        except Exception as exc:
+            logging.error(f"{source.name}: open data feed failed: {exc!r}")
+            failed.append(source.name)
+    if failed:
+        logging.error(f"Open data not updated for: {', '.join(failed)}")
+    return not failed
+
+
+def _load_open_data(source, all_venues, dates: List[date]) -> bool:
     run_started = datetime.now()
-    dates = [
-        date.today() + timedelta(days=i) for i in range(everyone_active.BOOKING_DAYS + 1)
-    ]
     venues = [
-        v
-        for v in get_all_sports_venues(engine)
-        if v.organisation_website == everyone_active.ORGANISATION_WEBSITE
+        v for v in all_venues if v.organisation_website == source.organisation_website
     ]
-    slots_by_sport = asyncio.run(
-        everyone_active.crawl(venues, dates, os.environ.get("STATE_DIRECTORY"))
+    slots_by_sport, sound = asyncio.run(
+        open_data.crawl(source, venues, dates, os.environ.get("STATE_DIRECTORY"))
     )
     centres = {slot.composite_key for slots in slots_by_sport.values() for slot in slots}
-    if len(centres) < _MIN_EVERYONE_ACTIVE_CENTRES:
-        logging.error(f"Everyone Active: only {len(centres)} centres, tables left untouched")
+    if len(centres) < source.min_venues:
+        logging.error(f"{source.name}: only {len(centres)} centres, tables left untouched")
         return False
-    for sport, table in (
-        ("badminton", BadmintonMasterTable),
-        ("pickleball", PickleballMasterTable),
-        ("squash", SquashMasterTable),
-    ):
+    tables = {
+        "badminton": BadmintonMasterTable,
+        "pickleball": PickleballMasterTable,
+        "squash": SquashMasterTable,
+    }
+    for sport in source.activities:
         slots = fill_estimated_prices(slots_by_sport[sport])
         if not slots:
-            logging.warning(f"Everyone Active {sport}: no slots, table left untouched")
+            logging.warning(f"{source.name} {sport}: no slots, table left untouched")
             continue
-        insert_records_to_table(slots, table)
-        record_slot_history(table, run_started)
-    return True
+        insert_records_to_table(slots, tables[sport])
+        record_slot_history(tables[sport], run_started)
+    return sound
 
 
 if __name__ == "__main__":
@@ -734,7 +704,8 @@ if __name__ == "__main__":
             "placesleisure",
             "leisurehub",
             "bookteq",
-            "everyoneactive",
+            "opendata",
+            "everyoneactive",  # old name of "opendata", until the workflow stops using it
             "gladstoneprices",
             "all",
         ],
@@ -777,9 +748,9 @@ if __name__ == "__main__":
     elif args.task == "bookteq":
         logging.info("Starting Bookteq scraping pipeline...")
         sys.exit(0 if bookteq_scraping_pipeline() else 1)
-    elif args.task == "everyoneactive":
-        logging.info("Starting Everyone Active scraping pipeline...")
-        sys.exit(0 if everyone_active_scraping_pipeline() else 1)
+    elif args.task in ("opendata", "everyoneactive"):
+        logging.info("Starting open data pipeline...")
+        sys.exit(0 if open_data_scraping_pipeline() else 1)
     elif args.task == "gladstoneprices":
         logging.info("Refreshing Gladstone Go prices...")
         sys.exit(0 if refresh_gladstone_prices() else 1)

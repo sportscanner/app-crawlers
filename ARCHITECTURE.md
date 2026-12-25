@@ -6,7 +6,7 @@
 flowchart LR
     subgraph Providers["Booking websites"]
         Better["Better / GLL"]
-        Others["Southwark, TowerHamlets,\nCitySports, Decathlon,\nMatchi, Playtomic, ..."]
+        Others["CitySports, Decathlon,\nMatchi, Playtomic, ..."]
     end
 
     subgraph Backend["app-crawlers (this repo)"]

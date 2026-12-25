@@ -513,7 +513,7 @@ class BaseCrawler(ABC):
         `sport`, and return the scrape coroutine. Returns an empty list when the
         provider has no venues for the sport (nothing to await). Pass `delta=None`
         to crawl every requested date (providers whose API has no per-venue date
-        window, e.g. EveryoneActive / Southwark)."""
+        window)."""
         if delta is None:
             allowable_search_dates = search_dates
         else:

@@ -117,17 +117,8 @@ from sportscanner.crawlers.parsers.playtomic.pickleball.scraper import (
 from sportscanner.crawlers.parsers.playtomic.tennis.scraper import (
     PlaytomicTennisCrawler,
 )
-from sportscanner.crawlers.parsers.southwarkleisure.badminton.scraper import (
-    SouthwarkLeisureCrawler as SouthwarkBadmintonCrawler,
-)
-from sportscanner.crawlers.parsers.southwarkleisure.pickleball.scraper import (
-    SouthwarkLeisureCrawler as SouthwarkPickleballCrawler,
-)
 from sportscanner.crawlers.parsers.stratfordpadel.padel.scraper import (
     StratfordPadelCrawler,
-)
-from sportscanner.crawlers.parsers.towerhamlets.badminton.scraper import (
-    TowerHamletsCrawler,
 )
 from sportscanner.crawlers.parsers.uelsportsdock.badminton.scraper import (
     UELSportsDockCrawler,
@@ -274,12 +265,6 @@ _NAMED_PROVIDERS: tuple[ProviderSpec, ...] = (
         },
     ),
     ProviderSpec(
-        "towerhamlets",
-        "https://be-well.org.uk/",
-        {"badminton": TowerHamletsCrawler},
-        max_concurrent=1,
-    ),
-    ProviderSpec(
         "citysports",
         "https://citysport.org.uk",
         {"badminton": CitySportsCrawler},
@@ -291,14 +276,6 @@ _NAMED_PROVIDERS: tuple[ProviderSpec, ...] = (
         {"badminton": UELSportsDockCrawler},
         max_concurrent=1,
         min_interval_seconds=1.0,
-    ),
-    ProviderSpec(
-        "southwark",
-        "https://southwarkleisure.co.uk/",
-        {
-            "badminton": SouthwarkBadmintonCrawler,
-            "pickleball": SouthwarkPickleballCrawler,
-        },
     ),
     ProviderSpec(
         "decathlon",

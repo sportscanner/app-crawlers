@@ -32,7 +32,7 @@ classDiagram
     BaseCrawler --> CircuitBreaker : tracks per run
 ```
 
-A provider (Better, Southwark, TowerHamlets, and so on) supplies a request strategy
+A provider (Better, Decathlon, Matchi, and so on) supplies a request strategy
 (how to build the HTTP request for a venue and date) and a response parser (how to
 map the raw response into the unified slot schema). `BaseCrawler` owns everything
 else: the fetch loop, concurrency capping, fallback URLs, and the circuit breaker.
@@ -44,7 +44,7 @@ Several providers don't fit the per-venue request loop and override
 `ScraperCoroutines` directly instead of forcing their shape through the standard
 strategies: Playtomic and Matchi, since their APIs return all venues for a date
 in one call; CitySport, which needs a TLS-impersonating client instead of httpx
-(see `docs/clubs/citysport.md`). Everyone Active and Bookteq have no crawler at all:
+(see `docs/clubs/citysport.md`). Everyone Active, Tower Hamlets, Southwark and Bookteq have no crawler at all:
 they are read from their open data feeds.
 
 ## Concurrency: the semaphore

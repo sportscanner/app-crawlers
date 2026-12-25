@@ -1,7 +1,9 @@
 # Everyone Active
 
 152 venues (badminton, pickleball, squash), `https://www.everyoneactive.com/`.
-Code: `sportscanner/crawlers/parsers/everyoneactive/`.
+Code: `sportscanner/crawlers/parsers/leisurecloud/`: `feed.py` reads the feed, `sources.py`
+lists the operators (also [Tower Hamlets](tower-hamlets.md) and
+[Southwark](southwark-leisure.md)), `everyone_active.py` has the activity ids.
 
 ## Open data, not scraping
 
@@ -10,7 +12,7 @@ Since 25 December 2026 the slots come from Everyone Active's own open data feed
 The dataset page is `https://data.everyoneactive.com/OpenActive/`. The licence asks for
 a link to it wherever the data is shown.
 
-- **Runs on GitHub Actions**, job `everyone-active` in `crawler-pipeline.yml`, with every
+- **Runs on GitHub Actions**, job `open-data` in `crawler-pipeline.yml`, with every
   15-minute crawl. The feed does not refuse GitHub's addresses.
 - **It is a list of changes.** 500 rows a page, about 2,800 pages from the start, no
   filters. The job keeps the link it stopped at and our slots (about 500 KB) in the
@@ -34,7 +36,7 @@ in the next 7 days matched.
 
 ## Activity ids
 
-`activities.py` maps each centre slug to one activity per sport. The id is the feed's
+`everyone_active.py` maps each centre slug to one activity per sport. The id is the feed's
 facility-use identifier: the centre's site number, then the activity code
 (`166BADMINTON1` is site 0166, Alton). To add or fix one, search
 `.../EveryoneActive-live-facility-uses` for the centre and copy `identifier`. Match on

@@ -18,9 +18,9 @@ detail that sits underneath it.
 | Active Lambeth | [active-lambeth.md](active-lambeth.md) | badminton, squash | 4 | healthy |
 | Haringey Council | [haringey.md](haringey.md) | badminton | 2 | healthy |
 | Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball | 152 (143 badminton, 98 pickleball, 50 squash) | healthy, from its open data feed on GitHub Actions since 25 Dec 2026 |
-| Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton | 4 | healthy (fragile auth pattern) |
+| Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton | 4 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026 |
 | CitySport (City St George's, University of London) | [citysport.md](citysport.md) | badminton | 1 | healthy (fixed via `curl_cffi` TLS impersonation) |
-| Southwark Leisure | [southwark-leisure.md](southwark-leisure.md) | badminton, pickleball | 2 | healthy |
+| Southwark Leisure | [southwark-leisure.md](southwark-leisure.md) | badminton, pickleball | 2 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026; no badminton court counts |
 | Decathlon | [decathlon.md](decathlon.md) | pickleball | 1 | healthy |
 | Matchi | [matchi.md](matchi.md) | padel, tennis, pickleball | 63 padel, 3 tennis, 2 pickleball | healthy (2 padel venues genuinely unbookable): 11 UK venues added Dec 2026 from the public facility registry, tennis confirmed live with populated slots at Down Hall Hotel |
 | Playtomic | [playtomic.md](playtomic.md) | padel, tennis, pickleball | 74 London + national list | padel runs from the residential worker on a paced London-first rotation; tennis and pickleball stay on the shared pipeline. Deduplicated legacy venue slugs Oct 2026 |

@@ -2,8 +2,7 @@
 Places Leisure strategy implementation.
 
 Places Leisure runs on the same Gladstone booking engine as Better/GLL and
-Tower Hamlets (see docs/clubs/tower-hamlets.md), but doesn't expose it
-directly - calling placesleisure.gladstonego.cloud's API anonymously gets a
+Tower Hamlets, but doesn't expose it directly - calling placesleisure.gladstonego.cloud's API anonymously gets a
 401. Instead, placesleisure.org (Umbraco CMS) proxies a public, anonymous
 subset of it through its own API, used by this site's own timetable widget.
 

@@ -519,41 +519,6 @@ def get_all_sports_venues(engine) -> List[SportsVenue]:
     return sports_venues
 
 
-@timeit
-def truncate_by_composite_key_and_reload(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
-    """
-    Makes the table match the incoming slots exactly for their composite_keys: rows
-    the provider no longer returns are deleted, whatever their date.
-
-    It used to delete and re-insert every row. Tower Hamlets returns about 5,000
-    slots for 4 venues and almost none change between crawls, yet that rewrote all of
-    them, with their indexes and foreign key checks, every 15 minutes.
-    """
-    if not slots_from_all_venues:
-        logging.warning("No slots provided for `Truncate by Composite Key and Reload`; skipping.")
-        return
-
-    all_data = _slot_records(slots_from_all_venues, TableForLoading)
-    composite_keys = {row["composite_key"] for row in all_data}
-    table = TableForLoading.__tablename__
-
-    with Session(engine) as session:
-        _upsert_slots(session, all_data, TableForLoading)
-        deleted = session.execute(
-            text(f"""
-                DELETE FROM public.{table} t
-                WHERE t.composite_key IN :composite_keys
-                  AND NOT EXISTS (SELECT 1 FROM incoming_uid i WHERE i.uid = t.uid)
-            """).bindparams(bindparam("composite_keys", expanding=True)),
-            {"composite_keys": list(composite_keys)},
-        )
-        session.commit()
-        logging.success(
-            f"Reloaded {len(all_data)} slots into {table} "
-            f"(deleted {deleted.rowcount} no longer listed) for composite_keys={composite_keys}"
-        )
-
-
 SLOT_HISTORY_RETENTION_DAYS = 120
 PRICE_HISTORY_RETENTION_DAYS = 400
 # An unchanged slot is only re-stamped this often, except close to its start.

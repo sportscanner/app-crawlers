@@ -10,7 +10,7 @@ if it stops, nothing goes down, but the data below gets old.
 |---|---|---|
 | Render | the API | always |
 | GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure (started by this server), the nightly demand model | every 15 minutes, every 2 hours, nightly |
-| GitHub Actions | Everyone Active, from its open data feed | every 15 minutes |
+| GitHub Actions | Everyone Active, Tower Hamlets and Southwark, from their open data feeds | every 15 minutes |
 | This server | Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
 | This server | Bookteq schools and community halls | :05, :20, :35, :50 |

@@ -1,28 +1,30 @@
 # Southwark Leisure
 
 2 venues, `https://southwarkleisure.co.uk/`. Badminton (both venues), pickleball
-(Canada Water only). Code: `sportscanner/crawlers/parsers/southwarkleisure/`.
+(Canada Water only). Code: `sportscanner/crawlers/parsers/leisurecloud/` (`SOUTHWARK` in
+`sources.py`).
 
-## API shape
+Read from the council's open data feed (OpenActive, CC BY 4.0) since 26 December 2026,
+in the same job as Everyone Active: `SouthwarkCouncil-live-slots`, about 5 pages. How the
+feed works is in [everyone-active.md](everyone-active.md). The dataset page to credit is
+`https://southwarkcouncil-oa.leisurecloud.net/OpenActive/`.
 
-Base: `https://southwarkcouncil.gs-signature.cloud/AWS/api/activity/availability?toUTC={ts}&activityId={activityId}&fromUTC={ts}&locale=en_GB`
+## The badminton count is wrong, the price is not
 
-A Gladstone "gs-signature" API distinct from both the `better-admin.org.uk` and
-`flow.onl` deployments seen elsewhere. Per-venue hardcoded `activityId` strings
-(`CWLC` -> `"CWACT00001"`, `CAS` -> `"CAACT00001"`) keyed by `venue.slug`, same
-pattern as Everyone Active / Matchi / Playtomic's hardcoded-ID maps.
+`maximumUses` is 1 for both badminton activities although each hall has 4 courts, and
+`remainingUses` is often 0 while some courts are free. A price is only given while at
+least one court is free, so for badminton a price means open and no price means full
+(`count_unreliable`). We do not know how many courts are left: these rows have `spaces` 1
+and `capacity` 1, and nothing may say "1 court left" because of it.
 
-Auth is a **static, hardcoded API key** sent as a request header:
-`AuthenticationKey: M0bi1eProB00king$`. This is baked into the source
-(`southwarkleisure/badminton/scraper.py` and `.../pickleball/scraper.py`) rather
-than pulled from env config — it appears to be a shared mobile-app key rather
-than an account-specific secret, but if this API ever starts rejecting requests,
-check whether this key has been rotated before assuming a code bug.
+The rule is our observation, not documented, so every read tests it on the two one-court
+pickleball activities (`price_rule_checks`), whose counts are right. If one of them ever
+has a price and no free court, the job logs an error, falls back to the feed's counts and
+fails.
 
-Dates are passed as UTC timestamp ranges (`get_utc_timestamps`), same helper
-pattern as Everyone Active and Decathlon.
+Checked against the previous crawler on 25 December 2026, next 6 days: pickleball 26 of 26
+open times; badminton 65 of 73 and none wrongly open. The other 8 were The Castle on 31
+December, 07:00 to 14:00, where the feed gives no price.
 
-## Status (July 2026)
-
-Confirmed live: both badminton venues and the one pickleball venue (Canada Water)
-return data. No known issues.
+Only about 7 days are on sale. Pickleball is shown for court 1 (`CWACT00003`); the feed
+also has court 4 (`CWACT00021`).
