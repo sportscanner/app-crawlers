@@ -12,6 +12,7 @@ our own tables, and the list with its votes is deleted after the last court.
 import secrets
 from datetime import date, datetime, time, timedelta
 from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, field_validator
@@ -39,6 +40,9 @@ class CourtRef(BaseModel):
 
 class ShortlistIn(BaseModel):
     courts: List[CourtRef] = Field(min_length=1, max_length=6)
+    # Refuse courts that have gone. Not for telling a group about a court that was
+    # just booked, which is gone for that very reason.
+    must_be_open: bool = False
 
 
 class BookedIn(BaseModel):
@@ -65,7 +69,9 @@ class VoteIn(BaseModel):
 def _live(session: Session, court: dict):
     return session.execute(text(f"""
         SELECT v.venue_name, v.address, max(s.price) AS price, max(s.booking_url) AS booking_url,
-               bool_or(s.spaces > 0) AS open, max(s.last_refreshed) AS checked
+               bool_or(s.spaces > 0) AS open, max(s.last_refreshed) AS checked,
+               -- Some venues list places in a session, not courts: never call those courts.
+               max(s.spaces) FILTER (WHERE s.spaces_unit = 'court') AS courts_open
         FROM public.{SportscannerSupportedSports(court["sport"]).value} s
         JOIN public.sportsvenue v ON v.composite_key = s.composite_key
         WHERE s.composite_key = :key AND s.date = :date
@@ -73,6 +79,37 @@ def _live(session: Session, court: dict):
         GROUP BY v.venue_name, v.address
     """), {"key": court["composite_key"], "date": court["date"],
            "start": court["start"], "end": court["end"]}).first()
+
+
+def _uk(moment: Optional[datetime]) -> Optional[str]:
+    """Stored times are UK wall-clock; sent with their offset so any browser reads them right."""
+    return moment.replace(tzinfo=ZoneInfo("Europe/London")).isoformat() if moment else None
+
+
+def _history(session: Session, court: dict, live, is_open: bool) -> dict:
+    """What our own checks saw of one slot, so a group can see why it is open or gone.
+
+    A slot goes between two checks, so there is a last time it was open and a first
+    time it was not, never an exact moment. `slot_history` skips checks that saw
+    nothing new, so `last_open` can be up to 90 minutes before the true last one."""
+    row = session.execute(text("""
+        SELECT first_seen, first_spaces, last_available_at, sold_out_at, reopened
+        FROM public.slot_history
+        WHERE sport = :sport AND composite_key = :key AND date = :date
+          AND starting_time = :start AND ending_time = :end
+    """), {"sport": court["sport"], "key": court["composite_key"], "date": court["date"],
+           "start": court["start"], "end": court["end"]}).first()
+    gone = None
+    if not is_open:
+        # The slot table is saved moments before its history, so the history may still say open.
+        gone = (row and row.sold_out_at) or (live and row and row.last_available_at and live.checked) or None
+    return {
+        "first_seen": _uk(row.first_seen) if row else None,
+        "first_open": bool(row and row.first_spaces > 0),
+        "last_open": _uk(row.last_available_at) if row else None,
+        "gone": _uk(gone),
+        "reopened": row.reopened if row else 0,
+    }
 
 
 def _closest(session: Session, court: dict, listed: list, now: datetime) -> Optional[dict]:
@@ -126,7 +163,9 @@ def create_shortlist(body: ShortlistIn) -> dict:
             row = _live(session, item)
             if row is None:
                 raise HTTPException(400, "One of those courts is no longer available")
-            items.append({**item, "venue": row.venue_name, "address": row.address})
+            if body.must_be_open and not row.open:
+                raise HTTPException(409, f"{court.start:%H:%M} at {row.venue_name} has just gone. Pick another time.")
+            items.append({**item, "venue": row.venue_name, "address": row.address, "courts_open_then": row.courts_open})
             last = max(last, starts_at)
         # The picture, the page and the replies all go by this order: A, B, C.
         items.sort(key=lambda item: (item["date"], item["start"], item["venue"]))
@@ -163,8 +202,11 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
         is_open = bool(row and row.open and upcoming)
         taken = any(other.get("booked") for other in shortlist.items)
         courts.append({
-            **item, "open": is_open, "booked": bool(item.get("booked")),
-            "checked": row.checked.isoformat() if row and row.checked else None,
+            **item, "open": is_open, "booked": bool(item.get("booked")), "started": not upcoming,
+            "checked": _uk(row.checked) if row else None,
+            "courts_open": row.courts_open if row and is_open else None,
+            # Once play starts the venue stops listing the slot, which is not the same as gone.
+            "history": _history(session, item, row, bool(row and row.open) or not upcoming),
             "closest": None if is_open or taken or not upcoming else _closest(session, item, shortlist.items, now),
             "price": row.price if row else None,
             "booking_url": row.booking_url if row else None,
@@ -172,7 +214,7 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
         })
     mine = next((v for v in votes if voter_id and v.voter_id == voter_id), None)
     return {
-        "id": shortlist.id, "courts": courts, "none_suit": [v.name for v in votes if not v.picks],
+        "id": shortlist.id, "created_at": _uk(shortlist.created_at), "courts": courts, "none_suit": [v.name for v in votes if not v.picks],
         "votes": len(votes), "mine": {"name": mine.name, "picks": mine.picks} if mine else None,
     }
 

@@ -67,6 +67,9 @@ ALERTS_TEST_DB=postgresql://postgres:t@127.0.0.1:55439/postgres pytest tests/ale
 - `POST /shortlists/`, `GET /shortlists/{id}`, `POST /shortlists/{id}/votes`:
   courts someone picked for friends to vote on. Venue names, prices and booking
   links come from our tables, never the request. Deleted two days after the last court.
+  Each court carries `checked` and `history` (first seen, last seen open, first seen
+  gone, times it came back) from `slot_history`, which the link shows as a timeline.
+  `must_be_open` on create refuses courts that have gone.
 - `GET /courts/venue/{composite_key}` and
   `GET /courts/area/{sport}?latitude=&longitude=&radius=`: open courts for the next
   7 days, one request per public page, cached for 10 minutes.

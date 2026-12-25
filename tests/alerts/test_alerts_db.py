@@ -425,3 +425,44 @@ def test_group_link_keeps_letter_order_and_offers_the_closest_court(world):
     a, b = world.client.post(f"{url}/booked", json={"index": 0}).json()["courts"]
     assert a["booked"] and not b["booked"]
     assert world.client.post(f"{url}/booked", json={"index": 4}).status_code == 400
+
+
+def test_group_link_tells_what_became_of_each_court(world):
+    body = {"courts": [{"sport": "badminton", "composite_key": "aaaaaaaa", "date": "2030-01-08", "start": "19:00", "end": "20:00"}]}
+    world.slot(2, reopened=1)
+    made = world.client.post("/shortlists/", json={**body, "must_be_open": True}).json()
+    url = f"/shortlists/{made['id']}"
+    plan = world.client.get(url).json()
+    [court] = plan["courts"]
+    assert plan["created_at"] == "2030-01-07T12:00:00+00:00"
+    assert (court["courts_open_then"], court["courts_open"], court["started"]) == (2, 2, False)
+    assert court["history"]["first_open"] and court["history"]["reopened"] == 1 and court["history"]["gone"] is None
+
+    # Gone in the slot table before the history has caught up.
+    with db.engine.begin() as conn:
+        conn.execute(text("UPDATE public.slot_history SET last_available_at = '2030-01-07 13:00'"))
+    world.at(NOON + timedelta(hours=2))
+    world.slot(0)
+    [court] = world.client.get(url).json()["courts"]
+    assert not court["open"] and court["courts_open"] is None
+    assert (court["history"]["last_open"], court["history"]["gone"]) == ("2030-01-07T13:00:00+00:00", "2030-01-07T13:55:00+00:00")
+    with db.engine.begin() as conn:
+        conn.execute(text("UPDATE public.slot_history SET sold_out_at = '2030-01-07 13:40'"))
+    assert world.client.get(url).json()["courts"][0]["history"]["gone"] == "2030-01-07T13:40:00+00:00"
+
+    # A gone court cannot be sent to choose from, but a booked one can be announced.
+    refused = world.client.post("/shortlists/", json={**body, "must_be_open": True})
+    assert refused.status_code == 409 and "19:00 at Near Centre" in refused.json()["detail"]
+    assert world.client.post("/shortlists/", json=body).status_code == 201
+
+    world.at(TUESDAY + timedelta(hours=21))
+    assert world.client.get(url).json()["courts"][0]["started"]
+
+
+def test_group_link_without_history_still_opens(world):
+    world.slot(1)
+    body = {"courts": [{"sport": "badminton", "composite_key": "aaaaaaaa", "date": "2030-01-08", "start": "19:00", "end": "20:00"}]}
+    ref = world.client.post("/shortlists/", json=body).json()["id"]
+    world.slot(0)
+    [court] = world.client.get(f"/shortlists/{ref}").json()["courts"]
+    assert court["history"] == {"first_seen": None, "first_open": False, "last_open": None, "gone": None, "reopened": 0}
