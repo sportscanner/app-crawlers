@@ -8,6 +8,7 @@ import httpx
 from sportscanner.crawlers.parsers.core.schemas import RawResponseData
 from sportscanner.crawlers.parsers.core.fetch_failures import record_http_status
 from sportscanner.crawlers.parsers.core.interfaces import AbstractResponseParserStrategy
+from sportscanner.crawlers.parsers.utils import retry_once_if_dropped
 from sportscanner.crawlers.helpers import override
 
 from sportscanner.logger import logging
@@ -47,9 +48,11 @@ async def fetch_session_key_and_cookies(
     anonymously to establish the ASP.NET session cookie and harvest the
     per-page-load key that srvc.aspx page methods require. Returns None when
     the key cannot be found (page shape changed)."""
-    response = await client.get(
-        grid_url,
-        headers={**BROWSER_HEADERS, "Accept": "text/html", "Referer": grid_url},
+    response = await retry_once_if_dropped(
+        lambda: client.get(
+            grid_url,
+            headers={**BROWSER_HEADERS, "Accept": "text/html", "Referer": grid_url},
+        )
     )
     record_http_status(response.status_code, headers=response.headers)
     response.raise_for_status()
@@ -80,10 +83,12 @@ async def fetch_cuadro_raw(
         "fecha": fetch_date.strftime("%d/%m/%Y"),
         "key": session_key,
     }
-    response = await client.post(
-        obtener_cuadro_url,
-        json=payload,
-        headers={**BROWSER_HEADERS, "Referer": referer},
+    response = await retry_once_if_dropped(
+        lambda: client.post(
+            obtener_cuadro_url,
+            json=payload,
+            headers={**BROWSER_HEADERS, "Referer": referer},
+        )
     )
     record_http_status(response.status_code, headers=response.headers)
     response.raise_for_status()

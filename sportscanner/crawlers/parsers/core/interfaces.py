@@ -1,5 +1,6 @@
 import asyncio
 import itertools
+import os
 import threading
 import time
 from abc import ABC, abstractmethod
@@ -26,6 +27,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
 from sportscanner.crawlers.parsers.utils import (
     filter_for_allowable_search_dates_for_venue,
     formatted_date_list,
+    retry_once_if_dropped,
     validate_api_response,
 )
 from sportscanner.logger import logging
@@ -223,12 +225,14 @@ class BaseCrawler(ABC):
         provider).
 
         Other 4xx responses are returned immediately so the existing fallback-url
-        handling still sees them. Connection-level errors are already retried
-        inside the httpx client.
+        handling still sees them. Failed connections are already retried inside
+        the httpx client; a timed-out or cut-off reply is retried once here.
         """
         attempts = max(1, self.retry_5xx_attempts + 1)
         for attempt in range(attempts):
-            response = await client.get(url, headers=headers)
+            response = await retry_once_if_dropped(
+                lambda: client.get(url, headers=headers)
+            )
             for _ in range(self.retry_429_attempts):
                 if response.status_code != 429:
                     break
@@ -523,7 +527,24 @@ class BaseCrawler(ABC):
                 f"No venues found for {self.organisation_website} / sport offering: {sport}"
             )
             return []
-        return self.ScraperCoroutines(sport_venues_to_crawl, allowable_search_dates)
+        scrape = self.ScraperCoroutines(sport_venues_to_crawl, allowable_search_dates)
+        if os.environ.get("GITHUB_ACTIONS") == "true" and asyncio.iscoroutine(scrape):
+            return self._warn_if_empty(scrape, sport, len(sport_venues_to_crawl))
+        return scrape
+
+    async def _warn_if_empty(
+            self, scrape: Coroutine[Any, Any, List[UnifiedParserSchema]], sport: str, venues: int
+    ) -> List[UnifiedParserSchema]:
+        """Failed requests return no slots, so a provider that is blocked or down
+        leaves the run green. `::warning` shows it on the run's summary page."""
+        slots = await scrape
+        if not slots:
+            print(
+                f"::warning title=No {sport} slots::{self.organisation_website} returned "
+                f"nothing for {venues} venue(s). It may be down or blocking this runner.",
+                flush=True,
+            )
+        return slots
 
     @timeit
     def crawl(self, sports_venues: List[SportsVenue], dates: List[date]) -> List[UnifiedParserSchema]:

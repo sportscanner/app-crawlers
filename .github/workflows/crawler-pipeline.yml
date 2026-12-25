@@ -18,6 +18,10 @@ on:
 # CRAWL_SKIP_PROVIDERS lists providers that answer 403 to every request from a
 # GitHub runner. Everyone Active and Matchi are crawled by the crawl server
 # (deploy/server-crawler), the others only work from a home connection.
+#
+# Gladstone Go answers 502 to every availability request from GitHub's Canada East
+# runners. A job that lands there stops at once and `retry-elsewhere` crawls that
+# sport on a new runner, which is very rarely in the same region.
 jobs:
   crawl:
     name: "${{ matrix.sport }} crawler"
@@ -33,28 +37,55 @@ jobs:
     concurrency:
       group: crawler-${{ matrix.sport }}
       cancel-in-progress: true
-    steps:
+    # One output per sport: matrix jobs share a single set of outputs.
+    outputs:
+      badminton: ${{ steps.region.outputs.badminton }}
+      squash: ${{ steps.region.outputs.squash }}
+      pickleball: ${{ steps.region.outputs.pickleball }}
+      padel: ${{ steps.region.outputs.padel }}
+      tennis: ${{ steps.region.outputs.tennis }}
+    steps: &crawl-steps
+      # The retry skips this check, so it crawls wherever it lands. Runners outside
+      # Azure do not answer and carry on. Azure's spelling varies ("CanadaEast").
+      - name: Check runner region
+        id: region
+        if: github.job == 'crawl'
+        run: |
+          region=$(curl -s -m 5 --noproxy '*' -H Metadata:true \
+            "http://169.254.169.254/metadata/instance/compute/location?api-version=2021-02-01&format=text" || true)
+          echo "Runner region: ${region:-unknown}"
+          if [ "${region,,}" = "canadaeast" ]; then
+            echo "::notice::Gladstone Go blocks Canada East, crawling ${{ matrix.sport }} on another runner"
+            echo "${{ matrix.sport }}=${{ matrix.sport }}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout code
+        if: ${{ !steps.region.outputs[matrix.sport] }}
         uses: actions/checkout@v5
 
       - name: Set up Docker and log in to GitHub Container Registry
+        if: ${{ !steps.region.outputs[matrix.sport] }}
         run: |
           echo ${{ secrets.GITHUB_TOKEN }} | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
       - name: Write Firebase JSON secret to file
+        if: ${{ !steps.region.outputs[matrix.sport] }}
         run: |
           echo "${{ secrets.FIREBASE_ADMIN_SDK_JSON }}" > /tmp/sportscanner-firebase-adminsdk.json
 
       - name: Create .env file from secret
+        if: ${{ !steps.region.outputs[matrix.sport] }}
         run: |
           echo "${{ secrets.ENV_FILE_CONTENT }}" > .env  # Store the content of your .env file in the secret "ENV_FILE_CONTENT"
 
       - name: Run crawler pipeline container
+        if: ${{ !steps.region.outputs[matrix.sport] }}
         run: |
           echo "Running container for image (tag: latest) to crawl ${{ matrix.sport }}"
           image=ghcr.io/sportscanner/app-crawlers:latest
           for attempt in 1 2 3; do docker pull -q "$image" && break || sleep 10; done
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
+            -e GITHUB_ACTIONS \
             -e DB_POOL_SIZE=1 \
             -e DB_MAX_OVERFLOW=1 \
             -e CRAWL_SKIP_PROVIDERS=everyoneactive,matchi,playtomic,clubspark,mytimeactive,gladstonego-blocked \
@@ -62,8 +93,34 @@ jobs:
             "$image" \
             python sportscanner/crawlers/pipeline.py --task ${{ matrix.sport }}
 
-  update-heartbeat-monitor:
+  retry-elsewhere:
+    name: "${{ matrix.sport }} crawler (new runner)"
     needs: crawl
+    if: ${{ !cancelled() && (needs.crawl.outputs.badminton || needs.crawl.outputs.squash || needs.crawl.outputs.pickleball || needs.crawl.outputs.padel || needs.crawl.outputs.tennis) }}
+    permissions:
+      contents: read
+      packages: read
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sport:
+          - "${{ needs.crawl.outputs.badminton }}"
+          - "${{ needs.crawl.outputs.squash }}"
+          - "${{ needs.crawl.outputs.pickleball }}"
+          - "${{ needs.crawl.outputs.padel }}"
+          - "${{ needs.crawl.outputs.tennis }}"
+        exclude:
+          - sport: ""
+    concurrency:
+      group: crawler-${{ matrix.sport }}
+      cancel-in-progress: true
+    steps: *crawl-steps
+
+  update-heartbeat-monitor:
+    needs: [crawl, retry-elsewhere]
+    # The retry is normally skipped, which must not skip the heartbeat too.
+    if: ${{ needs.crawl.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.retry-elsewhere.result) && !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - name: Update heartbeat monitor

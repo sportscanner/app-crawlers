@@ -39,7 +39,7 @@ a different answer**, even with the same host. Test before moving.
 | UEL SportsDock | works | works | works |
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
 | Gladstone Go, the 24 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
-| Gladstone Go, every other host | works | works | works |
+| Gladstone Go, every other host | works, except from Canada East runners (502), which `crawler-pipeline.yml` retries on another runner | works | works |
 | Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
 | PlanIt (planning data) | rate limited, never finished | works, rate limited on large downloads | not tested |
 

@@ -1,6 +1,22 @@
 from sportscanner.logger import logging
 from datetime import date, timedelta
-from typing import Any, List, Optional
+from typing import Any, Awaitable, Callable, List, Optional
+
+import httpx
+
+
+async def retry_once_if_dropped(
+    send: Callable[[], Awaitable[httpx.Response]],
+) -> httpx.Response:
+    """Send a read-only request again if the site never finished its answer.
+
+    httpx already retries failed connections, but not a slow or cut-off reply.
+    A second failure is raised as usual.
+    """
+    try:
+        return await send()
+    except (httpx.ReadTimeout, httpx.RemoteProtocolError):
+        return await send()
 
 
 def validate_api_response(response, content_type: str, url: str) -> Optional[Any]:
