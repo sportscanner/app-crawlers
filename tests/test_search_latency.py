@@ -36,6 +36,7 @@ class VenueRow(NamedTuple):
     organisation: str
     venue_name: str
     address: str
+    organisation_website: str = "https://www.everyoneactive.com/"
 
 
 VENUES = [
@@ -153,6 +154,7 @@ def test_response_contract(api):
         "distance",
         "price",
         "organization",
+        "source",
         "date",
         "availability",
         "last_refreshed",
@@ -163,6 +165,7 @@ def test_response_contract(api):
     # Without an offset, browsers abroad read it as their own local time.
     assert datetime.fromisoformat(group["last_refreshed"]).utcoffset() is not None
     assert group["organization"] == "Better"
+    assert group["source"]["url"] == "https://data.everyoneactive.com/OpenActive/"
     assert group["distance"] == 1.5
     # Sold-out slots keep showing, flagged unavailable.
     assert [s["available"] for s in group["availability"]] == [True, False]

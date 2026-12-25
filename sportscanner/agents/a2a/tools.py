@@ -81,6 +81,7 @@ def compact_search_results(results: list[dict[str, Any]], ref_prefix: Optional[s
                 **({"ref": f"{ref_prefix}v{i + 1}"} if ref_prefix else {}),
                 "venue": item.get("venue"),
                 "operator": item.get("organization"),
+                **({"source": {k: source[k] for k in ("name", "url")}} if (source := item.get("source")) else {}),
                 "address": item.get("address"),
                 "distance_miles": item.get("distance"),
                 "price_from_gbp": item.get("price"),

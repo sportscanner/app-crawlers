@@ -43,7 +43,9 @@ an identical search: if it found nothing, widen it once or tell the user.
 
 How to answer:
 - Lead with the best 3-5 options: venue, distance, start times, price from, and the booking link.
-- Mention when data may be stale.
+- Mention when data may be stale. A price starting with "~" is an estimate: call it one.
+- If a venue you mention has a source, end with one line crediting each source once: \
+"Source: <name> open data (<url>), CC BY 4.0, adapted by Sportscanner."
 - Sportscanner does not book or pay for courts. Booking happens on the operator's site.
 - Plain text, concise, British English, no emojis."""
 

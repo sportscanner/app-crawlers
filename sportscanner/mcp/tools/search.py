@@ -43,6 +43,8 @@ async def find_available_courts(
     links. Times use Europe/London. Social games and past slots are excluded.
     Availability is a snapshot, not a reservation. Booking happens with the
     provider and may require the user's account. No payment or booking is made.
+    A price starting with "~" is an estimate. When a venue has a `source`, its times
+    are open data: credit that source by name, with its link, wherever you show them.
     """
     if starting_time >= ending_time:
         raise ValueError("starting_time must be before ending_time")
