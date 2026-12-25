@@ -234,7 +234,9 @@ def load_venue_grid(sport: str, composite_key: str) -> List[dict]:
                 return []
             rows = conn.execute(
                 text(
-                    f"SELECT {_PROFILE_COLUMNS} FROM public.slot_demand_profile "
+                    # Not a column list: checks and sold_outs only exist once the
+                    # nightly build has run on this version.
+                    "SELECT * FROM public.slot_demand_profile "
                     "WHERE sport = :sport AND composite_key = :key ORDER BY dow, hour"
                 ),
                 {"sport": sport, "key": composite_key},

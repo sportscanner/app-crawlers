@@ -96,10 +96,16 @@ weekly grid for a venue:
   "sport": "badminton",
   "compositeKey": "f12de0db",
   "updatedAt": "2026-12-10T11:26:31",
-  "grid": [{"dow": 5, "hour": 18, "sellOutChance": 0.84, "level": "high", "samples": 11}],
-  "typicalSellOutLeadMinutes": null
+  "grid": [{"dow": 5, "hour": 18, "sellOutChance": 0.84, "level": "high", "samples": 11, "checks": 12, "soldOut": 9}],
+  "typicalSellOutLeadMinutes": null,
+  "leadTimes": [{"weekend": false, "period": "evening", "minutes": 515}]
 }
 ```
+
+`checks` and `soldOut` are plain counts from the last 6 weeks. `leadTimes` only
+holds times measured at this venue. A court still open 30 minutes before its start
+does not count as sold out: providers close online booking around then, and the
+slot reads as 0 spaces (Everyone Active, December 2026).
 
 `dow` is ISO (1 = Monday). `level` is `null` where there is too little history.
 Unknown venue is a 404, a venue with no forecast an empty `grid`. Both read only

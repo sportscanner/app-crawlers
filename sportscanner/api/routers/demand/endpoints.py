@@ -11,6 +11,7 @@ from starlette import status
 import sportscanner.storage.postgres.database as db
 from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
 from sportscanner.api.routers.demand.schemas import VenueDemandResponse
+from sportscanner.demand.common import hour_band
 from sportscanner.demand.serve import load_venue_grid
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -46,6 +47,11 @@ def venue_demand(
         )
     rows = load_venue_grid(sport.value, composite_key)
     leads = [r["median_lead_minutes"] for r in rows if r.get("median_lead_minutes") is not None]
+    own_leads = {
+        (r["dow"] >= 6, hour_band(r["hour"])): r["median_lead_minutes"]
+        for r in rows
+        if r.get("timing_scope") == "venue" and r.get("median_lead_minutes") is not None
+    }
     return {
         "sport": sport.value,
         "compositeKey": composite_key,
@@ -57,8 +63,14 @@ def venue_demand(
                 "sellOutChance": round(float(r["sell_out_chance"]), 2),
                 "level": r["level"],
                 "samples": int(round(r["samples_vth"] or 0)),
+                "checks": r.get("checks"),
+                "soldOut": r.get("sold_outs"),
             }
             for r in rows
         ],
         "typicalSellOutLeadMinutes": int(round(median(leads))) if leads else None,
+        "leadTimes": [
+            {"weekend": weekend, "period": period, "minutes": minutes}
+            for (weekend, period), minutes in sorted(own_leads.items())
+        ],
     }

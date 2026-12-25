@@ -45,16 +45,23 @@ MIN_TIMED_SPORT = 30
 
 _DEMAND_SCHEMA_LOCK_KEY = 0x5C0A13
 
+# Providers stop taking online bookings shortly before the start (Everyone Active
+# about 15 minutes before) and the slot then reads as 0 spaces. A court still open
+# this close to its start was not sold out; its booking window had closed.
+BOOKING_CUTOFF_MINUTES = 30
+_SOLD_OUT = f"""(h.last_spaces = 0 AND (h.last_available_at IS NULL
+                 OR h.last_available_at < h.starts_at - INTERVAL '{BOOKING_CUTOFF_MINUTES} minutes'))"""
+
 # A slot's outcome only counts if the pipeline saw it close to its start.
 _TRAIN_CTE = """
 train AS (
-    SELECT h.composite_key,
+    SELECT h.composite_key, h.date, h.starting_time,
            EXTRACT(ISODOW FROM h.date)::int AS dow,
            EXTRACT(HOUR FROM h.starting_time)::int AS hr,
            (EXTRACT(ISODOW FROM h.date) >= 6) AS wk,
            POWER(0.5, EXTRACT(EPOCH FROM (CAST(:cutoff AS timestamp) - h.starts_at))
                       / 86400.0 / {half_life}) AS w,
-           CASE WHEN h.last_spaces = 0 THEN 1 ELSE 0 END AS y
+           CASE WHEN {sold} THEN 1 ELSE 0 END AS y
     FROM public.slot_history h
     WHERE h.sport = :sport
       AND h.max_spaces > 0
@@ -62,7 +69,7 @@ train AS (
       AND h.starts_at >= CAST(:cutoff AS timestamp) - INTERVAL '{train_days} days'
       AND h.starts_at < CAST(:cutoff AS timestamp)
 )
-""".format(half_life=HALF_LIFE_DAYS, train_days=TRAIN_DAYS)
+""".format(half_life=HALF_LIFE_DAYS, train_days=TRAIN_DAYS, sold=_SOLD_OUT)
 
 _MODEL_CTES = f"""
 {_TRAIN_CTE},
@@ -96,8 +103,19 @@ vdh AS (
     SELECT composite_key, dow, hr, SUM(w) AS n, SUM(w * y) AS s
     FROM train GROUP BY composite_key, dow, hr
 ),
+-- Plain counts for display: one per date and start time, however many durations
+-- the venue sells for it, and sold out only when every one of them was gone.
+starts AS (
+    SELECT composite_key, dow, hr, date, starting_time, MIN(y) AS y
+    FROM train GROUP BY composite_key, dow, hr, date, starting_time
+),
+seen AS (
+    SELECT composite_key, dow, hr, COUNT(*)::int AS checks, SUM(y)::int AS sold_outs
+    FROM starts GROUP BY composite_key, dow, hr
+),
 model AS (
     SELECT m.composite_key, d.dow, m.hr, COALESCE(vdh.n, 0) AS n_vdh, m.n AS n_vth,
+           COALESCE(seen.checks, 0) AS checks, COALESCE(seen.sold_outs, 0) AS sold_outs,
            ROUND(((COALESCE(vdh.s, 0) + {K_VENUE_DOW_HOUR} * m.p_vth)
                   / (COALESCE(vdh.n, 0) + {K_VENUE_DOW_HOUR}))::numeric, 6)::float8 AS p
     FROM vth_m m
@@ -105,12 +123,14 @@ model AS (
         SELECT UNNEST(CASE WHEN m.wk THEN ARRAY[6, 7] ELSE ARRAY[1, 2, 3, 4, 5] END) AS dow
     ) d
     LEFT JOIN vdh ON vdh.composite_key = m.composite_key AND vdh.dow = d.dow AND vdh.hr = m.hr
+    LEFT JOIN seen ON seen.composite_key = m.composite_key AND seen.dow = d.dow AND seen.hr = m.hr
 )
 """
 
 _MODEL_ROWS_SQL = f"""
 WITH {_MODEL_CTES}
 SELECT model.composite_key, model.dow, model.hr, model.n_vdh, model.n_vth, model.p,
+       model.checks, model.sold_outs,
        sp.p_s, sp.n_train
 FROM model CROSS JOIN sp
 """
@@ -123,7 +143,7 @@ hold AS (
     SELECT h.composite_key,
            EXTRACT(ISODOW FROM h.date)::int AS dow,
            EXTRACT(HOUR FROM h.starting_time)::int AS hr,
-           CASE WHEN h.last_spaces = 0 THEN 1 ELSE 0 END AS y
+           CASE WHEN {_SOLD_OUT} THEN 1 ELSE 0 END AS y
     FROM public.slot_history h
     WHERE h.sport = :sport
       AND h.max_spaces > 0
@@ -152,6 +172,11 @@ def ensure_demand_tables(engine) -> None:
         try:
             SlotDemandProfile.__table__.create(bind=conn, checkfirst=True)
             DemandModelRun.__table__.create(bind=conn, checkfirst=True)
+            conn.execute(text(
+                "ALTER TABLE public.slot_demand_profile "
+                "ADD COLUMN IF NOT EXISTS checks integer, "
+                "ADD COLUMN IF NOT EXISTS sold_outs integer"
+            ))
             conn.commit()
         finally:
             conn.execute(text("SELECT pg_advisory_unlock(:key)"), {"key": _DEMAND_SCHEMA_LOCK_KEY})
@@ -209,7 +234,7 @@ WITH t AS (
                 ELSE 'evening' END AS band,
            POWER(0.5, EXTRACT(EPOCH FROM (CAST(:cutoff AS timestamp) - h.starts_at))
                       / 86400.0 / {HALF_LIFE_DAYS}) AS w,
-           CASE WHEN h.last_spaces = 0 AND h.sold_out_at IS NOT NULL THEN
+           CASE WHEN {_SOLD_OUT} AND h.sold_out_at IS NOT NULL THEN
                 GREATEST(EXTRACT(EPOCH FROM (h.starts_at - (h.last_available_at
                     + (h.sold_out_at - h.last_available_at) / 2))) / 3600.0, 0)
            END AS lead_h
@@ -318,6 +343,8 @@ def build_sport(conn, sport: str, now: datetime) -> Optional[dict]:
             "hour": int(r["hr"]),
             "samples": round(float(r["n_vdh"]), 3),
             "samples_vth": round(float(r["n_vth"]), 3),
+            "checks": int(r["checks"]),
+            "sold_outs": int(r["sold_outs"]),
             "sell_out_raw": round(float(r["p"]), 4),
             "sell_out_chance": round(chance, 4),
             "level": level_for(chance, float(r["n_vth"])),

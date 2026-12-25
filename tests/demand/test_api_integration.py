@@ -50,18 +50,24 @@ def test_demand_endpoint_shape_404_and_empty_grid(monkeypatch):
     empty = _client(monkeypatch).get("/demand/badminton/v1").json()
     assert empty == {
         "sport": "badminton", "compositeKey": "v1", "updatedAt": None,
-        "grid": [], "typicalSellOutLeadMinutes": None,
+        "grid": [], "typicalSellOutLeadMinutes": None, "leadTimes": [],
     }
 
     updated = datetime(2026, 12, 10, 3, 40)
     rows = [
         {"dow": 2, "hour": 18, "sell_out_chance": 0.8421, "level": "high", "samples_vth": 11.6,
-         "median_lead_minutes": 60, "updated_at": updated},
+         "median_lead_minutes": 60, "timing_scope": "venue", "checks": 12, "sold_outs": 9,
+         "updated_at": updated},
         {"dow": 2, "hour": 9, "sell_out_chance": 0.03, "level": None, "samples_vth": 2.0,
-         "median_lead_minutes": None, "updated_at": updated},
+         "median_lead_minutes": 87, "timing_scope": "sport", "updated_at": updated},
     ]
     body = _client(monkeypatch, rows=rows).get("/demand/badminton/v1").json()
     assert body["updatedAt"] == "2026-12-10T03:40:00"
-    assert body["typicalSellOutLeadMinutes"] == 60
-    assert body["grid"][0] == {"dow": 2, "hour": 18, "sellOutChance": 0.84, "level": "high", "samples": 12}
+    assert body["leadTimes"] == [{"weekend": False, "period": "evening", "minutes": 60}]
+    assert body["grid"][0] == {
+        "dow": 2, "hour": 18, "sellOutChance": 0.84, "level": "high", "samples": 12,
+        "checks": 12, "soldOut": 9,
+    }
     assert body["grid"][1]["level"] is None
+    # A profile built before the counts existed.
+    assert body["grid"][1]["checks"] is None

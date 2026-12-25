@@ -20,6 +20,9 @@ class SlotDemandProfile(SQLModel, table=True):
     # estimate, and behind the venue x daytype x hour estimate it shrinks to.
     samples: float
     samples_vth: float
+    # Unweighted: starts watched in the training window, and how many sold out.
+    checks: Optional[int] = None
+    sold_outs: Optional[int] = None
     sell_out_raw: float
     sell_out_chance: float
     level: Optional[str] = None
