@@ -29,6 +29,7 @@ from sportscanner.crawlers.parsers.gladstonego.core.venues import (
     GLADSTONE_TENANTS,
     GladstoneTenant,
 )
+from sportscanner.crawlers.parsers.leisurecloud.sources import GLADSTONE_SLUGS
 from sportscanner.crawlers.parsers.mytimeactive.core.strategy import (
     get_anonymous_jwt,
 )
@@ -64,6 +65,8 @@ class GladstoneGoTenantCrawler(BaseCrawler):
     ) -> List[UnifiedParserSchema]:
         venues_by_host: Dict[str, List[SportsVenue]] = defaultdict(list)
         for venue in sports_venues:
+            if venue.slug in GLADSTONE_SLUGS:
+                continue  # read from its open data feed
             tenant = self._tenant_for(venue)
             if tenant:
                 venues_by_host[tenant["host"]].append(venue)

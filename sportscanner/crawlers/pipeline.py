@@ -640,8 +640,8 @@ def bookteq_scraping_pipeline() -> bool:
 
 @timeit
 def open_data_scraping_pipeline() -> bool:
-    """Everyone Active, Tower Hamlets and Southwark from their open data feeds; see
-    parsers/leisurecloud/feed.py.
+    """The operators in parsers/leisurecloud/sources.py from their open data feeds; see
+    feed.py there.
 
     STATE_DIRECTORY remembers where each feed was left. Without it every run reads the
     whole of each, which takes minutes instead of seconds. One operator failing does not
@@ -678,6 +678,7 @@ def _load_open_data(source, all_venues, dates: List[date]) -> bool:
         "badminton": BadmintonMasterTable,
         "pickleball": PickleballMasterTable,
         "squash": SquashMasterTable,
+        "tennis": TennisMasterTable,
     }
     for sport in source.activities:
         slots = fill_estimated_prices(slots_by_sport[sport])

@@ -16,6 +16,7 @@ from sportscanner.crawlers.parsers.gladstonego.core.strategy import (
     GladstoneGoPickleballRequestStrategy,
 )
 from sportscanner.crawlers.parsers.gladstonego.core.venues import GLADSTONE_TENANTS
+from sportscanner.crawlers.parsers.leisurecloud.sources import GLADSTONE_SLUGS
 from sportscanner.crawlers.parsers.mytimeactive.core.strategy import (
     GladstoneGoResponseParserStrategy,
 )
@@ -45,6 +46,8 @@ def _venue(slug: str, sports: list[str] | None = None) -> SportsVenue:
 def test_registry_reconciles_with_venues_json():
     venues = next(o["venues"] for o in VENUES if o["organisation"] == ORGANISATION)
     for venue in venues:
+        if venue["slug"] in GLADSTONE_SLUGS:
+            continue
         tenant = GLADSTONE_TENANTS[venue["slug"]]
         for sport in venue["sports"]:
             assert tenant["activity_ids"].get(sport), (
@@ -236,6 +239,20 @@ def test_cloud_machines_do_not_contact_operators_that_block_them(monkeypatch, sk
 
     assert asyncio.run(GladstoneGoPadelCrawler()._crawl_async([venue], [date(2026, 12, 22)])) == []
     assert hosts == ([tenant["host"]] if contacted else [])
+
+
+def test_venues_read_from_open_data_are_not_crawled(monkeypatch):
+    from sportscanner.crawlers.parsers.gladstonego.badminton.scraper import (
+        GladstoneGoBadmintonCrawler,
+    )
+    from sportscanner.crawlers.parsers.gladstonego.core import crawler as module
+
+    hosts, errors = [], []
+    monkeypatch.setattr(module, "get_anonymous_jwt", lambda host, log_label: hosts.append(host))
+    monkeypatch.setattr(module.logging, "error", errors.append)
+    venue = _venue("activeleeds-aire", ["badminton"])
+    assert asyncio.run(GladstoneGoBadmintonCrawler()._crawl_async([venue], [date(2026, 12, 28)])) == []
+    assert hosts == errors == []
 
 
 def test_a_court_taken_by_another_activity_is_not_free():

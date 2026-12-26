@@ -11,7 +11,7 @@ from sportscanner.crawlers import pipeline
 from sportscanner.crawlers.parsers.leisurecloud import feed as open_feed
 from sportscanner.crawlers.parsers.leisurecloud.everyone_active import BADMINTON
 from sportscanner.crawlers.parsers.leisurecloud.sources import (
-    EVERYONE_ACTIVE, SOURCES, SOUTHWARK, TOWER_HAMLETS,
+    CHELMSFORD, COURTSIDE, EVERYONE_ACTIVE, GLADSTONE_WEBSITE, LEEDS, SOURCES, SOUTHWARK, TOWER_HAMLETS,
 )
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -89,7 +89,7 @@ def test_every_activity_belongs_to_a_listed_centre(source):
     }
     shown = {(sport, slug) for sport, ids in source.activities.items() for slug in ids}
     assert shown <= listed
-    if source is not EVERYONE_ACTIVE:
+    if source is not EVERYONE_ACTIVE and source.organisation_website != GLADSTONE_WEBSITE:
         assert shown == listed
 
 
@@ -186,4 +186,39 @@ def test_one_broken_feed_does_not_stop_the_others(monkeypatch):
     monkeypatch.setattr(pipeline, "get_all_sports_venues", lambda _engine: [])
     monkeypatch.setattr(pipeline, "_load_open_data", load)
     assert pipeline.open_data_scraping_pipeline() is False
-    assert done == ["Tower Hamlets", "Southwark"]
+    assert done == [source.name for source in SOURCES if source is not EVERYONE_ACTIVE]
+
+
+def test_a_day_without_any_price_is_unknown_not_full():
+    blank = [("CBADMINTON", 10, 0, None), ("CBADMINTON", 11, 0, None)]
+    slug = "chelmsfordcitysports-csac"
+    assert not _council_rows(CHELMSFORD, slug, ["badminton"], *blank)[0]
+    rows, _ = _council_rows(CHELMSFORD, slug, ["badminton"], *blank, ("CBADMINTON", 12, 3, 12.8))
+    assert [(r.spaces, r.price) for r in rows["badminton"]] == [(0, ""), (0, ""), (3, "£12.80")]
+
+
+def test_leeds_halls_are_open_when_they_have_a_price():
+    rows, _ = _council_rows(
+        LEEDS, "activeleeds-arml", ["badminton"], ("ARACT00001", 10, 0, 15.65), ("ARACT00001", 11, 0, None)
+    )
+    assert [(r.spaces, r.capacity) for r in rows["badminton"]] == [(1, 1), (0, 1)]
+    assert rows["badminton"][0].booking_url.startswith("https://activeleeds.gladstonego.cloud/book/calendar/ARACT00001?")
+
+
+def test_courtside_courts_are_added_up_at_the_public_price():
+    slot = {
+        "facilityUse": ".../facility-uses/256/individual-facility-uses/168", "remainingUses": 1,
+        "startDate": f"{DAY}T10:00:00+00:00", "endDate": f"{DAY}T11:00:00+00:00",
+        "offers": [{"price": 8.5}, {"price": 5.25, "ageRestriction": {"minValue": 65}}],
+    }
+    assert open_feed.compact_slot(slot)["price"] == 8.5
+    slots = [("168", 10, 1, 8.5), ("169", 10, 0, 8.5), ("171", 10, 1, 8.5), ("168", 11, 0, 8.5)]
+    rows, _ = _council_rows(COURTSIDE, "victoria-park", ["tennis"], *slots)
+    assert [(r.spaces, r.price, r.indoor) for r in rows["tennis"]] == [(2, "£8.50", False), (0, "£8.50", False)]
+    assert rows["tennis"][0].booking_url == f"https://tennistowerhamlets.com/book/courts/victoria-park/{DAY}"
+
+
+def test_westway_adds_indoor_and_outdoor_courts():
+    slots = [("162TENNIS", 10, 2, 30.0), ("162TENNIS1", 10, 1, 12.0), ("162TENNIS", 11, 1, 30.0)]
+    rows, _ = _council_rows(EVERYONE_ACTIVE, "westway-sports-fitness-centre", ["tennis"], *slots)
+    assert [(r.spaces, r.price, r.indoor) for r in rows["tennis"]] == [(3, "£12.00", None), (1, "£30.00", True)]

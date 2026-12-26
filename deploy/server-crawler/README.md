@@ -10,7 +10,7 @@ if it stops, nothing goes down, but the data below gets old.
 |---|---|---|
 | Render | the API | always |
 | GitHub Actions | every provider that accepts GitHub's addresses (`crawler-pipeline.yml`), Places Leisure (started by this server), the nightly demand model | every 15 minutes, every 2 hours, nightly |
-| GitHub Actions | Everyone Active, Tower Hamlets and Southwark, from their open data feeds | every 15 minutes |
+| GitHub Actions | the operators with an open data feed (`parsers/leisurecloud/sources.py`) | every 15 minutes |
 | This server | Matchi, UEL SportsDock | :10, :25, :40, :55 |
 | This server | Leisure Hub councils (badminton, pickleball, squash) | :18 every hour |
 | This server | Bookteq schools and community halls | :05, :20, :35, :50 |
@@ -24,8 +24,8 @@ GitHub runs (:00, :15, :30, :45) so they do not compete for database connections
 
 `crawler-pipeline.yml` sets `CRAWL_SKIP_PROVIDERS` for the four providers that
 answer 403 to every GitHub request: Matchi, Playtomic, ClubSpark
-and Mytime Active. `gladstonego-blocked` in the same list skips the 24 Gladstone Go
-operators (82 venues) that refuse GitHub and this server. If this server is retired without a replacement, nothing but
+and Mytime Active. `gladstonego-blocked` in the same list skips the 19 Gladstone Go
+operators (57 venues) that refuse GitHub and this server. If this server is retired without a replacement, nothing but
 the laptop refreshes Matchi.
 
 ## Which providers accept which address
@@ -38,7 +38,7 @@ a different answer**, even with the same host. Test before moving.
 | Matchi | blocked | works | works |
 | UEL SportsDock | works | works | works |
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
-| Gladstone Go, the 24 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
+| Gladstone Go, the 19 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
 | Gladstone Go, every other host | works, except from Canada East runners (502), which `crawler-pipeline.yml` retries on another runner | works | works |
 | Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
 | PlanIt (planning data) | rate limited, never finished | works, rate limited on large downloads | not tested |

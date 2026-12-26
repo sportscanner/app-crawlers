@@ -6,7 +6,7 @@ activity code. To add a centre, find it in the `facility-uses` feed (docs/clubs/
 everyone-active.md).
 """
 
-from typing import Dict
+from typing import Dict, Tuple
 
 BADMINTON = {
     "abbs-cross-health-and-fitness": "178BADM050SH001",
@@ -312,4 +312,23 @@ ACTIVITY_IDS: Dict[str, Dict[str, str]] = {
     "badminton": BADMINTON,
     "pickleball": PICKLEBALL,
     "squash": SQUASH,
+}
+
+# Different courts at one centre are added up.
+TENNIS: Dict[str, Tuple[str, ...]] = {
+    "academy-sport": ("262TENN060OD001",),
+    "harrow-leisure-centre": ("097TENNIS002",),
+    "noak-hill-sports-complex": ("165TENN050OD001",),
+    "paddington-recreation-ground": ("156TENNIS1", "156TENNIS2"),
+    # Outdoor, indoor, and the cheaper early indoor hours.
+    "westway-sports-fitness-centre": ("162TENNIS1", "162TENNIS", "162TENN050OD002"),
+}
+INDOOR_TENNIS: Dict[str, bool] = {
+    "262TENN060OD001": False,
+    "165TENN050OD001": False,
+    "156TENNIS1": False,
+    "156TENNIS2": False,
+    "162TENNIS1": False,
+    "162TENNIS": True,
+    "162TENN050OD002": True,
 }

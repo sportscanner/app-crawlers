@@ -69,7 +69,7 @@ class VoteIn(BaseModel):
 
 def _live(session: Session, court: dict):
     return session.execute(text(f"""
-        SELECT v.venue_name, v.address, v.organisation, v.organisation_website, max(s.price) AS price, max(s.booking_url) AS booking_url,
+        SELECT v.venue_name, v.address, v.organisation, v.organisation_website, v.slug, max(s.price) AS price, max(s.booking_url) AS booking_url,
                bool_or(s.spaces > 0) AS open, max(s.last_refreshed) AS checked,
                -- Some venues list places in a session, not courts: never call those courts.
                -- Capacity 1 is a single court, or a hall where only "some court is free" is known.
@@ -78,7 +78,7 @@ def _live(session: Session, court: dict):
         JOIN public.sportsvenue v ON v.composite_key = s.composite_key
         WHERE s.composite_key = :key AND s.date = :date
           AND s.starting_time = :start AND s.ending_time = :end
-        GROUP BY v.venue_name, v.address, v.organisation, v.organisation_website
+        GROUP BY v.venue_name, v.address, v.organisation, v.organisation_website, v.slug
     """), {"key": court["composite_key"], "date": court["date"],
            "start": court["start"], "end": court["end"]}).first()
 
@@ -120,11 +120,11 @@ def _closest(session: Session, court: dict, listed: list, now: datetime) -> Opti
     change plus three miles."""
     sport = SportscannerSupportedSports(court["sport"]).value
     row = session.execute(text(f"""
-        SELECT s.composite_key, v.venue_name, v.address, v.organisation, v.organisation_website, s.starting_time, s.ending_time,
+        SELECT s.composite_key, v.venue_name, v.address, v.organisation, v.organisation_website, v.slug, s.starting_time, s.ending_time,
                max(s.price) AS price, max(s.booking_url) AS booking_url
         FROM public.sportsvenue home
         CROSS JOIN LATERAL (
-            SELECT o.composite_key, o.venue_name, o.address, o.organisation, o.organisation_website,
+            SELECT o.composite_key, o.venue_name, o.address, o.organisation, o.organisation_website, o.slug,
                    3959 * 2 * asin(sqrt(
                      power(sin(radians(o.latitude - home.latitude) / 2), 2)
                      + cos(radians(home.latitude)) * cos(radians(o.latitude))
@@ -135,7 +135,7 @@ def _closest(session: Session, court: dict, listed: list, now: datetime) -> Opti
         WHERE home.composite_key = :key AND v.miles <= :within
           AND s.date = :date AND s.spaces > 0 AND s.starts_at > :now
           AND NOT (s.composite_key || to_char(s.starting_time, 'HH24:MI:SS')) = ANY(:listed)
-        GROUP BY s.composite_key, v.venue_name, v.address, v.organisation, v.organisation_website, v.miles, home.composite_key, s.starting_time, s.ending_time
+        GROUP BY s.composite_key, v.venue_name, v.address, v.organisation, v.organisation_website, v.slug, v.miles, home.composite_key, s.starting_time, s.ending_time
         ORDER BY abs(extract(epoch FROM s.starting_time - CAST(:start AS time))) / 60
                  + CASE WHEN s.composite_key = home.composite_key THEN 0 ELSE 15 + 5 * v.miles END,
                  s.starting_time
@@ -149,7 +149,7 @@ def _closest(session: Session, court: dict, listed: list, now: datetime) -> Opti
         "sport": sport, "composite_key": row.composite_key, "venue": row.venue_name, "address": row.address,
         "date": court["date"], "start": f"{row.starting_time:%H:%M:%S}", "end": f"{row.ending_time:%H:%M:%S}",
         "price": row.price, "booking_url": row.booking_url,
-        "source": credit(row.organisation, row.organisation_website),
+        "source": credit(row.organisation, row.organisation_website, row.slug),
     }
 
 
@@ -213,7 +213,7 @@ def _output(session: Session, shortlist: Shortlist, voter_id: Optional[str] = No
             "closest": None if is_open or taken or not upcoming else _closest(session, item, shortlist.items, now),
             "price": row.price if row else None,
             "booking_url": row.booking_url if row else None,
-            "source": credit(row.organisation, row.organisation_website) if row else None,
+            "source": credit(row.organisation, row.organisation_website, row.slug) if row else None,
             "voters": [v.name for v in votes if index in v.picks],
         })
     mine = next((v for v in votes if voter_id and v.voter_id == voter_id), None)
