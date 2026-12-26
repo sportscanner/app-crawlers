@@ -37,6 +37,7 @@ class VenueRow(NamedTuple):
     venue_name: str
     address: str
     organisation_website: str = "https://www.everyoneactive.com/"
+    slug: str = "court"
 
 
 VENUES = [

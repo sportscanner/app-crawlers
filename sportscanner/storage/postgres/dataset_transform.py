@@ -38,6 +38,7 @@ def _load_venue_lookup() -> dict:
             sportscanner.storage.postgres.tables.SportsVenue.composite_key,
             sportscanner.storage.postgres.tables.SportsVenue.organisation,
             sportscanner.storage.postgres.tables.SportsVenue.organisation_website,
+            sportscanner.storage.postgres.tables.SportsVenue.slug,
             sportscanner.storage.postgres.tables.SportsVenue.venue_name,
             sportscanner.storage.postgres.tables.SportsVenue.address,
         ),
@@ -45,7 +46,7 @@ def _load_venue_lookup() -> dict:
     return {
         row.composite_key: {
             "organisation": row.organisation,
-            "source": credit(row.organisation, row.organisation_website),
+            "source": credit(row.organisation, row.organisation_website, row.slug),
             "venue_name": row.venue_name,
             "address": row.address,
         }

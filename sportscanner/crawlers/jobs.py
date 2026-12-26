@@ -85,10 +85,10 @@ JOBS: List[Job] = [
     _sport("tennis"),
     Job(
         "opendata",
-        "Everyone Active, Tower Hamlets and Southwark open data feeds",
+        "Operators with an open data feed",
         [_PIPELINE, "--task", "opendata"],
         "*:02/15",
-        14,
+        25,
         home="github",
     ),
     Job(

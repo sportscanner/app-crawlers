@@ -186,6 +186,10 @@ insights (`sportscanner/insights/`) compute occupancy and booking value from.
   failed (WAF 403s, outages) leaves its history untouched instead of re-stamping
   stale availability as fresh. A realised slot only counts in insights if
   `last_seen` is within 90 minutes of `starts_at`.
+- Exception: platforms that stop listing a booked slot leave its row at
+  `last_spaces = 0` with an old `last_seen`. Insights count it as sold when at least
+  80% of the venue's open slots that day have a recent reading, and leave the
+  venue-day out when they do not (`_load_buckets`).
 - Only new information is written. An unchanged slot is re-stamped every 90 minutes
   (`SLOT_HISTORY_HEARTBEAT`), or on every run in the last 3 hours before it starts.
   Re-stamping every slot on every crawl was two thirds of all row updates in the

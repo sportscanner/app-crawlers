@@ -153,6 +153,7 @@ from sportscanner.crawlers.parsers.placesleisure.core.shards import (
 
 
 from sportscanner.storage.postgres.database import (
+    close_unlisted_slots,
     engine,
     get_all_sports_venues,
     insert_records_to_table,
@@ -640,8 +641,8 @@ def bookteq_scraping_pipeline() -> bool:
 
 @timeit
 def open_data_scraping_pipeline() -> bool:
-    """Everyone Active, Tower Hamlets and Southwark from their open data feeds; see
-    parsers/leisurecloud/feed.py.
+    """The operators in parsers/leisurecloud/sources.py from their open data feeds; see
+    feed.py there.
 
     STATE_DIRECTORY remembers where each feed was left. Without it every run reads the
     whole of each, which takes minutes instead of seconds. One operator failing does not
@@ -678,6 +679,7 @@ def _load_open_data(source, all_venues, dates: List[date]) -> bool:
         "badminton": BadmintonMasterTable,
         "pickleball": PickleballMasterTable,
         "squash": SquashMasterTable,
+        "tennis": TennisMasterTable,
     }
     for sport in source.activities:
         slots = fill_estimated_prices(slots_by_sport[sport])
@@ -685,6 +687,10 @@ def _load_open_data(source, all_venues, dates: List[date]) -> bool:
             logging.warning(f"{source.name} {sport}: no slots, table left untouched")
             continue
         insert_records_to_table(slots, tables[sport])
+        keys = [v.composite_key for v in venues if v.slug in source.activities[sport]]
+        closed = close_unlisted_slots(tables[sport], keys, dates, run_started)
+        if closed:
+            logging.info(f"{source.name} {sport}: {closed} time(s) no longer listed, closed")
         record_slot_history(tables[sport], run_started)
     return sound
 

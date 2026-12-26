@@ -17,6 +17,17 @@ A server needs x86_64 Linux with systemd, 2 vCPU and 4 GB of memory for today's 
 jobs, 4 vCPU and 8 GB for every job. Nothing depends on the host company, the user name
 or the clock's time zone.
 
+## What runs where today
+
+| Where | What |
+|---|---|
+| Render | the API |
+| GitHub Actions | the jobs marked `github` in `jobs.py`, and Places Leisure |
+| Crawl server | the jobs marked `server` in `jobs.py` |
+| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for Matchi, UEL and Places Leisure when their data goes stale |
+
+If the server is retired without a replacement, only the laptop refreshes Matchi.
+
 ## Settings
 
 `/etc/sportscanner/crawler.env`, plain `NAME=value` lines with no quotes:
@@ -101,7 +112,7 @@ a different answer**, even with the same host. Test before moving.
 | Matchi | blocked | works | works |
 | UEL SportsDock | works | works | works |
 | Playtomic, ClubSpark, Mytime Active | blocked | blocked | works |
-| Gladstone Go, the 24 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
+| Gladstone Go, the 19 hosts in `CLOUD_BLOCKED_HOSTS` | blocked | blocked | works |
 | Gladstone Go, every other host | works, except from Canada East runners (502), which `crawler-pipeline.yml` retries on another runner | works | works |
 | Durham (Leisure Hub, 11 centres) | connection times out | connection times out | not tested |
 | PlanIt (planning data) | rate limited, never finished | works, rate limited on large downloads | not tested |

@@ -1,4 +1,4 @@
-"""Operators' open data feeds on Leisurecloud (OpenActive, CC BY 4.0).
+"""Operators' open data feeds (OpenActive, CC BY 4.0), nearly all on Leisurecloud.
 
     https://opendata.leisurecloud.live/api/feeds/EveryoneActive-live-slots
 
@@ -39,8 +39,13 @@ _MAX_PAGES = 1000
 
 
 def compact_slot(slot: dict) -> dict:
-    """The parts of a row we need. A price of 0 means the feed gave none."""
-    prices = [o["price"] for o in slot.get("offers") or [] if o.get("price")]
+    """The parts of a row we need. A price of 0 means the feed gave none, and one with
+    an age limit is a concession."""
+    prices = [
+        o["price"]
+        for o in slot.get("offers") or []
+        if o.get("price") and not o.get("ageRestriction")
+    ]
     return {
         "activity": slot["facilityUse"].rsplit("/", 1)[-1],
         "start": slot["startDate"],
@@ -192,7 +197,8 @@ def build_rows(
 
     Times nobody can book yet also read "0 left". They are not sold out, so they must
     not be stored as full: later days are left out, and so is an activity's furthest day
-    until it has something free (booking opens at different hours).
+    until it has something free (booking opens at different hours). For the sports in
+    `unpriced_day_unknown` that goes for any day on which nothing has a price.
 
     Southwark gives its badminton halls a count of 1 at most, and 0 when some of the
     courts are taken. It does give a price only while a court is free, so there a price
@@ -222,6 +228,7 @@ def build_rows(
     opened = {
         s["activity"] for s in slots if free_courts(s) and uk(s["start"]).date() == furthest
     }
+    on_sale = {(s["activity"], uk(s["start"]).date()) for s in slots if s["price"] is not None}
     rows: Dict[str, List[UnifiedParserSchema]] = defaultdict(list)
     for slot in slots:
         free, activity = free_courts(slot), slot["activity"]
@@ -233,6 +240,8 @@ def build_rows(
         if start.date() == furthest and activity not in opened:
             continue
         for venue, sport in owners.get(activity, ()):
+            if sport in source.unpriced_day_unknown and (activity, start.date()) not in on_sale:
+                continue
             rows[sport].append(
                 UnifiedParserSchema(
                     category=sport.capitalize(),
@@ -245,10 +254,36 @@ def build_rows(
                     composite_key=venue.composite_key,
                     last_refreshed=datetime.now(),
                     booking_url=source.booking_url(venue.slug, activity, start),
-                    indoor=source.indoor,
+                    indoor=source.indoor_activities.get(activity, source.indoor),
                 )
             )
+    if source.separate_courts:
+        for sport, found in rows.items():
+            rows[sport] = _add_up(found)
     return rows
+
+
+def _add_up(rows: List[UnifiedParserSchema]) -> List[UnifiedParserSchema]:
+    """One row per venue and time, with the free courts of its activities added up."""
+    merged: Dict[tuple, UnifiedParserSchema] = {}
+    for row in rows:
+        key = (row.composite_key, row.date, row.starting_time, row.ending_time)
+        other = merged.get(key)
+        if other is None:
+            merged[key] = row
+            continue
+        # The price and link of a court that can be booked, the cheapest if both can.
+        best = min(
+            (other, row),
+            key=lambda r: (r.spaces == 0, float(r.price.lstrip("£") or "inf")),
+        )
+        merged[key] = best.model_copy(
+            update={
+                "spaces": other.spaces + row.spaces,
+                "indoor": row.indoor if row.indoor == other.indoor else None,
+            }
+        )
+    return list(merged.values())
 
 
 async def crawl(

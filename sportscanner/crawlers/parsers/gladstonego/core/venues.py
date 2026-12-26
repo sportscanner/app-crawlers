@@ -9,7 +9,8 @@ were verified live against the public availability API. Slugs match
 ``activity_ids`` is keyed by sport because one site can sell more than one
 sport (Glasgow Club Scotstoun sells padel and badminton). Add a venue here
 when it is added to venues.json; the crawler skips venues without an entry
-rather than guessing a site or activity.
+rather than guessing a site or activity. Operators read from their open data feed
+are in ``leisurecloud/sources.py`` instead.
 """
 
 from typing import Dict, List, TypedDict
@@ -27,12 +28,9 @@ class GladstoneTenant(TypedDict):
 CLOUD_BLOCKED_HOSTS = frozenset(
     {
         "activeblackpool.gladstonego.cloud",
-        "activeleeds.gladstonego.cloud",
-        "bewellwigan.gladstonego.cloud",
         "bhliveactive.gladstonego.cloud",
         "brunelsport.gladstonego.cloud",
         "cambridgesport.gladstonego.cloud",
-        "chelmsfordcitysports.gladstonego.cloud",
         "demontfortuniversity.gladstonego.cloud",
         "edinburghleisure.gladstonego.cloud",
         "gedling.gladstonego.cloud",
@@ -41,11 +39,9 @@ CLOUD_BLOCKED_HOSTS = frozenset(
         "leisuredundee.gladstonego.cloud",
         "nclsport.gladstonego.cloud",
         "nottinghamtenniscentre.gladstonego.cloud",
-        "ocll.gladstonego.cloud",
         "queenssport.gladstonego.cloud",
         "soton.gladstonego.cloud",
         "sportaston.gladstonego.cloud",
-        "traffordleisure.gladstonego.cloud",
         "uobsport.gladstonego.cloud",
         "vivacity.gladstonego.cloud",
         "westlothian.gladstonego.cloud",
@@ -101,95 +97,6 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
         "site_id": "PLC",
         "activity_ids": {"badminton": ["PBADMINTON"]},
     },
-    "activeleeds-aire": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "AIRE",
-        "activity_ids": {"badminton": ["AIACT00001"]},
-    },
-    "activeleeds-arml": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "ARML",
-        "activity_ids": {"badminton": ["ARACT00001", "ARACT00002"]},
-    },
-    "activeleeds-fear": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "FEAR",
-        "activity_ids": {"badminton": ["FEACT00001"]},
-    },
-    "activeleeds-garf": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "GARF",
-        "activity_ids": {"badminton": ["GAACT00001"]},
-    },
-    "activeleeds-holt": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "HOLT",
-        "activity_ids": {"badminton": ["HPACT00001"]},
-    },
-    "activeleeds-john": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "JOHN",
-        "activity_ids": {"badminton": ["JSACT00001"]},
-    },
-    "activeleeds-kipp": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "KIPP",
-        "activity_ids": {"badminton": ["KXACT00001"]},
-    },
-    "activeleeds-midd": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "MIDD",
-        "activity_ids": {"badminton": ["MIACT00001"]},
-    },
-    "activeleeds-morl": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "MORL",
-        "activity_ids": {"badminton": ["MOACT00002", "MOACT00001"]},
-    },
-    "activeleeds-puds": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "PUDS",
-        "activity_ids": {"badminton": ["PUACT00001"]},
-    },
-    "activeleeds-roth": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "ROTH",
-        "activity_ids": {"badminton": ["ROACT00001", "ROACT00002"]},
-    },
-    "activeleeds-scot": {
-        "host": "activeleeds.gladstonego.cloud",
-        "site_id": "SCOT",
-        "activity_ids": {"badminton": ["SHACT00001"]},
-    },
-    "bewellwigan-alc": {
-        "host": "bewellwigan.gladstonego.cloud",
-        "site_id": "ALC",
-        "activity_ids": {"badminton": ["ALCACT0201", "ALC4NSB19001126"]},
-    },
-    "bewellwigan-hlc": {
-        "host": "bewellwigan.gladstonego.cloud",
-        "site_id": "HLC",
-        "activity_ids": {"badminton": ["HLCACT0201", "HLC4WB19001126"]},
-    },
-    "bewellwigan-llc": {
-        "host": "bewellwigan.gladstonego.cloud",
-        "site_id": "LLC",
-        "activity_ids": {
-            "badminton": ["LLCACT0201", "LLC1PNSB1400082", "LLC4CNS17001026"]
-        },
-    },
-    "bewellwigan-rpl": {
-        "host": "bewellwigan.gladstonego.cloud",
-        "site_id": "RPL",
-        "activity_ids": {
-            "badminton": [
-                "RPLACT0201",
-                "RPL2CNS14000424",
-                "RPL3NS17300424",
-                "RPL4CNS17000424",
-            ]
-        },
-    },
     "bhliveactive-bit": {
         "host": "bhliveactive.gladstonego.cloud",
         "site_id": "BIT",
@@ -229,16 +136,6 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
         "host": "brunelsport.gladstonego.cloud",
         "site_id": "UB",
         "activity_ids": {"badminton": ["NHBADMINTON", "SHBAD"]},
-    },
-    "chelmsfordcitysports-csac": {
-        "host": "chelmsfordcitysports.gladstonego.cloud",
-        "site_id": "CSAC",
-        "activity_ids": {"badminton": ["CBADMINTON"]},
-    },
-    "chelmsfordcitysports-dsc": {
-        "host": "chelmsfordcitysports.gladstonego.cloud",
-        "site_id": "DSC",
-        "activity_ids": {"badminton": ["DBADMINTON60", "D6CLNSB09000226"]},
     },
     "demontfortuniversity-qe2": {
         "host": "demontfortuniversity.gladstonego.cloud",
@@ -510,21 +407,6 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
             ]
         },
     },
-    "ocll-1": {
-        "host": "ocll.gladstonego.cloud",
-        "site_id": "1",
-        "activity_ids": {"badminton": ["OSCBAD"]},
-    },
-    "ocll-14": {
-        "host": "ocll.gladstonego.cloud",
-        "site_id": "14",
-        "activity_ids": {"badminton": ["RADBADMINT"]},
-    },
-    "ocll-4": {
-        "host": "ocll.gladstonego.cloud",
-        "site_id": "4",
-        "activity_ids": {"badminton": ["FAILSBAD"]},
-    },
     "oriam-oriam": {
         "host": "oriam.gladstonego.cloud",
         "site_id": "ORIAM",
@@ -579,28 +461,6 @@ GLADSTONE_TENANTS: Dict[str, GladstoneTenant] = {
         "host": "sportaston.gladstonego.cloud",
         "site_id": "WSC",
         "activity_ids": {"badminton": ["WSCACT0001", "WSCACT0004"]},
-    },
-    "traffordleisure-bar": {
-        "host": "traffordleisure.gladstonego.cloud",
-        "site_id": "BAR",
-        "activity_ids": {"badminton": ["BBADMINTON4", "BSBADMINTON2", "BBADMINTON1"]},
-    },
-    "traffordleisure-sal": {
-        "host": "traffordleisure.gladstonego.cloud",
-        "site_id": "SAL",
-        "activity_ids": {
-            "badminton": ["EBADMINTON1", "E2CL1300STA0223", "E4CLSTB13300826"]
-        },
-    },
-    "traffordleisure-str": {
-        "host": "traffordleisure.gladstonego.cloud",
-        "site_id": "STR",
-        "activity_ids": {"badminton": ["SBADMINTON11", "SBADMINTON1"]},
-    },
-    "traffordleisure-urm": {
-        "host": "traffordleisure.gladstonego.cloud",
-        "site_id": "URM",
-        "activity_ids": {"badminton": ["EUADMINTON1"]},
     },
     "uobsport-gill": {
         "host": "uobsport.gladstonego.cloud",
