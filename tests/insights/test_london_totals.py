@@ -132,3 +132,28 @@ def test_boroughs_survive_a_postcodes_outage(monkeypatch):
         "nowhere": None,
     }
     assert boroughs._borough_cache == {}  # asked again next time
+
+
+def test_market_occupancy_sits_between_its_peak_and_offpeak_parts():
+    def stats(key, peak_free, offpeak_free, cap):
+        buckets = [
+            Bucket(key, datetime(2026, 12, d).date(), 1, hour, True, free, cap, 20.0, True)
+            for d in (7, 8, 9, 10)
+            for hour, free in ((18, peak_free), (12, offpeak_free))
+        ]
+        return service.venue_stats(buckets, {key: int(cap)})[key]
+
+    # One big busy club and one small empty one: averaging the clubs' own rates
+    # used to put both parts below the pooled total.
+    both = {"big": stats("big", 2.0, 4.0, 20.0), "small": stats("small", 4.0, 4.0, 4.0)}
+    rows = [
+        service._venue_row(
+            dict(composite_key=k, venue_name=k, organisation="o", postcode=None, latitude=0, longitude=0),
+            s, "Hackney", "padel",
+        )
+        for k, s in both.items()
+    ]
+    summary = service._summary(rows, both)
+    assert summary["peak_occupancy"] == 0.75
+    assert summary["offpeak_occupancy"] == round(16 / 24, 4)
+    assert summary["offpeak_occupancy"] < summary["occupancy"] < summary["peak_occupancy"]
