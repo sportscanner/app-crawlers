@@ -24,7 +24,7 @@ Frontend (Vercel) talks to the FastAPI backend (Render), which reads from
 PostgreSQL. A separate scheduled crawler pipeline (GitHub Actions) writes to the
 same database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the full diagram, and
 [`docs/`](docs/) for database, crawler, and API design notes, and
-[`deploy/server-crawler/`](deploy/server-crawler/README.md) for the crawl server: what runs
+[`deploy/crawl-host/`](deploy/crawl-host/README.md) for the crawl server: what runs
 there and how to move it.
 
 ## Authors

@@ -170,7 +170,9 @@ full venue set on a schedule while dev runs are smaller, ad hoc test crawls.
 
 Providers that block GitHub's addresses run elsewhere. For the full picture of
 what runs on GitHub, the crawl server and the laptop, see
-[the crawl server runbook](../deploy/server-crawler/README.md).
+[the crawl server runbook](../deploy/crawl-host/README.md). Every scheduled job is
+described once, in `sportscanner/crawlers/jobs.py`: change its command, settings or
+schedule there.
 
 Each sport's pipeline runs as a `workflow_dispatch` GitHub Actions job (triggered on
 a schedule by an external caller), pulling the published Docker image and running

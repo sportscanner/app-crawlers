@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# Runs Sportscanner's scheduled jobs on any x86 Linux machine with systemd.
+# Everything except this script and one settings file lives in the Docker image.
+# See deploy/crawl-host/README.md.
+set -euo pipefail
+
+SETTINGS=/etc/sportscanner/crawler.env
+STATE=/var/lib/sportscanner
+UNITS=/etc/systemd/system
+IMAGE=${CRAWL_IMAGE:-ghcr.io/sportscanner/app-crawlers:latest}
+
+usage() {
+  cat <<'USAGE'
+crawl-host install      install Docker if missing, fetch the image, write the schedule
+crawl-host probe [...]  which booking sites accept this machine's address (writes nothing)
+crawl-host check        test the database and GitHub settings (writes nothing)
+crawl-host start        turn the schedule on
+crawl-host stop         turn the schedule off; running jobs finish
+crawl-host run JOB      run one job now and show its output
+crawl-host status       last and next runs, and anything that failed
+crawl-host logs JOB     recent output of one job
+crawl-host update       fetch the newest image, script and schedule
+USAGE
+}
+
+die() { echo "crawl-host: $*" >&2; exit 1; }
+
+setting() { sed -n "s/^$1=//p" "$SETTINGS" | tail -n 1; }
+
+need_settings() {
+  [ -s "$SETTINGS" ] || die "$SETTINGS is missing, see the README"
+  case "$(setting DB_CONNECTION_STRING)" in
+    postgresql://*) ;;
+    *) die "DB_CONNECTION_STRING in $SETTINGS must start with postgresql:// and have no quotes" ;;
+  esac
+}
+
+timers() {
+  local file
+  for file in "$UNITS"/sportscanner-*.timer; do
+    [ -e "$file" ] && basename "$file"
+  done
+  return 0
+}
+
+pull() {
+  # A failed pull keeps the version already here.
+  if ! docker pull --quiet "$IMAGE" >/dev/null; then
+    docker image inspect "$IMAGE" >/dev/null 2>&1 ||
+      die "could not download $IMAGE. GITHUB_TOKEN in $SETTINGS needs read:packages"
+    echo "crawl-host: download failed, using the image already here" >&2
+  fi
+  # Each release leaves the previous image behind, which would fill the disk.
+  docker image prune --force --filter label=app=sportscanner-crawlers >/dev/null || true
+}
+
+tool() { docker run --rm --init --network host "$@"; }
+
+install_host() {
+  [ "$(uname -m)" = x86_64 ] || die "the image is built for x86_64 only, this is $(uname -m)"
+  command -v systemctl >/dev/null || die "this machine has no systemd"
+  need_settings
+  if ! command -v docker >/dev/null; then
+    local script
+    script=$(mktemp)
+    curl -fsSL https://get.docker.com -o "$script"
+    sh "$script"
+    rm -f "$script"
+  fi
+  systemctl enable --now docker >/dev/null 2>&1 || true
+  chmod 600 "$SETTINGS"
+  if [ -n "$(setting GITHUB_TOKEN)" ]; then
+    setting GITHUB_TOKEN | docker login ghcr.io --username token --password-stdin >/dev/null
+  fi
+  pull
+  write_schedule
+  echo "Installed. Next: crawl-host probe, crawl-host check, crawl-host start"
+}
+
+write_schedule() {
+  local folder jobs was_on=no timer
+  jobs=$(setting CRAWL_JOBS)
+  folder=$(mktemp -d)
+  # Written in full first, so a mistake in CRAWL_JOBS leaves the old schedule in place.
+  tool -v "$folder:/out" "$IMAGE" \
+    python -m sportscanner.crawlers.jobs units /out --jobs "${jobs:-server}"
+  for timer in $(timers); do
+    if systemctl is-enabled --quiet "$timer"; then was_on=yes; fi
+  done
+  stop_timers
+  rm -f "$UNITS"/sportscanner-*.timer "$UNITS"/sportscanner-*.service
+  install -m 644 "$folder"/* "$UNITS"/
+  rm -rf "$folder"
+  systemctl daemon-reload
+  if [ "$was_on" = yes ]; then start_timers; fi
+}
+
+start_timers() {
+  local names
+  names=$(timers)
+  [ -n "$names" ] || die "no schedule yet, run: crawl-host install"
+  # shellcheck disable=SC2086
+  systemctl enable --now $names 2>/dev/null
+  echo "On: $(echo $names | sed 's/sportscanner-//g; s/\.timer//g')"
+}
+
+stop_timers() {
+  local names
+  names=$(timers)
+  [ -n "$names" ] || return 0
+  # shellcheck disable=SC2086
+  systemctl disable --now $names 2>/dev/null
+}
+
+# What a systemd service calls. The container name stops two copies of a job overlapping.
+run_container() {
+  need_settings
+  pull
+  mkdir -p "$STATE/$1"
+  exec docker run --rm --init --network host --name "sportscanner-$1" \
+    --env-file "$SETTINGS" -e ENV=prod \
+    -e STATE_DIRECTORY=/state -e CRAWL_STATE_DIR=/state -v "$STATE/$1:/state" \
+    "$IMAGE" python -m sportscanner.crawlers.jobs run "$1"
+}
+
+run_now() {
+  local unit="sportscanner-$1.service" status=0 since
+  [ -e "$UNITS/$unit" ] || die "no job called $1 here"
+  since=$(date '+%Y-%m-%d %H:%M:%S')
+  systemctl start "$unit" || status=$?
+  journalctl --unit "$unit" --since "$since" --output cat --no-pager | tail -n 40
+  return "$status"
+}
+
+update() {
+  local script
+  pull
+  script=$(mktemp)
+  tool "$IMAGE" cat deploy/crawl-host/crawl-host >"$script"
+  # Replaced by rename: bash is still reading the old file.
+  install -m 755 "$script" /usr/local/bin/crawl-host.new
+  mv /usr/local/bin/crawl-host.new /usr/local/bin/crawl-host
+  rm -f "$script"
+  exec /usr/local/bin/crawl-host _schedule
+}
+
+command=${1:-}
+[ $# -gt 0 ] && shift
+case "$command" in
+  "" | help | -h | --help) usage; exit 0 ;;
+esac
+[ "$(id -u)" = 0 ] || exec sudo "$0" "$command" "$@"
+
+case "$command" in
+  install) install_host ;;
+  probe) tool "$IMAGE" python scripts/probe_providers.py "$@" ;;
+  check) need_settings; tool --env-file "$SETTINGS" -e ENV=prod "$IMAGE" python -m sportscanner.crawlers.jobs check ;;
+  start) need_settings; start_timers ;;
+  stop) stop_timers; echo "Schedule is off" ;;
+  run) [ $# = 1 ] || die "which job?"; run_now "$1" ;;
+  status)
+    systemctl list-timers --all --no-pager 'sportscanner-*'
+    systemctl list-units --failed --no-pager 'sportscanner-*'
+    ;;
+  logs) [ $# = 1 ] || die "which job?"; journalctl --unit "sportscanner-$1.service" --lines 100 --no-pager ;;
+  update) update ;;
+  _run) run_container "$1" ;;
+  _schedule) write_schedule ;;
+  *) usage; exit 1 ;;
+esac

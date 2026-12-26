@@ -54,7 +54,7 @@ every 30 minutes and `uk.co.sportscanner.residential-crawl-placesleisure` every
 two hours.
 
 Matchi and UEL SportsDock also answer from the Linux server,
-which runs them with `--only` from a systemd timer. See deploy/server-crawler.
+which runs them with `--only` from a systemd timer. See deploy/crawl-host.
 GitHub Actions crawls Places Leisure. The laptop only steps in for these four when
 their data is older than COVERED_ELSEWHERE allows; `--force` crawls them anyway.
 """

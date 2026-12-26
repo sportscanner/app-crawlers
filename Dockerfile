@@ -33,6 +33,9 @@ RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 # Replaces `pip install -e .`, which would need a RUN after the source is copied.
 ENV PYTHONPATH=/app
 
+# Lets a crawl server clear out old versions of this image and nothing else.
+LABEL app=sportscanner-crawlers
+
 # Keep this last. With --link and no RUN after it, a cached build adds one small
 # layer without downloading or unpacking the ones below.
 COPY --link . .

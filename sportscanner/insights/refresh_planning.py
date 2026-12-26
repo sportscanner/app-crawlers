@@ -16,7 +16,7 @@ about 55 pages and runs into PlanIt's hourly limit. PlanIt does not report
 deleted records, so an occasional full run is the only way to drop them.
 
 Refresh cadence: a timer on the crawl server runs this daily (see
-`deploy/server-crawler/`) and uploads the files to the rolling `planning-data`
+`deploy/crawl-host/`) and uploads the files to the rolling `planning-data`
 release, which the API picks up without a redeploy. PlanIt rate-limits GitHub's
 shared runner IPs so heavily that the Actions schedule never once completed.
 Committing the updated `.json.gz` files is only needed to move the bundled

@@ -1,7 +1,7 @@
 name: Refresh planning snapshots
 
 # Manual only. The daily run lives on the crawl server
-# (deploy/server-crawler/sportscanner-planning.timer): PlanIt rate-limits
+# (sportscanner/crawlers/jobs.py): PlanIt rate-limits
 # GitHub's shared runner IPs, and none of this workflow's scheduled runs ever
 # finished.
 #

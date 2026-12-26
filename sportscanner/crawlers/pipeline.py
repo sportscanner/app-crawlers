@@ -615,7 +615,7 @@ def bookteq_scraping_pipeline() -> bool:
     """Schools and community halls on Bookteq, from their open data feeds.
 
     Runs on the server because it needs a folder that survives between runs
-    (systemd sets STATE_DIRECTORY); see parsers/bookteq/feed.py.
+    (crawl-host sets STATE_DIRECTORY); see parsers/bookteq/feed.py.
     """
     run_started = datetime.now()
     dates = [date.today() + timedelta(days=i) for i in range(10)]

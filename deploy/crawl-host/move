@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# Set up a new crawl server from your own computer, and retire the old one.
+#
+#   deploy/crawl-host/move --to root@NEW --from ubuntu@OLD      move
+#   deploy/crawl-host/move --to root@NEW --settings FILE        first server, no old one
+#
+# Settings and saved feed positions go straight from server to server. The old schedule
+# is only turned off after the new server has finished a real crawl.
+# --yes carries on when Matchi refuses the new address.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+to="" from="" settings="" yes=no
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --to) to=$2; shift 2 ;;
+    --from) from=$2; shift 2 ;;
+    --settings) settings=$2; shift 2 ;;
+    --yes) yes=yes; shift ;;
+    *) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  esac
+done
+[ -n "$to" ] || { sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 1; }
+[ -n "$from$settings" ] || { echo "Give --from or --settings" >&2; exit 1; }
+
+# shellcheck disable=SC2029
+new() { ssh "$to" "$@"; }
+# shellcheck disable=SC2029
+old() { ssh "$from" "$@"; }
+step() { printf '\n== %s\n' "$*"; }
+
+step "Copy the script and settings to $to"
+new 'sudo tee /usr/local/bin/crawl-host >/dev/null && sudo chmod 755 /usr/local/bin/crawl-host' <"$here/crawl-host"
+# Only secrets travel. Tuning values belong to the job list, not to a machine.
+keep='^(DB_CONNECTION_STRING|GITHUB_TOKEN|CRAWL_JOBS)='
+{
+  if [ -n "$settings" ]; then grep -E "$keep" "$settings"
+  else old "sudo grep -E '$keep' /etc/sportscanner/crawler.env"; fi
+} | new 'sudo install -d -m 700 /etc/sportscanner && sudo install -m 600 /dev/null /etc/sportscanner/crawler.env && sudo tee /etc/sportscanner/crawler.env >/dev/null'
+
+step "Install"
+new 'crawl-host install'
+
+step "Check the database and GitHub settings"
+new 'crawl-host check'
+
+step "Check which booking sites accept the new address"
+probe=$(new 'crawl-host probe --only matchi uelsportsdock')
+echo "$probe"
+if [ "$yes" = no ] && echo "$probe" | grep -i '^matchi' | grep -q BLOCKED; then
+  echo "Matchi refuses this address. Nothing was switched. Try another host, or add --yes." >&2
+  exit 1
+fi
+
+if [ -n "$from" ]; then
+  step "Copy saved feed positions"
+  old 'sudo mkdir -p /var/lib/sportscanner && sudo tar -C /var/lib/sportscanner -czf - .' |
+    new 'sudo mkdir -p /var/lib/sportscanner && sudo tar -C /var/lib/sportscanner -xzf -'
+fi
+
+step "Run one real crawl on the new server"
+job=$(new 'ls /etc/systemd/system | sed -n "s/^sportscanner-\(.*\)\.service$/\1/p"' | grep -xE 'matchi-uel|tennis' | head -n 1)
+[ -z "$job" ] || new "crawl-host run $job"
+
+step "Switch over"
+new 'crawl-host start'
+if [ -n "$from" ]; then
+  # Works on servers set up before crawl-host existed too: the timer names match.
+  old "sudo sh -c 'cd /etc/systemd/system && systemctl disable --now sportscanner-*.timer'"
+  echo "The old server's schedule is off. When you are happy, delete /etc/sportscanner there."
+fi
+new 'crawl-host status'
