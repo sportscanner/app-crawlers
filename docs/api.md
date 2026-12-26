@@ -212,6 +212,8 @@ public market reports built from `slot_history`. Definitions live in
 - Each application carries `follow_up` (a condition, detail or amendment of an
   existing permission), `parent_reference` and `in_pipeline`. Court totals count
   a scheme once, however many conditions it discharged.
+- `approval_rate` covers new applications only: approved ÷ decided without
+  follow-ups. `approved` and `rejected` still count every record.
 - `courts_in_pipeline` is the sum of `courts` where `in_pipeline` is true:
   awaiting a decision or approved, within the last three years. Older approvals
   have been built or have lapsed. Temporary permissions that have ended, and
