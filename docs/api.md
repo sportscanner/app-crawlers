@@ -214,8 +214,12 @@ public market reports built from `slot_history`. Definitions live in
   a scheme once, however many conditions it discharged.
 - `courts_in_pipeline` is the sum of `courts` where `in_pipeline` is true:
   awaiting a decision or approved, within the last three years. Older approvals
-  have been built or have lapsed. Court counts leave out courts described as
-  existing, converted or removed. Many descriptions state no number.
+  have been built or have lapsed, and temporary permissions that have ended are
+  left out. One site counts once, at its largest scheme, so neighbouring
+  councils' consultations, listed building consents and resubmissions do not add
+  up. Court counts leave out courts described as existing, converted or removed.
+  Treat the figure as a floor: many descriptions state no number, and an
+  approved scheme may already be open.
 
 The report cache is bounded to 256 entries, including coordinate queries.
 

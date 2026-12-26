@@ -17,7 +17,7 @@ import os
 import re
 import time
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
@@ -116,18 +116,25 @@ _NUMBER_WORDS = {
 }
 _COURT_QUALIFIERS = (
     r"(?:(?:new|additional|further|indoor|outdoor|covered|uncovered|open|external|internal|"
-    r"enclosed|floodlit|single|singles|double|doubles|temporary|permanent|freestanding|"
-    r"free-standing|proposed|standard|full-size|all-weather|"
+    r"enclosed|floodlit|floodlight|single|singles|double|doubles|temporary|permanent|"
+    r"free-?standing|de-?mountable|proposed|standard|full-size|all-?\s?weather|canopy-covered|"
+    r"canopied|artificial|grass|synthetic|porous|hard|tarmacadam|professional|multi-use|"
+    r"instant|mini|and|"
     r"\d+m?\s*x\s*\d+\s*(?:m|met(?:er|re)s?)?)\s+)*"
+)
+_BUILD_VERBS = (
+    r"(?:construct\w*|erect\w*|install\w*|creat\w+|format\w+|form|provision|provide|"
+    r"laying(?:\s+out)?|addition|retention)"
 )
 # Courts that are already there or going away: "conversion of two tennis courts",
 # "floodlighting to 3 tennis courts".
 _NOT_PROPOSED = re.compile(
-    r"\b(?:conversion of|convert(?:ing)?|change of use of|change of use from|demolition of|"
+    r"\b(?:conversion of|convert(?:ing)?|change of use (?:of|from)|demolition of|"
     r"demolish(?:ing)?|removal of|remov(?:e|ing)|loss of|replacement of|replac(?:e|ing)|"
     r"resurfac(?:e|ing)(?: of)?|refurbish(?:ment|ing)?(?: of)?|existing|former|disused|"
-    r"(?:lights?|lighting|floodlights?|floodlighting|columns)\s+(?:to|of|for|on|around|serving))"
-    r"\s+(?:[\w-]+\s+)?$"
+    r"(?:lights?|lighting|floodlights?|floodlighting|columns)\s+(?:to|of|for|on|around|serving)|"
+    r"(?:canop(?:y|ies)|covers?|fencing|dome)\s+(?:over|to|for|around|above))"
+    r"\s+(?:(?!provide|create|form|facilitate|install|erect|construct|include|with\b)[\w-]+\s+)?$"
 )
 # Planning permission normally lapses if work has not begun within three years,
 # so an older approval is either built or dead, not on its way.
@@ -163,11 +170,17 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
     when the description mentions the sport without a number."""
     text = " ".join((description or "").lower().split())
     number = r"(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")"
-    sport = re.escape(topic) + (r"(?:\s+tennis)?" if topic == "padel" else "")
+    sport = r"(?:padel|paddle)(?:\s+tennis)?" if topic == "padel" else re.escape(topic)
+    # "Replacement of six tennis courts with three" builds nothing extra.
+    if re.search(
+        rf"\breplac\w+\s+(?:of\s+)?(?:[\w-]+\s+){{0,4}}{sport}\s+courts?\b[^.;]{{0,30}}?\bwith\b",
+        text,
+    ):
+        return None
     pattern = re.compile(
         r"\b"
         + number
-        + r"\s*(?:no\.?|nos\.?|x)?\s*"
+        + r"\s*(?:no\.?s?\b\.?|x)?\s*"
         + _COURT_QUALIFIERS
         + sport
         # "2 no. padel and 2 no. pickleball courts" states both counts.
@@ -179,7 +192,20 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
             continue
         token = match.group(1)
         total += int(token) if token.isdigit() else _NUMBER_WORDS[token]
-    return total or None
+    if total:
+        return total
+    # "a Padel Tennis facility (5 x courts)"
+    match = re.search(
+        rf"\b{sport}\b[^.;]{{0,60}}?\(\s*(\d{{1,2}})\s*x?\s*courts?\b", text
+    )
+    if match:
+        return int(match.group(1))
+    # "Construction of tennis court" and "new padel court" are one court.
+    match = re.search(
+        rf"\b(?:{_BUILD_VERBS}\s+(?:of\s+)?|new\s+){_COURT_QUALIFIERS}{sport}\s+court\b(?!\s+\d)",
+        text,
+    )
+    return 1 if match and not re.search(r"\bexisting\b", match.group(0)) else None
 
 
 def court_setting(description: str) -> str:
@@ -474,7 +500,12 @@ def _scheme_representatives(applications: List[dict]) -> List[dict]:
     references = {(a["borough"], _reference_key(a["reference"])) for a in originals}
     sites = {_site_key(a) for a in originals if a["courts"]}
     orphans: Dict[tuple, dict] = {}
-    for application in applications:
+    # A detail that was approved says more about its scheme than one that was
+    # refused or never published.
+    ordered = sorted(
+        applications, key=lambda a: _status_group(a["status"]) not in ("approved",)
+    )
+    for application in ordered:
         if not application["follow_up"] or not application["courts"]:
             continue
         parent = _reference_key(application["parent_reference"])
@@ -487,20 +518,141 @@ def _scheme_representatives(applications: List[dict]) -> List[dict]:
     return originals + list(orphans.values())
 
 
-def _in_pipeline(application: dict, today: date) -> bool:
-    """Still to come: awaiting a decision, or approved recently enough to build."""
-    group = _status_group(application["status"])
-    day = {
-        "approved": application["decided"] or application["submitted"],
-        "pending": application["submitted"],
-    }.get(group)
+def _parent_year(application: dict) -> Optional[int]:
+    """The year in the permission a follow-up quotes."""
+    year = _reference_key(application["parent_reference"])[:2]
+    if len(year) < 2:
+        return None
+    return 1900 + int(year) if int(year) > 50 else 2000 + int(year)
+
+
+_MONTHS = (
+    "january february march april may june july august september october "
+    "november december"
+).split()
+_END_DATE = re.compile(
+    r"\b(?:until|up to|and|to)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
+    + "|".join(_MONTHS)
+    + r"),?\s+(20\d{2})\b"
+)
+_DURATION = re.compile(
+    r"\b(\d{1,2}|"
+    + "|".join(_NUMBER_WORDS)
+    + r")\s*(?:\(\d+\)\s*)?[\s-]?(year|month)s?\b"
+)
+
+
+def _temporary_until(application: dict) -> Optional[date]:
+    """When a temporary permission stops, if the description says."""
+    text = " ".join((application["description"] or "").lower().split())
+    if "temporar" not in text:
+        return None
+    ends = []
+    for day, month, year in _END_DATE.findall(text):
+        try:
+            ends.append(date(int(year), _MONTHS.index(month) + 1, int(day)))
+        except ValueError:
+            continue
+    if ends:
+        return max(ends)
+    start = application["decided"] or application["submitted"]
+    spans = [
+        (int(n) if n.isdigit() else _NUMBER_WORDS[n]) * (12 if unit == "year" else 1)
+        for n, unit in _DURATION.findall(text)
+    ]
+    if not start or not spans:
+        return None
+    return start + timedelta(days=round(max(spans) * 30.44))
+
+
+def _still_to_come(application: dict, today: date) -> bool:
+    """Awaiting a decision, or approved recently enough to build."""
+    if application["follow_up"]:
+        # A new condition on a 1994 permission is about courts long since built.
+        year = _parent_year(application)
+        if year is None or not 0 <= today.year - year <= 3:
+            return False
+        day = application["submitted"]
+    else:
+        day = {
+            "approved": application["decided"] or application["submitted"],
+            "pending": application["submitted"],
+        }.get(_status_group(application["status"]))
     if day is None or (today - day).days > _PIPELINE_DAYS:
         return False
-    if not application["follow_up"]:
-        return True
-    # A new condition on a 1994 permission is about courts long since built.
-    year = _reference_key(application["parent_reference"])[:2]
-    return year.isdigit() and 0 <= today.year % 100 - int(year) <= 4
+    ends = _temporary_until(application)
+    return ends is None or ends >= today
+
+
+# One council telling another, or a second consent for the same work.
+_COPY = re.compile(
+    r"\bconsultation\b|\bobservations?\b|\bnotification from\b|\bout of borough\b|"
+    r"\badjoining borough\b|\blisted building consent\b|\bscreening opinion\b",
+    re.IGNORECASE,
+)
+_EXTENDS = re.compile(
+    r"\b(?:additional|further|extra)\s+(?:[\w-]+\s+){0,3}courts?\b", re.IGNORECASE
+)
+_SAME_SITE_MILES = 0.125
+_SAME_TEXT_MILES = 3.0
+_SAME_TEXT_SHARE = 0.7
+
+
+def _same_scheme(a: dict, b: dict) -> bool:
+    """One scheme registered twice: at the same spot, or in the same words.
+
+    Councils log a neighbour's application as a consultation, a listed building
+    needs a second consent, and applicants resubmit. All repeat the courts.
+    """
+    if any(x[axis] is None for x in (a, b) for axis in ("latitude", "longitude")):
+        return False
+    miles = _miles_between(
+        float(a["latitude"]),
+        float(a["longitude"]),
+        float(b["latitude"]),
+        float(b["longitude"]),
+    )
+    if miles <= _SAME_SITE_MILES:
+        # "One additional court (6th court)" adds to the site's scheme.
+        return not _EXTENDS.search(a["description"] or "")
+    # Copies between councils can be pinned at different points. Within one
+    # council the same words at another address are another scheme.
+    if a["borough"] == b["borough"]:
+        return False
+    if miles > _SAME_TEXT_MILES or a["courts"] != b["courts"]:
+        return False
+    first, second = (
+        set(re.findall(r"[a-z]{3,}", (x["description"] or "").lower())) for x in (a, b)
+    )
+    # Short descriptions ("Installation of two padel courts") are alike by chance.
+    if min(len(first), len(second)) < 12:
+        return False
+    return len(first & second) / len(first | second) >= _SAME_TEXT_SHARE
+
+
+def _mark_pipeline(applications: List[dict], schemes: List[dict], today: date) -> None:
+    """Sets `in_pipeline` on one application per scheme that is still to come.
+
+    The largest original application stands for its site, so a scheme and its
+    canopies, amendments and consultations count once.
+    """
+    for application in applications:
+        application["in_pipeline"] = False
+    live = [a for a in schemes if _still_to_come(a, today)]
+    live.sort(
+        key=lambda a: (
+            a["follow_up"],
+            bool(_COPY.search(a["description"] or "")),
+            -(a["courts"] or 0),
+            -(a["submitted"] or date.min).toordinal(),
+        )
+    )
+    kept: List[dict] = []
+    for application in live:
+        if any(_same_scheme(application, other) for other in kept):
+            continue
+        application["in_pipeline"] = True
+        kept.append(application)
 
 
 def _summarise_applications(
@@ -519,8 +671,7 @@ def _summarise_applications(
     schemes = _scheme_representatives(applications)
     today = date.today()
     counted = {id(a) for a in schemes}
-    for a in applications:
-        a["in_pipeline"] = id(a) in counted and _in_pipeline(a, today)
+    _mark_pipeline(applications, schemes, today)
     status_counts = Counter(a["status"] for a in applications)
     decided = [a for a in applications if a["status"] in DECIDED_STATES]
     approved = [a for a in decided if a["status"] in APPROVED_STATES]
@@ -578,7 +729,9 @@ def _summarise_applications(
     approved_by_year: Dict[int, int] = defaultdict(int)
     for a in schemes:
         if a["status"] in APPROVED_STATES and a["decided"]:
-            approved_by_year[a["decided"].year] += a["courts"] or 0
+            # A condition is decided years after the courts it belongs to.
+            year = (_parent_year(a) if a["follow_up"] else None) or a["decided"].year
+            approved_by_year[year] += a["courts"] or 0
 
     return {
         "topic": topic,
