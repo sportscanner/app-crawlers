@@ -19,8 +19,8 @@ name: Run Places Leisure Pipeline
 # is empty. Re-measure the request volume before changing either.
 on:
   workflow_dispatch:
-  # Started every 2 hours by the crawl server (deploy/server-crawler,
-  # sportscanner-placesleisure.timer). GitHub's own schedule ran it only 4 or 5
+  # Started every 2 hours by the crawl server (deploy/crawl-host,
+  # job placesleisure). GitHub's own schedule ran it only 4 or 5
   # times a day.
 
 jobs:

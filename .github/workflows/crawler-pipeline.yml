@@ -17,7 +17,7 @@ on:
 #
 # CRAWL_SKIP_PROVIDERS lists providers that answer 403 to every request from a
 # GitHub runner. Matchi is crawled by the crawl server
-# (deploy/server-crawler), the others only work from a home connection.
+# (deploy/crawl-host), the others only work from a home connection.
 #
 # Gladstone Go answers 502 to every availability request from GitHub's Canada East
 # runners. A job that lands there stops at once and `retry-elsewhere` crawls that

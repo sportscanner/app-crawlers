@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Rebuild the planning snapshots and publish whichever sports completed.
+# Only for the server set up before deploy/crawl-host existed, whose timer still calls
+# this path. Delete this folder once that server has been replaced.
 set -uo pipefail
 repo=sportscanner/app-crawlers
 out=$(mktemp -d)
