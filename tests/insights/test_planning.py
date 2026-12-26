@@ -548,3 +548,16 @@ def test_tree_notices_are_dropped_by_reference():
         [_at("22/T0742/TCA", "Remove one ash by the tennis court building")], "tennis"
     )
     assert summary["total_applications"] == 0
+
+
+def test_approval_rate_leaves_follow_ups_out():
+    summary = summarise(
+        [
+            _application("1", "Erection of 2 padel courts"),
+            _application("2", "Erection of 3 padel courts", state="Rejected"),
+            _application("3", "Details of condition 4 for the padel courts"),
+        ],
+        "padel",
+    )
+    assert summary["approval_rate"] == 0.5
+    assert summary["approved"] == 2

@@ -720,6 +720,7 @@ def _summarise_applications(
     status_counts = Counter(a["status"] for a in applications)
     decided = [a for a in applications if a["status"] in DECIDED_STATES]
     approved = [a for a in decided if a["status"] in APPROVED_STATES]
+    new_decided = [a for a in decided if not a["follow_up"]]
     decision_days = [
         a["days_to_decision"] for a in decided if a["days_to_decision"] is not None
     ]
@@ -785,7 +786,13 @@ def _summarise_applications(
         "pending": status_counts.get("Undecided", 0),
         "rejected": status_counts.get("Rejected", 0),
         "withdrawn": status_counts.get("Withdrawn", 0),
-        "approval_rate": len(approved) / len(decided) if decided else None,
+        # Conditions and amendments follow a permission already given, so only
+        # new applications say how often a council agrees.
+        "approval_rate": (
+            sum(not a["follow_up"] for a in approved) / len(new_decided)
+            if new_decided
+            else None
+        ),
         "median_days_to_decision": median(decision_days) if decision_days else None,
         "courts_proposed": sum(a["courts"] or 0 for a in schemes),
         "courts_in_pipeline": pipeline_courts,
