@@ -119,7 +119,7 @@ _COURT_QUALIFIERS = (
     r"enclosed|floodlit|floodlight|single|singles|double|doubles|temporary|permanent|"
     r"free-?standing|de-?mountable|proposed|standard|full-size|all-?\s?weather|canopy-covered|"
     r"canopied|artificial|grass|synthetic|porous|hard|tarmacadam|professional|multi-use|"
-    r"instant|mini|and|"
+    r"instant|mini|community|associated|and|"
     r"\d+m?\s*x\s*\d+\s*(?:m|met(?:er|re)s?)?)\s+)*"
 )
 _BUILD_VERBS = (
@@ -168,7 +168,7 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
     """Sums court counts stated in an application description, e.g.
     "12no. padel courts", "seven padel courts", "2 x padel courts". Returns None
     when the description mentions the sport without a number."""
-    text = " ".join((description or "").lower().split())
+    text = " ".join((description or "")[:_MAX_DESCRIPTION].lower().split())
     number = r"(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")"
     sport = r"(?:padel|paddle)(?:\s+tennis)?" if topic == "padel" else re.escape(topic)
     # "Replacement of six tennis courts with three" builds nothing extra.
@@ -180,17 +180,21 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
     pattern = re.compile(
         r"\b"
         + number
-        + r"\s*(?:no\.?s?\b\.?|x)?\s*"
+        + r"\s*(no\.?s?\b\.?|x)?\s*"
         + _COURT_QUALIFIERS
         + sport
         # "2 no. padel and 2 no. pickleball courts" states both counts.
         + r"\s+(?:courts?\b|(?:and|&)\s+\d{1,2}\s*(?:no\.?|x)?\s*\w+\s+courts?\b)"
+        # "2x football, 5x tennis, 2x padel"
+        + r"|\b(\d{1,2})\s*x\s*"
+        + sport
+        + r"(?=\s*(?:,|\)|&|and\b))"
     )
     total = 0
     for match in pattern.finditer(text):
         if _NOT_PROPOSED.search(text[: match.start()]):
             continue
-        token = match.group(1)
+        token = match.group(1) or match.group(3)
         total += int(token) if token.isdigit() else _NUMBER_WORDS[token]
     if total:
         return total
@@ -202,7 +206,9 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
         return int(match.group(1))
     # "Construction of tennis court" and "new padel court" are one court.
     match = re.search(
-        rf"\b(?:{_BUILD_VERBS}\s+(?:of\s+)?|new\s+){_COURT_QUALIFIERS}{sport}\s+court\b(?!\s+\d)",
+        rf"\b(?:{_BUILD_VERBS}\s+(?:of\s+)?|new\s+){_COURT_QUALIFIERS}{sport}\s+court\b"
+        r"(?!\s+(?:\d|enclosure|fenc|flood|light|surfac|dome|cover|canop|viewing|"
+        r"deck|building|pavilion|net|area\b))",
         text,
     )
     return 1 if match and not re.search(r"\bexisting\b", match.group(0)) else None
@@ -447,11 +453,19 @@ def summarise(
     )
 
 
+# Tree preservation and conservation area notices, whatever they say.
+_TREE_REFERENCE = re.compile(r"/(?:TCA|TPO|TRE|TREE|TREES)$", re.IGNORECASE)
+# Bounds the regex work; snapshots are already cut at 800 characters.
+_MAX_DESCRIPTION = 1500
+
+
 def _relevant(applications: List[dict], topic: str) -> List[dict]:
     """Applications about the sport, each marked as a new scheme or a follow-up."""
     relevant = []
     for application in applications:
-        description = application.get("description")
+        if _TREE_REFERENCE.search(application.get("reference") or ""):
+            continue
+        description = (application.get("description") or "")[:_MAX_DESCRIPTION]
         if not is_about_sport(description, topic):
             continue
         relevant.append(
@@ -531,7 +545,7 @@ _MONTHS = (
     "november december"
 ).split()
 _END_DATE = re.compile(
-    r"\b(?:until|up to|and|to)\s+(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+("
+    r"\b(?:until|up to|and|to)\s+(?:the\s+)?(?:(\d{1,2})(?:st|nd|rd|th)?\s+)?("
     + "|".join(_MONTHS)
     + r"),?\s+(20\d{2})\b"
 )
@@ -550,12 +564,14 @@ def _temporary_until(application: dict) -> Optional[date]:
     ends = []
     for day, month, year in _END_DATE.findall(text):
         try:
-            ends.append(date(int(year), _MONTHS.index(month) + 1, int(day)))
+            # "until December 2025" runs to the end of the month, near enough.
+            ends.append(date(int(year), _MONTHS.index(month) + 1, int(day or 28)))
         except ValueError:
             continue
     if ends:
         return max(ends)
-    start = application["decided"] or application["submitted"]
+    # The clock starts at the decision, so a pending application has no end yet.
+    start = application["decided"]
     spans = [
         (int(n) if n.isdigit() else _NUMBER_WORDS[n]) * (12 if unit == "year" else 1)
         for n, unit in _DURATION.findall(text)
@@ -565,8 +581,20 @@ def _temporary_until(application: dict) -> Optional[date]:
     return start + timedelta(days=round(max(spans) * 30.44))
 
 
+# Permission asked for after the fact, or to keep going: the courts are there.
+_ALREADY_BUILT = re.compile(
+    r"^\W*retrospective|\bretrospective (?:planning|application|permission for (?:the )?"
+    r"(?:erection|installation|use|change))|[(\[]\s*retrospective|\bsection 73\s?\(?a\b|"
+    r"\b(?:retention|continued use|continuation|continue the use)\b[^.;]{0,80}?"
+    r"\b(?:padel|paddle|pickle ?ball|tennis|squash|badminton)\b",
+    re.IGNORECASE,
+)
+
+
 def _still_to_come(application: dict, today: date) -> bool:
     """Awaiting a decision, or approved recently enough to build."""
+    if _ALREADY_BUILT.search(application["description"] or ""):
+        return False
     if application["follow_up"]:
         # A new condition on a 1994 permission is about courts long since built.
         year = _parent_year(application)
@@ -638,13 +666,30 @@ def _mark_pipeline(applications: List[dict], schemes: List[dict], today: date) -
     """
     for application in applications:
         application["in_pipeline"] = False
-    live = [a for a in schemes if _still_to_come(a, today)]
+    built = [
+        a
+        for a in schemes
+        if a["courts"] and _ALREADY_BUILT.search(a["description"] or "")
+    ]
+    live = [
+        a
+        for a in schemes
+        if _still_to_come(a, today)
+        # The earlier permission for courts that a later one keeps going.
+        and not any(
+            (a["submitted"] or date.min) <= (b["submitted"] or date.min)
+            and (a["courts"] or 0) <= b["courts"]
+            and _same_scheme(a, b)
+            for b in built
+        )
+    ]
     live.sort(
         key=lambda a: (
             a["follow_up"],
             bool(_COPY.search(a["description"] or "")),
             -(a["courts"] or 0),
-            -(a["submitted"] or date.min).toordinal(),
+            # The council that received it first holds the original.
+            a["submitted"] or date.max,
         )
     )
     kept: List[dict] = []

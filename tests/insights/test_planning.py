@@ -486,6 +486,9 @@ def test_ended_temporary_permissions_leave_the_pipeline():
         )
         == 0
     )
+    month = "Temporary installation of 5 padel courts from October 2023 until {}"
+    assert _application_courts([_at("1", month.format("December 2025"))]) == 0
+    assert _application_courts([_at("1", month.format("December 2099"))]) == 5
     lasting = "Temporary erection of 7 padel courts for a period of five years"
     assert _application_courts([_at("1", lasting)]) == 7
     brief = "Temporary erection of 7 padel courts for a period of 2 months"
@@ -502,3 +505,46 @@ def test_tree_surgery_and_adverts_are_dropped():
     ):
         assert not is_about_sport(text, "tennis"), text
     assert is_about_sport("Erection of a marquee over two tennis courts", "tennis")
+
+
+def test_courts_that_already_exist_are_not_in_the_pipeline():
+    for text in (
+        "Use of land for 3 padel courts (Retrospective)",
+        "Temporary permission for the continued use of the site as 5 padel courts",
+        "Retention of two padel courts",
+    ):
+        assert _application_courts([_at("1", text)]) == 0, text
+    # The first permission does not come back once a later one keeps the courts.
+    kept = "Permission for the continued use of the site as 5 padel courts"
+    first = _at("1", "Installation of five padel courts", days_ago=900)
+    assert _application_courts([first, _at("2", kept)]) == 0
+    mixed = "Erection of 2 new padel courts and retrospective permission for 12 lights"
+    assert _application_courts([_at("1", mixed)]) == 2
+
+
+def test_single_court_rule_ignores_things_around_a_court():
+    for text in (
+        "Erection of tennis court enclosure",
+        "Erection of tennis court floodlights",
+        "Addition of tennis court viewing deck",
+    ):
+        assert courts_proposed(text, "tennis") is None, text
+    assert (
+        courts_proposed("sports hub with 2x football, 5x tennis, 1x padel", "tennis")
+        == 5
+    )
+
+
+def test_odd_descriptions_stay_quick():
+    import time
+
+    start = time.perf_counter()
+    summarise([_at("1", "new " * 20000 + "padel"), _at("2", None)], "padel")
+    assert time.perf_counter() - start < 2
+
+
+def test_tree_notices_are_dropped_by_reference():
+    summary = summarise(
+        [_at("22/T0742/TCA", "Remove one ash by the tennis court building")], "tennis"
+    )
+    assert summary["total_applications"] == 0
