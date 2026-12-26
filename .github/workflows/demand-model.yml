@@ -37,7 +37,5 @@ jobs:
       - name: Run demand model build
         run: |
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
-            -e DB_POOL_SIZE=1 \
-            -e DB_MAX_OVERFLOW=0 \
             ghcr.io/sportscanner/app-crawlers:latest \
-            python -m sportscanner.demand.refresh
+            python -m sportscanner.crawlers.jobs run demand
