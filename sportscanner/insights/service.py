@@ -23,6 +23,7 @@ import sportscanner.storage.postgres.database as db
 from sportscanner.logger import logging
 from sportscanner.insights.boroughs import (
     OUTSIDE_LONDON,
+    is_london,
     borough_population,
     london_population,
     resolve_boroughs,
@@ -579,6 +580,12 @@ def market_report(sport: str, borough: Optional[str] = None) -> dict:
 
 
 def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
+    """One area's figures: a borough, or all of London when none is given.
+
+    We track venues across the UK. `venues` and the "Outside London" row of
+    `boroughs` keep all of them, because the map, catchments and venue pages
+    work anywhere. Every other figure describes the area only.
+    """
     now = _now_london()
     venues = _venues(sport)
     boroughs = resolve_boroughs(
@@ -587,8 +594,9 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
     area_name = borough_name(borough) if borough else "London"
     if borough:
         venues = [v for v in venues if boroughs.get(v["composite_key"]) == area_name]
+    area_venues = [v for v in venues if is_london(boroughs.get(v["composite_key"]))]
     if not _history_exists():
-        report = _empty_history_report(sport, venues, now)
+        report = _empty_history_report(sport, area_venues, now)
         report["venues"] = [
             _venue_row(v, None, boroughs.get(v["composite_key"]), sport) for v in venues
         ]
@@ -603,6 +611,7 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
 
     buckets, courts = _load_buckets(sport, now)
     keys = {v["composite_key"] for v in venues}
+    area_keys = {v["composite_key"] for v in area_venues}
     buckets = [b for b in buckets if b.composite_key in keys]
     stats = venue_stats(buckets, courts)
     rows = [
@@ -615,20 +624,28 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
         key=lambda r: (r["est_monthly_value"] or -1, r["courts"] or 0), reverse=True
     )
     freshness = _coverage(sport, now)
-    first_seen = [f["first_seen"] for f in freshness.values() if f["first_seen"]]
+    first_seen = [
+        f["first_seen"]
+        for key, f in freshness.items()
+        if key in area_keys and f["first_seen"]
+    ]
+    # Venue rows are done, so from here on only the area's own data counts.
+    buckets = [b for b in buckets if b.composite_key in area_keys]
+    area_rows = [r for r in rows if r["composite_key"] in area_keys]
 
     population = borough_population()["boroughs"]
-    summary = _summary(rows, stats)
+    summary = _summary(
+        area_rows, {key: s for key, s in stats.items() if key in area_keys}
+    )
     local_population = (
         population[area_name]["population"] if borough else london_population()
     )
-    density_courts = sum(r["courts"] or 0 for r in rows if r["borough"] in population)
-    summary["courts_per_100k"] = _round(density_courts / local_population * 100_000)
+    summary["courts_per_100k"] = _round(summary["courts"] / local_population * 100_000)
     daily = defaultdict(Tally)
     for bucket in buckets:
         if bucket.realised and bucket.day < now.date():
             daily[bucket.day].add(bucket)
-    sizes = Counter(min(r["courts"], 10) for r in rows if r["courts"])
+    sizes = Counter(min(r["courts"], 10) for r in area_rows if r["courts"])
     return {
         "sport": sport,
         "generated_at": now,
@@ -657,11 +674,11 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
             if b["borough"] != OUTSIDE_LONDON
         ]
         + [b for b in _group(rows, "borough") if b["borough"] == OUTSIDE_LONDON],
-        "providers": _group(rows, "organisation"),
-        "settings": _settings(rows),
-        "price_bands": _price_bands(rows),
+        "providers": _group(area_rows, "organisation"),
+        "settings": _settings(area_rows),
+        "price_bands": _price_bands(area_rows),
         "hourly": hourly_profile(buckets),
-        "coverage": _coverage_by_provider(venues, freshness, now),
+        "coverage": _coverage_by_provider(area_venues, freshness, now),
         "population": {
             "london": local_population,
             "year": borough_population()["year"],
@@ -734,7 +751,12 @@ def _build_history(
     venues = [
         v
         for v in market["venues"]
-        if not composite_key or v["composite_key"] == composite_key
+        # A single venue can be anywhere; without one this is a London history.
+        if (
+            v["composite_key"] == composite_key
+            if composite_key
+            else is_london(v["borough"])
+        )
     ]
     keys = [v["composite_key"] for v in venues]
 
@@ -1114,7 +1136,12 @@ def _build_venue_report(sport: str, venue: dict, market: dict) -> dict:
             "metric": f,
             "venue": venue[f],
             "local_median": _round(median_or_none(o[f] for o in nearby), 4),
-            "london_median": _round(median_or_none(o[f] for o in market["venues"]), 4),
+            "london_median": _round(
+                median_or_none(
+                    o[f] for o in market["venues"] if is_london(o["borough"])
+                ),
+                4,
+            ),
         }
         for f in benchmark_fields
     ]

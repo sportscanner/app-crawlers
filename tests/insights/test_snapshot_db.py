@@ -91,7 +91,7 @@ def test_postgres_history_join_excludes_new_venues_and_weights_venues_equally(mo
                 VALUES ('padel',:venue,:day,1,'08:00',60,1000,:seen,1)
             """), dict(venue=keys[2], day=today, seen=datetime.combine(today, time(12))))
             monkeypatch.setattr(service, "_cache", {})
-            monkeypatch.setattr(service, "market_report", lambda *args: {"venues": [{"composite_key": key, "venue_name": key} for key in keys]})
+            monkeypatch.setattr(service, "market_report", lambda *args: {"venues": [{"composite_key": key, "venue_name": key, "borough": "Hackney"} for key in keys]})
             monkeypatch.setattr(service, "_rows", lambda sql, **params: connection.execute(text(sql), params).mappings().all())
             report = service.historical_report("padel", 28)
             assert report["prices"]["change_percent"] == 50

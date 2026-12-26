@@ -54,6 +54,35 @@ def normalise_borough(district: Optional[str]) -> Optional[str]:
     return district if district in borough_population()["boroughs"] else OUTSIDE_LONDON
 
 
+def is_london(borough: Optional[str]) -> bool:
+    return borough in borough_population()["boroughs"]
+
+
+# Greater London with a margin: a venue outside this box needs no closer look.
+_LONDON_BOX = (51.25, 51.72, -0.55, 0.37)
+
+
+def _nearest_area_borough(lat: float, lon: float) -> str:
+    """Borough of the nearest bundled ONS small area ("Hackney 012B").
+
+    Stands in while postcodes.io is unreachable. Without it a cold start during
+    an outage would find no London venues and publish totals of zero.
+    """
+    south, north, west, east = _LONDON_BOX
+    if not (south <= lat <= north and west <= lon <= east):
+        return OUTSIDE_LONDON
+    # demographics imports the report service, which imports this module.
+    from sportscanner.insights.demographics import reference
+
+    # 0.62: a degree of longitude over one of latitude, at London.
+    nearest = min(
+        reference()["areas"],
+        key=lambda a: (a["latitude"] - lat) ** 2
+        + ((a["longitude"] - lon) * 0.62) ** 2,
+    )
+    return normalise_borough(nearest["name"].rsplit(" ", 1)[0]) or OUTSIDE_LONDON
+
+
 def resolve_boroughs(venues: Iterable[Tuple[str, float, float]]) -> Dict[str, Optional[str]]:
     """Resolves (composite_key, latitude, longitude) to borough names via the
     postcodes.io bulk reverse-geocoder, cached in-process for a day.
@@ -75,6 +104,8 @@ def _resolve_boroughs_locked(venues) -> Dict[str, Optional[str]]:
             or now - _borough_cache[v[0]][1] > _BOROUGH_CACHE_TTL_SECONDS
         )
     ]
+    # Used for this report only, never cached, so the next one asks again.
+    estimated: Dict[str, str] = {}
     for start in range(0, len(pending), _POSTCODES_IO_BATCH):
         batch = pending[start:start + _POSTCODES_IO_BATCH]
         payload = {
@@ -89,10 +120,18 @@ def _resolve_boroughs_locked(venues) -> Dict[str, Optional[str]]:
             results = response.json().get("result") or []
         except Exception as exc:
             logging.warning(f"Borough lookup failed for {len(batch)} venues: {exc!r}")
+            estimated.update(
+                (key, _nearest_area_borough(lat, lon))
+                for key, lat, lon in batch
+                if _borough_cache.get(key, (None, 0))[0] is None
+            )
             continue
         for (key, _, _), item in zip(batch, results):
             matches = (item or {}).get("result") or []
             district = matches[0].get("admin_district") if matches else None
             _borough_cache[key] = (normalise_borough(district), now)
 
-    return {key: _borough_cache.get(key, (None, 0))[0] for key, _, _ in venues}
+    return {
+        key: _borough_cache.get(key, (None, 0))[0] or estimated.get(key)
+        for key, _, _ in venues
+    }
