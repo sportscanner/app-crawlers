@@ -12,12 +12,8 @@ on:
 # sport's in-flight crawl. `fail-fast: false` keeps the remaining sports running
 # if one provider fails.
 #
-# DB_POOL_SIZE=1 makes each container connect to the database only while it reads
-# or writes. Aiven allows 20 connections in total, shared with the API.
-#
-# CRAWL_SKIP_PROVIDERS lists providers that answer 403 to every request from a
-# GitHub runner. Matchi is crawled by the crawl server
-# (deploy/crawl-host), the others only work from a home connection.
+# Commands and settings, including the providers left to other machines, live in
+# sportscanner/crawlers/jobs.py, shared with the crawl server (deploy/crawl-host).
 #
 # Gladstone Go answers 502 to every availability request from GitHub's Canada East
 # runners. A job that lands there stops at once and `retry-elsewhere` crawls that
@@ -86,12 +82,9 @@ jobs:
           for attempt in 1 2 3; do docker pull -q "$image" && break || sleep 10; done
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
             -e GITHUB_ACTIONS \
-            -e DB_POOL_SIZE=1 \
-            -e DB_MAX_OVERFLOW=1 \
-            -e CRAWL_SKIP_PROVIDERS=matchi,playtomic,clubspark,mytimeactive,gladstonego-blocked \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             "$image" \
-            python sportscanner/crawlers/pipeline.py --task ${{ matrix.sport }}
+            python -m sportscanner.crawlers.jobs run ${{ matrix.sport }}
 
   retry-elsewhere:
     name: "${{ matrix.sport }} crawler (new runner)"
@@ -158,13 +151,11 @@ jobs:
           for attempt in 1 2 3; do docker pull -q "$image" && break || sleep 10; done
           docker run --rm --platform=linux/amd64 --network=host --env-file .env \
             -e GITHUB_ACTIONS \
-            -e DB_POOL_SIZE=1 \
-            -e DB_MAX_OVERFLOW=1 \
             -e STATE_DIRECTORY=/state \
             -v "$PWD/feed-state:/state" \
             -v /tmp/sportscanner-firebase-adminsdk.json:/app/sportscanner-firebase-adminsdk.json \
             "$image" \
-            python sportscanner/crawlers/pipeline.py --task opendata
+            python -m sportscanner.crawlers.jobs run opendata
 
       # Also after a failed feed: the others must not start from the beginning again.
       - name: Save feed position
