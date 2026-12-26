@@ -410,3 +410,141 @@ def test_pipeline_leaves_out_lapsed_permissions():
     assert summary["courts_proposed"] == 9
     assert summary["courts_in_pipeline"] == 6
     assert summary["excluded_mentions"] == 0
+
+
+def test_courts_proposed_reads_the_wordings_it_used_to_miss():
+    for text, count in (
+        ("Formation of eight canopy-covered padel tennis courts", 8),
+        ("warehouse to support a Padel Tennis facility (5 x courts) for a period", 5),
+        ("use as a padel club comprising four paddle courts, bar and lounge", 4),
+        ("tennis court to 3nos outdoor all weather floodlight padel courts", 3),
+        ("tennis court and associated lighting to provide 2 no. padel courts", 2),
+        ("Installation of a multi-use padel court", 1),
+        ("Construction of canopies over three padel courts", None),
+    ):
+        assert courts_proposed(text, "padel") == count, text
+    assert courts_proposed("Construction of Tennis Court and fencing", "tennis") == 1
+    assert (
+        courts_proposed(
+            "Replacement of six existing grass tennis courts with three all-weather "
+            "porous tarmacadam tennis courts",
+            "tennis",
+        )
+        is None
+    )
+
+
+def test_follow_up_wordings_and_references():
+    from sportscanner.insights.planning_relevance import (
+        is_follow_up,
+        parent_reference,
+    )
+
+    for text in (
+        "Variation to condition 7 of planning permission ref 2023/1366",
+        "Details require for Condition 5 of planning permission 23/01733/FUL",
+        "Drainage strategy required by condition 4 of permission 2025/3697/P",
+    ):
+        assert is_follow_up(text), text
+    assert not is_follow_up("Application under section 73A to retain a padel court")
+    text = "Details of condition 3 of permission dated 10/12/2024 ref 2024/1161"
+    assert parent_reference(text) == "2024/1161"
+    assert parent_reference("Discharge of condition 3, dated 10/12/2024") is None
+
+
+def _at(uid, description, borough="Hackney", lat=51.5, lon=-0.1, **extra):
+    return _application(
+        uid,
+        description,
+        area_name=borough,
+        location_y=lat,
+        location_x=lon,
+        **extra,
+    )
+
+
+def _application_courts(records):
+    return summarise(records, "padel")["courts_in_pipeline"]
+
+
+def test_one_site_counts_once_in_the_pipeline():
+    text = "Formation of three padel courts with lighting at the sports ground"
+    records = [
+        _at("1", text),
+        _at("2", f"Consultation: {text}", borough="Lewisham"),
+        _at("3", "Construction of 2 padel courts, amended plans", state="Undecided"),
+    ]
+    assert _application_courts(records) == 3
+    assert _application_courts(records + [_at("4", "One additional padel court")]) == 4
+    assert _application_courts(records + [_at("5", text, lat=51.53, days_ago=90)]) == 6
+
+
+def test_ended_temporary_permissions_leave_the_pipeline():
+    assert (
+        _application_courts(
+            [_at("1", "Temporary use until 14th December 2025 for 7 padel courts")]
+        )
+        == 0
+    )
+    month = "Temporary installation of 5 padel courts from October 2023 until {}"
+    assert _application_courts([_at("1", month.format("December 2025"))]) == 0
+    assert _application_courts([_at("1", month.format("December 2099"))]) == 5
+    lasting = "Temporary erection of 7 padel courts for a period of five years"
+    assert _application_courts([_at("1", lasting)]) == 7
+    brief = "Temporary erection of 7 padel courts for a period of 2 months"
+    assert _application_courts([_at("1", brief)]) == 0
+
+
+def test_tree_surgery_and_adverts_are_dropped():
+    from sportscanner.insights.planning_relevance import is_about_sport
+
+    for text in (
+        "T1 Willow - remove branch over the building. T2 Oak near tennis court - lift",
+        "Advertisement consent for a banner during the Wimbledon Tennis Championships",
+        "Parcel locker on the pavement outside Brook Green Tennis Courts",
+    ):
+        assert not is_about_sport(text, "tennis"), text
+    assert is_about_sport("Erection of a marquee over two tennis courts", "tennis")
+
+
+def test_courts_that_already_exist_are_not_in_the_pipeline():
+    for text in (
+        "Use of land for 3 padel courts (Retrospective)",
+        "Temporary permission for the continued use of the site as 5 padel courts",
+        "Retention of two padel courts",
+    ):
+        assert _application_courts([_at("1", text)]) == 0, text
+    # The first permission does not come back once a later one keeps the courts.
+    kept = "Permission for the continued use of the site as 5 padel courts"
+    first = _at("1", "Installation of five padel courts", days_ago=900)
+    assert _application_courts([first, _at("2", kept)]) == 0
+    mixed = "Erection of 2 new padel courts and retrospective permission for 12 lights"
+    assert _application_courts([_at("1", mixed)]) == 2
+
+
+def test_single_court_rule_ignores_things_around_a_court():
+    for text in (
+        "Erection of tennis court enclosure",
+        "Erection of tennis court floodlights",
+        "Addition of tennis court viewing deck",
+    ):
+        assert courts_proposed(text, "tennis") is None, text
+    assert (
+        courts_proposed("sports hub with 2x football, 5x tennis, 1x padel", "tennis")
+        == 5
+    )
+
+
+def test_odd_descriptions_stay_quick():
+    import time
+
+    start = time.perf_counter()
+    summarise([_at("1", "new " * 20000 + "padel"), _at("2", None)], "padel")
+    assert time.perf_counter() - start < 2
+
+
+def test_tree_notices_are_dropped_by_reference():
+    summary = summarise(
+        [_at("22/T0742/TCA", "Remove one ash by the tennis court building")], "tennis"
+    )
+    assert summary["total_applications"] == 0
