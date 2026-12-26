@@ -222,3 +222,28 @@ def test_westway_adds_indoor_and_outdoor_courts():
     slots = [("162TENNIS", 10, 2, 30.0), ("162TENNIS1", 10, 1, 12.0), ("162TENNIS", 11, 1, 30.0)]
     rows, _ = _council_rows(EVERYONE_ACTIVE, "westway-sports-fitness-centre", ["tennis"], *slots)
     assert [(r.spaces, r.price, r.indoor) for r in rows["tennis"]] == [(3, "£12.00", None), (1, "£30.00", True)]
+
+
+def test_times_the_feed_stops_listing_are_closed_for_every_venue(monkeypatch):
+    """A hall with nothing left has no rows, so writing the rows cannot close its old times."""
+    rows, _ = _council_rows(
+        CHELMSFORD, "chelmsfordcitysports-csac", ["badminton"], ("CBADMINTON", 10, 3, 12.8)
+    )
+    venues = [
+        _venue().model_copy(update={"composite_key": key, "slug": slug, "organisation_website": GLADSTONE_WEBSITE})
+        for key, slug in (("a", "chelmsfordcitysports-csac"), ("b", "chelmsfordcitysports-dsc"), ("c", "oriam-oriam"))
+    ]
+
+    async def crawl(*_args):
+        return rows, True
+
+    closed = []
+    monkeypatch.setattr(pipeline.open_data, "crawl", crawl)
+    monkeypatch.setattr(pipeline, "fill_estimated_prices", lambda slots: slots)
+    monkeypatch.setattr(pipeline, "insert_records_to_table", lambda *_: None)
+    monkeypatch.setattr(pipeline, "record_slot_history", lambda *_: None)
+    monkeypatch.setattr(
+        pipeline, "close_unlisted_slots", lambda _table, keys, dates, before: closed.append((keys, dates)) or 0
+    )
+    assert pipeline._load_open_data(CHELMSFORD, venues, [DAY])
+    assert closed == [(["a", "b"], [DAY])]

@@ -153,6 +153,7 @@ from sportscanner.crawlers.parsers.placesleisure.core.shards import (
 
 
 from sportscanner.storage.postgres.database import (
+    close_unlisted_slots,
     engine,
     get_all_sports_venues,
     insert_records_to_table,
@@ -686,6 +687,10 @@ def _load_open_data(source, all_venues, dates: List[date]) -> bool:
             logging.warning(f"{source.name} {sport}: no slots, table left untouched")
             continue
         insert_records_to_table(slots, tables[sport])
+        keys = [v.composite_key for v in venues if v.slug in source.activities[sport]]
+        closed = close_unlisted_slots(tables[sport], keys, dates, run_started)
+        if closed:
+            logging.info(f"{source.name} {sport}: {closed} time(s) no longer listed, closed")
         record_slot_history(tables[sport], run_started)
     return sound
 

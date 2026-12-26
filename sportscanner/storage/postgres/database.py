@@ -281,6 +281,29 @@ def _upsert_slots(session, all_data: List[dict], TableForLoading) -> None:
 
 
 @timeit
+def close_unlisted_slots(TableForLoading, composite_keys, dates, before: datetime) -> int:
+    """Marks as taken what these venues still have open but the read that started at
+    `before` did not return. `insert_records_to_table` only does so for venues and days
+    that got at least one row, so a hall that sold out completely would stay open."""
+    if not composite_keys or not dates:
+        return 0
+    with engine.begin() as connection:
+        return connection.execute(
+            text(
+                f"UPDATE public.{TableForLoading.__tablename__} "
+                "SET spaces = 0, last_refreshed = :now "
+                "WHERE composite_key = ANY(:keys) AND date = ANY(:dates) "
+                "AND spaces != 0 AND last_refreshed < :before"
+            ),
+            {
+                "now": datetime.now(),
+                "keys": list(composite_keys),
+                "dates": list(dates),
+                "before": before,
+            },
+        ).rowcount
+
+
 def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
     """Bulk upsert slots into a table.
 
