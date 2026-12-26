@@ -1911,7 +1911,8 @@
           "longitude": -0.061617
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "tennis"
         ]
       },
       {
@@ -1950,7 +1951,8 @@
           "longitude": -0.032319
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "tennis"
         ]
       }
     ]
@@ -2067,7 +2069,8 @@
           "latitude": 51.520567
         },
         "sports": [
-          "badminton"
+          "badminton",
+          "tennis"
         ]
       },
       {
@@ -2203,7 +2206,8 @@
         },
         "sports": [
           "badminton",
-          "squash"
+          "squash",
+          "tennis"
         ]
       },
       {
@@ -2255,7 +2259,8 @@
           "latitude": 51.5162
         },
         "sports": [
-          "squash"
+          "squash",
+          "tennis"
         ]
       },
       {
@@ -4170,6 +4175,32 @@
         },
         "sports": [
           "badminton"
+        ]
+      },
+      {
+        "venue_name": "Noak Hill Sports Complex",
+        "slug": "noak-hill-sports-complex",
+        "location": {
+          "postcode": "RM3 7YL",
+          "address": "Noak Hill Road, Romford, London, RM3 7YL",
+          "latitude": 51.61299,
+          "longitude": 0.21411
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Paddington Recreation Ground",
+        "slug": "paddington-recreation-ground",
+        "location": {
+          "postcode": "W9 1PF",
+          "address": "Randolph Avenue, London, W9 1PF",
+          "latitude": 51.53056,
+          "longitude": -0.190916
+        },
+        "sports": [
+          "tennis"
         ]
       }
     ]
@@ -21360,6 +21391,135 @@
         "sports": [
           "badminton",
           "pickleball"
+        ]
+      }
+    ]
+  },
+  {
+    "organisation": "Lampton Leisure",
+    "organisation_website": "https://www.lamptonleisure.co.uk",
+    "venues": [
+      {
+        "venue_name": "Hanworth Air Park Leisure Centre",
+        "slug": "hanworth-air-park-leisure-centre",
+        "location": {
+          "postcode": "TW13 5EG",
+          "address": "Uxbridge Road, Hanworth, London, TW13 5EG",
+          "latitude": 51.441286,
+          "longitude": -0.390564
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Isleworth Leisure Centre",
+        "slug": "isleworth-leisure-centre",
+        "location": {
+          "postcode": "TW7 7EU",
+          "address": "Twickenham Road, Isleworth, London, TW7 7EU",
+          "latitude": 51.466649,
+          "longitude": -0.330485
+        },
+        "sports": [
+          "tennis"
+        ]
+      }
+    ]
+  },
+  {
+    "organisation": "Courtside (Tower Hamlets)",
+    "organisation_website": "https://tennistowerhamlets.com",
+    "venues": [
+      {
+        "venue_name": "Bethnal Green Gardens Tennis Courts",
+        "slug": "bethnal-green-gardens",
+        "location": {
+          "postcode": "E2 0EU",
+          "address": "Cambridge Heath Road, London, E2 0EU",
+          "latitude": 51.52503,
+          "longitude": -0.05335
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "King Edward Memorial Park Tennis Courts",
+        "slug": "king-edward-memorial-park",
+        "location": {
+          "postcode": "E1W 3TD",
+          "address": "Glamis Road, London, E1W 3TD",
+          "latitude": 51.50837,
+          "longitude": -0.04961
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Poplar Recreation Ground Tennis Courts",
+        "slug": "poplar-rec-ground",
+        "location": {
+          "postcode": "E14 0BX",
+          "address": "5 Hale Street, London, E14 0BX",
+          "latitude": 51.51078,
+          "longitude": -0.01615
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Ropemakers Field Tennis Courts",
+        "slug": "ropemakers-field",
+        "location": {
+          "postcode": "E14 8BX",
+          "address": "1 Ropemakers Fields, London, E14 8BX",
+          "latitude": 51.509667,
+          "longitude": -0.031877
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "St John's Park Tennis Courts",
+        "slug": "st-johns-park",
+        "location": {
+          "postcode": "E14 3PE",
+          "address": "Plevna Street, London, E14 3PE",
+          "latitude": 51.49742,
+          "longitude": -0.01107
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Victoria Park Tennis Courts",
+        "slug": "victoria-park",
+        "location": {
+          "postcode": "E9 5DY",
+          "address": "Victoria Park, Bow, London, E9 5DY",
+          "latitude": 51.54058,
+          "longitude": -0.03406
+        },
+        "sports": [
+          "tennis"
+        ]
+      },
+      {
+        "venue_name": "Wapping Gardens Tennis Courts",
+        "slug": "wapping-gardens",
+        "location": {
+          "postcode": "E1W 2QE",
+          "address": "Green Bank, London, E1W 2QE",
+          "latitude": 51.50426,
+          "longitude": -0.05982
+        },
+        "sports": [
+          "tennis"
         ]
       }
     ]

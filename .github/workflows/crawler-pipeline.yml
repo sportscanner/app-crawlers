@@ -117,16 +117,16 @@ jobs:
       cancel-in-progress: true
     steps: *crawl-steps
 
-  # Everyone Active, Tower Hamlets and Southwark. Their open data feeds accept GitHub's
+  # Every operator in parsers/leisurecloud/sources.py. Their open data feeds accept GitHub's
   # addresses. The cache carries the place each run stopped reading; without it a run
-  # reads everything, about 5 minutes.
+  # reads everything, about 12 minutes.
   open-data:
     name: "Open data feeds"
     permissions:
       contents: read
       packages: read
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     # Never cancelled half-way: the next run would have to read everything again.
     concurrency:
       group: crawler-open-data
@@ -166,7 +166,9 @@ jobs:
             "$image" \
             python sportscanner/crawlers/pipeline.py --task opendata
 
+      # Also after a failed feed: the others must not start from the beginning again.
       - name: Save feed position
+        if: ${{ !cancelled() }}
         uses: actions/cache/save@v4
         with:
           path: feed-state

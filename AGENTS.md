@@ -456,9 +456,9 @@ order — later steps assume earlier ones are done.
 - **API Response Format**: slots under a top-level `data` key; sometimes dict with numeric keys, sometimes list
 - **API Response Format**: Sometimes returns dict with numeric keys, sometimes list
 
-### Everyone Active, Tower Hamlets, Southwark (`leisurecloud/`)
+### Operators with an open data feed (`leisurecloud/`)
 - Read from their open data feeds (OpenActive, CC BY 4.0) by the `open-data` job in
-  `crawler-pipeline.yml`; see `docs/clubs/everyone-active.md`
+  `crawler-pipeline.yml`; see `docs/clubs/open-data-feeds.md`. `sources.py` lists them
 - Before crawling any provider, check its terms and whether it publishes such a feed
 
 ### CitySports (`citysports/`)

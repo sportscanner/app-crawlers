@@ -71,10 +71,14 @@ because several tenants sit behind Cloudflare and 403 datacenter IPs. It is
 called once per tenant host per crawl, and the Jwt cookie is threaded into
 every request for that host.
 
-24 operators (`CLOUD_BLOCKED_HOSTS` in `core/venues.py`, 82 venues) refuse GitHub and
+19 operators (`CLOUD_BLOCKED_HOSTS` in `core/venues.py`, 57 venues) refuse GitHub and
 the crawl server whatever the client looks like. GitHub skips them; they refresh only
-from a home connection. Several also publish OpenActive data, but those feeds return
-403 as well. The lasting fix is permission from the operator or Gladstone.
+from a home connection. The lasting fix is permission from the operator or Gladstone.
+
+Leeds, Wigan, Trafford, Chelmsford and Oldham (25 venues) refused us too. Since 27
+December 2026 they are read from their open data feeds instead and are not in
+`GLADSTONE_TENANTS`; see [open-data-feeds.md](open-data-feeds.md). None of the other 19
+publishes one.
 
 ## Registry
 

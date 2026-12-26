@@ -13,6 +13,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RawResponseData,
     RequestDetailsWithMetadata,
 )
+from sportscanner.crawlers.parsers.leisurecloud.sources import GLADSTONE_SLUGS
 from sportscanner.crawlers.parsers.gladstonego.core.venues import (
     GLADSTONE_TENANTS,
 )
@@ -305,8 +306,9 @@ def test_new_provider_mappings_reconcile_with_venues_json():
         MATCHPOINT_TENANTS
     )
     gladstone_venues = {v["slug"] for v in _organisation_venues("Gladstone Go")}
-    assert gladstone_venues <= set(GLADSTONE_TENANTS)
-    for slug in gladstone_venues:
+    assert gladstone_venues <= set(GLADSTONE_TENANTS) | GLADSTONE_SLUGS
+    assert not GLADSTONE_SLUGS & set(GLADSTONE_TENANTS)
+    for slug in gladstone_venues - GLADSTONE_SLUGS:
         assert GLADSTONE_TENANTS[slug]["activity_ids"]
 
 

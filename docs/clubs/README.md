@@ -17,8 +17,9 @@ detail that sits underneath it.
 | Better / GLL | [better-gll.md](better-gll.md) | badminton, squash, pickleball, tennis, padel | 134 (52 London, 82 rest of UK) | healthy; 81 non-London venues added Dec 2026 (69 badminton, 30 squash, 56 pickleball, 13 tennis new), verified with the real crawler against live endpoints |
 | Active Lambeth | [active-lambeth.md](active-lambeth.md) | badminton, squash | 4 | healthy |
 | Haringey Council | [haringey.md](haringey.md) | badminton | 2 | healthy |
-| Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball | 152 (143 badminton, 98 pickleball, 50 squash) | healthy, from its open data feed on GitHub Actions since 25 Dec 2026 |
-| Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton | 4 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026 |
+| Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball, tennis | 154 (143 badminton, 98 pickleball, 50 squash, 5 tennis) | healthy, from its open data feed on GitHub Actions since 25 Dec 2026 |
+| Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton, tennis | 4 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026 |
+| Leeds, Wigan, Trafford, Chelmsford, Oldham, Lampton, Courtside | [open-data-feeds.md](open-data-feeds.md) | badminton, tennis | 34 | from open data feeds on GitHub Actions since 27 Dec 2026; Morley and Stretford Sports Barn publish no prices, so show no times |
 | CitySport (City St George's, University of London) | [citysport.md](citysport.md) | badminton | 1 | healthy (fixed via `curl_cffi` TLS impersonation) |
 | Southwark Leisure | [southwark-leisure.md](southwark-leisure.md) | badminton, pickleball | 2 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026; no badminton court counts |
 | Decathlon | [decathlon.md](decathlon.md) | pickleball | 1 | healthy |
