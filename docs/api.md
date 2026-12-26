@@ -130,7 +130,14 @@ public market reports built from `slot_history`. Definitions live in
   convention as other UK court market reports, so figures compare).
 - Forward demand ("booked for the next 7 days") works from day one; the
   weekday x hour profile uses it until realised history covers 7 days.
-- Boroughs come from postcodes.io bulk reverse geocoding (cached 24h);
+- We track venues across the UK, but every total in a market report is London
+  only: `summary`, `daily`, `hourly`, `providers`, `settings`, `price_bands`,
+  `club_sizes`, `coverage`, `history_started`, `/insights/` and the default
+  `/history`. Only `venues` and the "Outside London" row of `boroughs` go
+  further, for the map, catchments and venue pages. Do not total `venues` and
+  call it London. Venue `ranks` compare against every tracked venue.
+- Boroughs come from postcodes.io bulk reverse geocoding (cached 24h), or the
+  nearest bundled ONS small area while postcodes.io is unreachable;
   populations from `insights/data/london_borough_population.json` (ONS via Nomis,
   refresh yearly from the URL stored in the file).
 - `/insights/planning` serves bundled PlanIt snapshots
