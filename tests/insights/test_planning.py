@@ -310,3 +310,103 @@ def test_release_check_runs_at_most_once_per_interval(monkeypatch):
     planning._snapshot("padel")
     planning._snapshot("padel")
     assert started == [("padel",)]
+
+
+def test_courts_proposed_ignores_courts_already_there():
+    assert (
+        courts_proposed(
+            "Conversion of two tennis courts to five padel courts", "tennis"
+        )
+        is None
+    )
+    assert (
+        courts_proposed("Conversion of two tennis courts to five padel courts", "padel")
+        == 5
+    )
+    assert courts_proposed("Floodlighting to 3 tennis courts", "tennis") is None
+
+
+def test_courts_proposed_reads_padel_tennis_and_sizes():
+    assert courts_proposed("five outdoor padel tennis courts", "padel") == 5
+    assert (
+        courts_proposed(
+            "two 20 X 10 meter temporary freestanding padel courts", "padel"
+        )
+        == 2
+    )
+    text = "to provide 2 no. padel and 3 no. pickleball courts"
+    assert courts_proposed(text, "padel") == 2
+    assert courts_proposed(text, "pickleball") == 3
+
+
+def test_entries_that_only_name_the_sport_in_passing_are_dropped():
+    from sportscanner.insights.planning_relevance import is_about_sport
+
+    for topic, text in (
+        ("badminton", "Car parking for Badminton Close residents only"),
+        ("tennis", "T1 Birch over a tennis court - crown reduce by 2m"),
+        ("tennis", "Installation of four padel tennis courts"),
+        ("tennis", "Construction of an outbuilding adjacent to the tennis court"),
+        ("squash", "Yew (squashed by fallen tree) - fell"),
+    ):
+        assert not is_about_sport(text, topic), text
+    for topic, text in (
+        ("tennis", "Installation of floodlights to existing tennis courts"),
+        ("tennis", "Erection of tennis court and felling of 2 trees to prune"),
+        ("padel", "Installation of four padel tennis courts"),
+        ("padel", "Spectator area adjacent to the central padel courts"),
+        ("squash", "Change of use of squash courts to dance studios"),
+        # Cut off before the mention: keep it.
+        ("padel", "Details of a sports ground with cricket pitches; pad"),
+    ):
+        assert is_about_sport(text, topic), text
+
+
+def _application(uid, description, state="Permitted", days_ago=100, **extra):
+    from datetime import date, timedelta
+
+    day = (date.today() - timedelta(days=days_ago)).isoformat()
+    return {
+        "uid": uid,
+        "area_name": "Hackney",
+        "app_state": state,
+        "start_date": day,
+        "decided_date": None if state == "Undecided" else day,
+        "description": description,
+        **extra,
+    }
+
+
+def test_follow_ups_do_not_count_a_schemes_courts_again():
+    detail = (
+        "Details pursuant to condition {} of planning permission {} (two squash courts)"
+    )
+    summary = summarise(
+        [
+            _application("24/0100/FUL", "Erection of two squash courts"),
+            _application("25/0200/DISC", detail.format(4, "24/0100/FUL")),
+            # Two follow-ups whose original is missing still count once.
+            _application("25/0300/DISC", detail.format(4, "20/0900/FUL"), location_x=1),
+            _application("25/0301/DISC", detail.format(5, "20/0900/FUL"), location_x=1),
+        ],
+        "squash",
+    )
+    assert summary["total_applications"] == 4
+    assert summary["courts_proposed"] == 4
+    # The 2020 permission has lapsed or been built.
+    assert summary["courts_in_pipeline"] == 2
+    assert [a["follow_up"] for a in summary["applications"]].count(True) == 3
+
+
+def test_pipeline_leaves_out_lapsed_permissions():
+    summary = summarise(
+        [
+            _application("1", "Erection of 2 padel courts"),
+            _application("2", "Erection of 3 padel courts", days_ago=5 * 365),
+            _application("3", "Erection of 4 padel courts", state="Undecided"),
+        ],
+        "padel",
+    )
+    assert summary["courts_proposed"] == 9
+    assert summary["courts_in_pipeline"] == 6
+    assert summary["excluded_mentions"] == 0

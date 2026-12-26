@@ -204,8 +204,18 @@ public market reports built from `slot_history`. Definitions live in
   Irish pins return no small areas and `demographics.coverage` says why.
   Refresh both references with
   `python -m sportscanner.insights.refresh_demographics`.
-- Planning keyword searches support all five sports. Results can include
-  alterations and removals, so court mentions are not a confirmed opening pipeline.
+- Planning covers all five sports. PlanIt matches keywords, so
+  `insights/planning_relevance.py` drops entries that only name the sport in passing
+  (tree works beside a tennis court, "Badminton Close", padel tennis under
+  tennis) and reports how many in `excluded_mentions`. The rules keep doubtful
+  entries.
+- Each application carries `follow_up` (a condition, detail or amendment of an
+  existing permission), `parent_reference` and `in_pipeline`. Court totals count
+  a scheme once, however many conditions it discharged.
+- `courts_in_pipeline` is the sum of `courts` where `in_pipeline` is true:
+  awaiting a decision or approved, within the last three years. Older approvals
+  have been built or have lapsed. Court counts leave out courts described as
+  existing, converted or removed. Many descriptions state no number.
 
 The report cache is bounded to 256 entries, including coordinate queries.
 

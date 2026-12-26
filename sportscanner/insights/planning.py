@@ -26,6 +26,11 @@ from typing import Dict, List, Optional, Tuple
 
 import httpx
 
+from sportscanner.insights.planning_relevance import (
+    is_about_sport,
+    is_follow_up,
+    parent_reference,
+)
 from sportscanner.logger import logging
 
 _PLANIT_URL = "https://www.planit.org.uk/api/applics/json"
@@ -109,7 +114,24 @@ _NUMBER_WORDS = {
     "fifteen": 15,
     "sixteen": 16,
 }
-_COURT_QUALIFIERS = r"(?:(?:new|additional|indoor|outdoor|covered|external|internal|enclosed|floodlit|single|double)\s+)*"
+_COURT_QUALIFIERS = (
+    r"(?:(?:new|additional|further|indoor|outdoor|covered|uncovered|open|external|internal|"
+    r"enclosed|floodlit|single|singles|double|doubles|temporary|permanent|freestanding|"
+    r"free-standing|proposed|standard|full-size|all-weather|"
+    r"\d+m?\s*x\s*\d+\s*(?:m|met(?:er|re)s?)?)\s+)*"
+)
+# Courts that are already there or going away: "conversion of two tennis courts",
+# "floodlighting to 3 tennis courts".
+_NOT_PROPOSED = re.compile(
+    r"\b(?:conversion of|convert(?:ing)?|change of use of|change of use from|demolition of|"
+    r"demolish(?:ing)?|removal of|remov(?:e|ing)|loss of|replacement of|replac(?:e|ing)|"
+    r"resurfac(?:e|ing)(?: of)?|refurbish(?:ment|ing)?(?: of)?|existing|former|disused|"
+    r"(?:lights?|lighting|floodlights?|floodlighting|columns)\s+(?:to|of|for|on|around|serving))"
+    r"\s+(?:[\w-]+\s+)?$"
+)
+# Planning permission normally lapses if work has not begun within three years,
+# so an older approval is either built or dead, not on its way.
+_PIPELINE_DAYS = 3 * 365
 
 _cache: Dict[str, Tuple[float, dict]] = {}
 _authority_cache: Dict[str, Tuple[float, List[str]]] = {}
@@ -139,17 +161,22 @@ def courts_proposed(description: str, topic: str) -> Optional[int]:
     """Sums court counts stated in an application description, e.g.
     "12no. padel courts", "seven padel courts", "2 x padel courts". Returns None
     when the description mentions the sport without a number."""
-    text = (description or "").lower()
+    text = " ".join((description or "").lower().split())
     number = r"(\d{1,2}|" + "|".join(_NUMBER_WORDS) + r")"
+    sport = re.escape(topic) + (r"(?:\s+tennis)?" if topic == "padel" else "")
     pattern = re.compile(
-        number
+        r"\b"
+        + number
         + r"\s*(?:no\.?|nos\.?|x)?\s*"
         + _COURT_QUALIFIERS
-        + re.escape(topic)
-        + r"\s+courts?\b"
+        + sport
+        # "2 no. padel and 2 no. pickleball courts" states both counts.
+        + r"\s+(?:courts?\b|(?:and|&)\s+\d{1,2}\s*(?:no\.?|x)?\s*\w+\s+courts?\b)"
     )
     total = 0
     for match in pattern.finditer(text):
+        if _NOT_PROPOSED.search(text[: match.start()]):
+            continue
         token = match.group(1)
         total += int(token) if token.isdigit() else _NUMBER_WORDS[token]
     return total or None
@@ -394,6 +421,88 @@ def summarise(
     )
 
 
+def _relevant(applications: List[dict], topic: str) -> List[dict]:
+    """Applications about the sport, each marked as a new scheme or a follow-up."""
+    relevant = []
+    for application in applications:
+        description = application.get("description")
+        if not is_about_sport(description, topic):
+            continue
+        relevant.append(
+            {
+                **application,
+                # Snapshots store the count parsed on the day they were built.
+                "courts": courts_proposed(description, topic),
+                "follow_up": is_follow_up(description),
+                "parent_reference": parent_reference(description),
+            }
+        )
+    return relevant
+
+
+def _reference_key(reference: Optional[str]) -> str:
+    """Digits only, without the century: councils quote "2024/1161/P" and
+    "24/01161" style references inconsistently, often dropping the suffix."""
+    digits = re.sub(r"\D", "", reference or "")
+    return digits[2:] if re.match(r"(?:19|20)\d{2}\d{3}", digits) else digits
+
+
+def _site_key(application: dict) -> tuple:
+    """Same council, same spot to within about 100 metres."""
+    return (
+        application["borough"],
+        *(
+            (
+                round(float(application[axis]), 3)
+                if application[axis] is not None
+                else None
+            )
+            for axis in ("latitude", "longitude")
+        ),
+    )
+
+
+def _scheme_representatives(applications: List[dict]) -> List[dict]:
+    """One application per scheme, for adding up courts.
+
+    Every discharged condition repeats the scheme's description, so summing them
+    counted one pair of squash courts twenty times. An original application
+    stands for its scheme; follow-ups only count when the original is not in the
+    register extract, and then once per scheme.
+    """
+    originals = [a for a in applications if not a["follow_up"]]
+    references = {(a["borough"], _reference_key(a["reference"])) for a in originals}
+    sites = {_site_key(a) for a in originals if a["courts"]}
+    orphans: Dict[tuple, dict] = {}
+    for application in applications:
+        if not application["follow_up"] or not application["courts"]:
+            continue
+        parent = _reference_key(application["parent_reference"])
+        site = _site_key(application)
+        if site in sites or (application["borough"], parent) in references:
+            continue
+        orphans.setdefault(
+            (application["borough"], parent) if parent else site, application
+        )
+    return originals + list(orphans.values())
+
+
+def _in_pipeline(application: dict, today: date) -> bool:
+    """Still to come: awaiting a decision, or approved recently enough to build."""
+    group = _status_group(application["status"])
+    day = {
+        "approved": application["decided"] or application["submitted"],
+        "pending": application["submitted"],
+    }.get(group)
+    if day is None or (today - day).days > _PIPELINE_DAYS:
+        return False
+    if not application["follow_up"]:
+        return True
+    # A new condition on a 1994 permission is about courts long since built.
+    year = _reference_key(application["parent_reference"])[:2]
+    return year.isdigit() and 0 <= today.year % 100 - int(year) <= 4
+
+
 def _summarise_applications(
     applications: List[dict],
     topic: str,
@@ -402,6 +511,16 @@ def _summarise_applications(
     authorities: Optional[List[str]] = None,
     failed_authorities: Optional[List[str]] = None,
 ) -> dict:
+    found = len(applications)
+    applications = _relevant(applications, topic)
+    excluded = found - len(applications)
+    if total_available is not None:
+        total_available -= excluded
+    schemes = _scheme_representatives(applications)
+    today = date.today()
+    counted = {id(a) for a in schemes}
+    for a in applications:
+        a["in_pipeline"] = id(a) in counted and _in_pipeline(a, today)
     status_counts = Counter(a["status"] for a in applications)
     decided = [a for a in applications if a["status"] in DECIDED_STATES]
     approved = [a for a in decided if a["status"] in APPROVED_STATES]
@@ -422,13 +541,9 @@ def _summarise_applications(
         row = by_borough[a["borough"] or "Unknown"]
         row["applications"] += 1
         row["approved"] += a["status"] in APPROVED_STATES
-        row["courts"] += a["courts"] or 0
+        row["courts"] += (a["courts"] or 0) if id(a) in counted else 0
 
-    pipeline_courts = sum(
-        a["courts"] or 0
-        for a in applications
-        if _status_group(a["status"]) in ("approved", "pending")
-    )
+    pipeline_courts = sum(a["courts"] or 0 for a in applications if a["in_pipeline"])
 
     agents: Dict[str, dict] = defaultdict(
         lambda: {"applications": 0, "approved": 0, "decided": 0, "courts": 0}
@@ -438,7 +553,7 @@ def _summarise_applications(
             continue
         row = agents[a["agent"]]
         row["applications"] += 1
-        row["courts"] += a["courts"] or 0
+        row["courts"] += (a["courts"] or 0) if id(a) in counted else 0
         if a["status"] in DECIDED_STATES:
             row["decided"] += 1
             row["approved"] += a["status"] in APPROVED_STATES
@@ -456,12 +571,12 @@ def _summarise_applications(
     )[:10]
 
     by_setting = Counter()
-    for a in applications:
+    for a in schemes:
         by_setting[a["setting"]] += a["courts"] or 0
 
     # Courts approved per decision year: a growth signal for new supply.
     approved_by_year: Dict[int, int] = defaultdict(int)
-    for a in applications:
+    for a in schemes:
         if a["status"] in APPROVED_STATES and a["decided"]:
             approved_by_year[a["decided"].year] += a["courts"] or 0
 
@@ -474,7 +589,7 @@ def _summarise_applications(
         "withdrawn": status_counts.get("Withdrawn", 0),
         "approval_rate": len(approved) / len(decided) if decided else None,
         "median_days_to_decision": median(decision_days) if decision_days else None,
-        "courts_proposed": sum(a["courts"] or 0 for a in applications),
+        "courts_proposed": sum(a["courts"] or 0 for a in schemes),
         "courts_in_pipeline": pipeline_courts,
         "status_counts": dict(status_counts),
         "by_quarter": [
@@ -491,6 +606,8 @@ def _summarise_applications(
             {"year": y, "courts": c} for y, c in sorted(approved_by_year.items())
         ],
         "applications": applications,
+        # Keyword matches left out because the sport is only named in passing.
+        "excluded_mentions": excluded,
         "scope": scope,
         "total_available": (
             total_available if total_available is not None else len(applications)
@@ -690,6 +807,7 @@ def applications_within(
             continue
         if distance <= radius_miles:
             nearby.append({**application, "distance_miles": round(distance, 3)})
+    nearby = _relevant(nearby, topic)
     nearby.sort(key=lambda a: a["distance_miles"])
     return nearby
 
