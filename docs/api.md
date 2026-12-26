@@ -123,7 +123,8 @@ public market reports built from `slot_history`. Definitions live in
 
 - Occupancy = booked court-hours / offered court-hours, last 28 days, shown only
   once a venue has 20+ offered court-hours across 3+ days. Market occupancy pools
-  measured venues only.
+  measured venues only, and so do its peak and off-peak parts.
+  A court on sale for several lengths from one start counts once.
 - Estimated booking value = booked court-hours x listed price per hour, as a
   28-day run-rate. Court hire only; not revenue.
 - Peak = weekdays 07:00-09:00 and 17:00-22:00 plus all weekend hours (the same

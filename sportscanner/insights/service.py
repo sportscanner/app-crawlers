@@ -52,6 +52,9 @@ NEARBY_RADIUS_MILES = 3.0
 # observations would miss late bookings and cancellations.
 _MAX_STALENESS_BEFORE_START = timedelta(minutes=90)
 _FORWARD_FRESHNESS = timedelta(hours=3)
+# A venue counts as being read on a day when at least this share of its open slots
+# has a reading that recent.
+_WATCHED_SHARE = 0.8
 # Each padel build reads the whole 35-day window (5 to 17 seconds of database time in
 # production) and the keep-warm loop pays it all day, visitors or not.
 _CACHE_TTL_SECONDS = 30 * 60
@@ -198,49 +201,110 @@ def _load_buckets(
     venue_filter = "AND h.composite_key = :composite_key" if composite_key else ""
     rows = _rows(
         f"""
-        WITH courts AS (
-            SELECT composite_key, GREATEST(MAX(max_spaces), 1) AS courts
-            FROM public.slot_history h
-            WHERE sport = :sport
-              AND h.spaces_unit = 'court'
-              AND starts_at >= :window_start AND starts_at < :forward_end {venue_filter}
-            GROUP BY composite_key
-        ),
-        -- Until 25 December 2026 a closing booking window overwrote the last count
-        -- with 0, so a whole day read as fully booked. The real counts are gone:
-        -- leave out days with at least as many such slots as open ones. New rows
-        -- keep their count (BOOKING_CUTOFF in storage/postgres/database.py).
-        cut_off_days AS (
-            SELECT composite_key, date
-            FROM public.slot_history h
-            WHERE sport = :sport
-              AND h.spaces_unit = 'court'
-              AND starts_at >= :window_start AND starts_at <= :now {venue_filter}
-            GROUP BY composite_key, date
-            HAVING COUNT(*) FILTER (
-                       WHERE last_spaces = 0 AND last_available_at >= starts_at - :booking_cutoff
-                   ) >= GREATEST(COUNT(*) FILTER (WHERE last_spaces > 0), 1)
-        ),
-        slots AS (
+        WITH readings AS (
             SELECT
-                h.composite_key,
-                h.starts_at,
-                COALESCE(h.capacity, c.courts) AS cap,
-                LEAST(GREATEST(h.last_spaces, 0), COALESCE(h.capacity, c.courts)) AS free,
-                CASE WHEN h.price_gbp >= 0 AND h.duration_min > 0
-                     THEN h.price_gbp * 60.0 / h.duration_min END AS pph,
-                h.indoor
+                composite_key, date, starts_at, duration_min, price_gbp, last_spaces,
+                max_spaces, capacity, indoor, last_available_at,
+                h.starts_at <= :now AS realised,
+                CASE WHEN h.starts_at <= :now
+                     THEN h.last_seen >= h.starts_at - :staleness
+                     ELSE h.last_seen >= :now - :freshness END AS fresh
             FROM public.slot_history h
-            JOIN courts c USING (composite_key)
             WHERE h.sport = :sport
               AND h.spaces_unit = 'court'
               AND h.starts_at >= :window_start AND h.starts_at < :forward_end
               {venue_filter}
-              AND CASE WHEN h.starts_at <= :now
-                       THEN h.last_seen >= h.starts_at - :staleness
-                       ELSE h.last_seen >= :now - :freshness END
-              AND (h.starts_at > :now
-                   OR (h.composite_key, h.date) NOT IN (SELECT composite_key, date FROM cut_off_days))
+        ),
+        courts AS (
+            SELECT composite_key, GREATEST(MAX(max_spaces), 1) AS courts
+            FROM readings
+            GROUP BY composite_key
+        ),
+        -- Many platforms stop listing a slot once it is booked. Its row drops to 0
+        -- and is never read again, so on `fresh` alone the sold-out slots vanish
+        -- and only the empty ones are counted. Whether the venue was being read at
+        -- the time is judged from its open slots, which are always re-read.
+        venue_days AS (
+            SELECT
+                composite_key, date, realised,
+                COUNT(*) FILTER (WHERE last_spaces > 0) AS open_slots,
+                COUNT(*) FILTER (WHERE last_spaces > 0 AND fresh) AS open_fresh,
+                COUNT(*) FILTER (WHERE last_spaces = 0) AS sold_slots,
+                COUNT(*) FILTER (WHERE last_spaces = 0 AND fresh) AS sold_fresh,
+                COUNT(*) FILTER (
+                    WHERE realised AND last_spaces = 0
+                      AND last_available_at >= starts_at - :booking_cutoff
+                ) AS cut_off_slots
+            FROM readings
+            GROUP BY composite_key, date, realised
+        ),
+        venue_reads AS (
+            SELECT
+                composite_key, date, realised, open_slots, cut_off_slots,
+                -- A fully booked day has no open slot to judge by: use the venue's
+                -- own average over the window.
+                COALESCE(open_fresh::float / NULLIF(open_slots, 0),
+                         SUM(open_fresh) OVER v / NULLIF(SUM(open_slots) OVER v, 0),
+                         0) >= {_WATCHED_SHARE} AS watched,
+                COALESCE(SUM(sold_fresh) OVER v / NULLIF(SUM(sold_slots) OVER v, 0), 0)
+                    < 0.5 * COALESCE(SUM(open_fresh) OVER v / NULLIF(SUM(open_slots) OVER v, 0), 0)
+                    AS hides_sold_out
+            FROM venue_days
+            WINDOW v AS (PARTITION BY composite_key, realised)
+        ),
+        usable_days AS (
+            SELECT composite_key, date, realised, watched
+            FROM venue_reads
+            -- On a day we read only now and then, a venue that hides sold-out slots
+            -- shows nothing but its empty ones: leave the day out.
+            WHERE (watched OR NOT hides_sold_out)
+              -- Until 25 December 2026 a closing booking window overwrote the last
+              -- count with 0, so a whole day read as fully booked. The real counts
+              -- are gone: leave out days with at least as many such slots as open
+              -- ones. New rows keep their count (BOOKING_CUTOFF in
+              -- storage/postgres/database.py).
+              AND cut_off_slots < GREATEST(open_slots, 1)
+        ),
+        slots AS (
+            SELECT
+                r.composite_key,
+                r.starts_at,
+                r.realised,
+                r.duration_min,
+                COALESCE(r.capacity, c.courts) AS cap,
+                LEAST(GREATEST(r.last_spaces, 0), COALESCE(r.capacity, c.courts)) AS free,
+                CASE WHEN r.price_gbp >= 0 AND r.duration_min > 0
+                     THEN r.price_gbp * 60.0 / r.duration_min END AS pph,
+                r.indoor
+            FROM readings r
+            JOIN courts c USING (composite_key)
+            JOIN usable_days d USING (composite_key, date, realised)
+            WHERE r.fresh OR (r.last_spaces = 0 AND d.watched)
+        ),
+        -- One court is often on sale for 60, 90 and 120 minutes from the same start.
+        -- It is free if any of them can be booked.
+        starts AS (
+            SELECT
+                composite_key, starts_at, realised,
+                MAX(free) AS free,
+                MAX(free) FILTER (WHERE duration_min >= 60) AS free_60,
+                MAX(cap) AS cap,
+                AVG(pph) AS pph,
+                BOOL_OR(indoor) AS indoor,
+                BOOL_OR(NOT indoor) AS outdoor
+            FROM slots
+            GROUP BY composite_key, starts_at, realised
+        ),
+        -- With half-hourly starts, an 18:30 booking also blocks the 18:00 start, but
+        -- a court still on sale from 17:30 shows that 18:00 to 18:30 is empty.
+        half_hours AS (
+            SELECT
+                *,
+                CASE WHEN LAG(starts_at) OVER prev = starts_at - INTERVAL '30 minutes'
+                     THEN GREATEST(free, LAG(free_60) OVER prev)
+                     ELSE free END AS free_now
+            FROM starts
+            WINDOW prev AS (PARTITION BY composite_key ORDER BY starts_at)
         )
         SELECT
             composite_key,
@@ -248,14 +312,13 @@ def _load_buckets(
             EXTRACT(ISODOW FROM starts_at)::int AS dow,
             EXTRACT(HOUR FROM starts_at)::int AS hour,
             MIN(starts_at) <= :now AS realised,
-            -- Several slots can start in one hour (60/90-minute variants, on-the-hour and
-            -- half-past starts); average them into one court-hour estimate.
-            AVG(free)::float AS free,
+            -- On-the-hour and half-past starts average into one court-hour estimate.
+            AVG(free_now)::float AS free,
             MAX(cap)::float AS cap,
             AVG(pph)::float AS pph,
             BOOL_OR(indoor) AS indoor,
-            BOOL_OR(NOT indoor) AS outdoor
-        FROM slots
+            BOOL_OR(outdoor) AS outdoor
+        FROM half_hours
         GROUP BY composite_key, day, dow, hour
         """,
         sport=sport,
@@ -390,12 +453,15 @@ def _haversine_miles(lat1: float, lon1: float, lat2: float, lon2: float) -> floa
 def _summary(rows: List[dict], stats: Dict[str, VenueStats]) -> dict:
     # Market occupancy pools measured venues only, so a venue with a few hours
     # of history can't swing the London figure.
-    realised, forward = Tally(), Tally()
+    realised, peak, offpeak, forward = Tally(), Tally(), Tally(), Tally()
     for s in stats.values():
         if s.realised.measurable:
             realised.offered += s.realised.offered
             realised.booked += s.realised.booked
             realised.days |= s.realised.days
+            for total, part in ((peak, s.realised_peak), (offpeak, s.realised_offpeak)):
+                total.offered += part.offered
+                total.booked += part.booked
         forward.offered += s.forward.offered
         forward.booked += s.forward.booked
     measured = [r for r in rows if r["measured"]]
@@ -413,11 +479,12 @@ def _summary(rows: List[dict], stats: Dict[str, VenueStats]) -> dict:
         "occupancy": (
             _round(realised.booked / realised.offered, 4) if realised.offered else None
         ),
-        "peak_occupancy": _round(
-            mean_or_none(r["peak_occupancy"] for r in measured), 4
+        # Pooled like `occupancy`, so the total always sits between the two.
+        "peak_occupancy": (
+            _round(peak.booked / peak.offered, 4) if peak.offered else None
         ),
-        "offpeak_occupancy": _round(
-            mean_or_none(r["offpeak_occupancy"] for r in measured), 4
+        "offpeak_occupancy": (
+            _round(offpeak.booked / offpeak.offered, 4) if offpeak.offered else None
         ),
         "forward_booked": (
             _round(forward.booked / forward.offered, 4) if forward.offered else None
