@@ -34,10 +34,10 @@ Run manually:
     python -m sportscanner.crawlers.local_residential --only mytimeactive
     python -m sportscanner.crawlers.local_residential --dry-run
 
-ClubSpark reads the LTA's public availability endpoint and runs here because it
-only answers residential IPs. `CLUBSPARK_ENABLED` in variables.py is the kill
-switch: set it false and ClubSpark is left out below and `--only clubspark`
-refuses to run.
+ClubSpark reads the LTA's public availability endpoint, which answers only a UK
+residential IP, so it would run here. `CLUBSPARK_ENABLED` in variables.py is off
+by default (no UK residential IP available right now), so it is left out below and
+`--only clubspark` refuses to run. Set it True once there is a UK line or egress.
 
 Scheduled runs (no `--only`) run Gladstone Go and Mytime Active, the second held to an
 hourly cadence. Playtomic runs from its own launchd agent and lock, because one pass is

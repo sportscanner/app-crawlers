@@ -24,11 +24,11 @@ class Settings(BaseSettings):
     PLAYTOMIC_PADEL_ENABLED: bool = False
     # ClubSpark reads the LTA's own public, unauthenticated availability endpoint
     # (clubspark.lta.org.uk GetVenueSessions - no login, cookie or token). It only
-    # works from a residential IP, so it runs from local_residential.py; every data
-    # centre job (GitHub Actions, crawl server) already skips it via
-    # CRAWL_SKIP_PROVIDERS and would 403 there anyway. Set CLUBSPARK_ENABLED=false
-    # as a kill switch if the LTA ever asks us to stop.
-    CLUBSPARK_ENABLED: bool = True
+    # answers a UK residential IP and 403s from every data centre (GitHub Actions,
+    # the AWS VPS), which also skip it via CRAWL_SKIP_PROVIDERS. Off right now
+    # because no UK residential IP is available (owner travelling; the VPS is not in
+    # the UK). Flip to True once there is a UK line or a UK residential egress.
+    CLUBSPARK_ENABLED: bool = False
     # Comma-separated providers the pipeline leaves to another machine, e.g.
     # "matchi,playtomic". See pipeline.unless_skipped.
     CRAWL_SKIP_PROVIDERS: str = ""
