@@ -61,11 +61,25 @@ def test_every_activity_belongs_to_a_venue_that_offers_the_sport():
     sports = {
         v["slug"]: v["sports"]
         for o in VENUES
-        if o["organisation_website"] == open_feed.SOURCE.organisation_website
+        if o["organisation_website"] in open_feed.SOURCE.websites
         for v in o["venues"]
     }
     for sport, venues in open_feed.ACTIVITIES.items():
         assert all(sport in sports[slug] for slug in venues)
+
+
+def test_the_triangle_is_listed_under_gladstone_but_books_on_its_own_page():
+    venue = SimpleNamespace(slug=open_feed.TRIANGLE, composite_key="key", sports=["tennis"])
+    slot = _slot() | {"activity": open_feed.ACTIVITIES["tennis"][venue.slug][0]}
+    row = open_feed.build_rows([venue], [slot], TODAY, {})["tennis"][0]
+    assert row.booking_url == "https://www.placesleisure.org/centres/the-triangle/"
+    assert (row.spaces, row.indoor) == (1, False)
+
+
+def test_which_sports_the_feed_alone_decides_about():
+    assert open_feed.is_counted("badminton", SLUG)
+    assert not open_feed.is_counted("tennis", "chessington-sports-centre")
+    assert not open_feed.is_counted("badminton", open_feed.TRIANGLE)
 
 
 def test_an_unknown_count_does_not_overwrite_a_real_one(monkeypatch):

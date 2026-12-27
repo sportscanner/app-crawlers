@@ -1,6 +1,6 @@
 # Everyone Active
 
-154 venues (badminton, pickleball, squash, tennis), `https://www.everyoneactive.com/`.
+159 venues (badminton, pickleball, squash, tennis, padel), `https://www.everyoneactive.com/`.
 Code: `sportscanner/crawlers/parsers/leisurecloud/`: `feed.py` reads the feed, `sources.py`
 lists the operators (also [Tower Hamlets](tower-hamlets.md),
 [Southwark](southwark-leisure.md) and [the others](open-data-feeds.md)), `everyone_active.py` has the activity ids.
@@ -48,8 +48,8 @@ Not in the feed, so without times: badminton at Bedworth Physical Activity Hub
 (`379BADM060SH002`) and Concord Sports Centre (`357BADM060SH002`), pickleball at
 Winchester Sport & Leisure Park (`252PICK055SH01`).
 
-Tennis (`TENNIS`) covers 5 London centres. Swift Road
-(`204TENN055OD001`) and Elthorne (`111TENNIS`) are left out: on 26 December 2026 every
-time was listed as taken, at Swift Road even at midnight. Westway and Paddington have
-several tennis activities on different courts, so their free courts are added up. The
-feed also has tennis outside London, and centres we do not list yet.
+Tennis (`TENNIS`) covers 27 centres and padel (`PADEL`) two. Swift Road
+(`204TENN055OD001`) is left out: every time was listed as taken, even at midnight. Where a
+centre has several tennis activities on different courts, their free courts are added up.
+
+Site 315 is Hungerford, not Downland: check the postcode in the feed, not only the name.

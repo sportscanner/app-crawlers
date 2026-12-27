@@ -20,6 +20,9 @@ from sportscanner.crawlers.parsers.leisurecloud.sources import GLADSTONE_SLUGS
 from sportscanner.crawlers.parsers.mytimeactive.core.strategy import (
     GladstoneGoResponseParserStrategy,
 )
+from sportscanner.crawlers.parsers.placesleisure.core.open_feed import (
+    ACTIVITIES as FEED_ACTIVITIES,
+)
 from sportscanner.storage.postgres.tables import SportsVenue
 
 REPO = Path(__file__).parents[2]
@@ -50,6 +53,8 @@ def test_registry_reconciles_with_venues_json():
             continue
         tenant = GLADSTONE_TENANTS[venue["slug"]]
         for sport in venue["sports"]:
+            if venue["slug"] in FEED_ACTIVITIES.get(sport, {}):
+                continue  # read from the Places Leisure feed
             assert tenant["activity_ids"].get(sport), (
                 venue["slug"],
                 sport,

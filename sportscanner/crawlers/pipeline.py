@@ -594,7 +594,7 @@ def places_leisure_feed_pipeline() -> bool:
     venues = [
         v
         for v in get_all_sports_venues(engine)
-        if v.organisation_website == source.organisation_website
+        if v.organisation_website in source.websites
     ]
     slots, how = asyncio.run(
         open_data.read_slots(source, os.environ.get("STATE_DIRECTORY"))
@@ -603,11 +603,16 @@ def places_leisure_feed_pipeline() -> bool:
         "badminton": BadmintonMasterTable,
         "pickleball": PickleballMasterTable,
         "squash": SquashMasterTable,
+        "tennis": TennisMasterTable,
+        "padel": PadelMasterTable,
     }
-    keys = {
-        sport: [v.composite_key for v in venues if v.slug in source.activities[sport]]
+    listed = {
+        sport: [
+            v for v in venues if v.slug in source.activities[sport] and sport in v.sports
+        ]
         for sport in tables
     }
+    keys = {sport: [v.composite_key for v in found] for sport, found in listed.items()}
     courts = {
         (sport, key): count
         for sport, table in tables.items()
@@ -621,14 +626,19 @@ def places_leisure_feed_pipeline() -> bool:
     if len(centres) < source.min_venues:
         logging.error(f"{source.name}: only {len(centres)} centres, tables left untouched")
         return False
-    # Nearer days are left to the crawl: it knows a few times the feed does not list.
-    feed_only_days = [
-        today + timedelta(days=i)
-        for i in range(places_leisure_feed.COUNTED_DAYS, places_leisure_feed.FEED_DAYS)
-    ]
+    days = [today + timedelta(days=i) for i in range(places_leisure_feed.FEED_DAYS)]
     for sport, table in tables.items():
         refresh_open_slots(fill_estimated_prices(rows[sport]), table)
-        close_unlisted_slots(table, keys[sport], feed_only_days, run_started)
+        # Nearer days are left to the crawl: it knows a few times the feed does not list.
+        close_unlisted_slots(
+            table, keys[sport], days[places_leisure_feed.COUNTED_DAYS :], run_started
+        )
+        feed_only = [
+            v.composite_key
+            for v in listed[sport]
+            if not places_leisure_feed.is_counted(sport, v.slug)
+        ]
+        close_unlisted_slots(table, feed_only, days, run_started)
         record_slot_history(table, run_started)
     return True
 
@@ -717,9 +727,7 @@ def open_data_scraping_pipeline() -> bool:
 
 def _load_open_data(source, all_venues, dates: List[date]) -> bool:
     run_started = datetime.now()
-    venues = [
-        v for v in all_venues if v.organisation_website == source.organisation_website
-    ]
+    venues = [v for v in all_venues if v.organisation_website in source.websites]
     slots_by_sport, sound = asyncio.run(
         open_data.crawl(source, venues, dates, os.environ.get("STATE_DIRECTORY"))
     )
@@ -732,6 +740,7 @@ def _load_open_data(source, all_venues, dates: List[date]) -> bool:
         "pickleball": PickleballMasterTable,
         "squash": SquashMasterTable,
         "tennis": TennisMasterTable,
+        "padel": PadelMasterTable,
     }
     for sport in source.activities:
         slots = fill_estimated_prices(slots_by_sport[sport])
