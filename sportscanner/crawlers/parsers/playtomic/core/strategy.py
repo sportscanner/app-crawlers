@@ -1055,6 +1055,58 @@ class PlaytomicResponseParserStrategy(AbstractResponseParserStrategy):
         return raw_response.content
 
 
+class _RequestGate:
+    """One queue for every Playtomic availability request in this process.
+
+    Playtomic limits requests per address, not per sport, so padel, tennis and
+    pickleball have to share the spacing. When only padel was spaced out, the
+    540 unspaced pickleball requests that ran beside it used up the allowance
+    and padel was blocked after about six venues.
+    """
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self._next_at = 0.0
+        self._closed_until = 0.0
+        self._blocks_in_a_row = 0
+
+    @property
+    def closed(self) -> bool:
+        return _time.monotonic() < self._closed_until
+
+    async def wait_turn(self, interval: float) -> None:
+        # No await between reading and writing _next_at, so no lock is needed.
+        now = _time.monotonic()
+        turn = max(now, self._next_at)
+        self._next_at = turn + interval
+        if turn > now:
+            await asyncio.sleep(turn - now)
+
+    def record(self, blocked: bool) -> None:
+        if not blocked:
+            self._blocks_in_a_row = 0
+            return
+        self._blocks_in_a_row += 1
+        if self._blocks_in_a_row >= _BLOCKS_BEFORE_STOPPING and not self.closed:
+            self._closed_until = _time.monotonic() + _BLOCK_COOLDOWN_SECONDS
+            logging.warning(
+                f"Playtomic: {self._blocks_in_a_row} requests in a row were blocked; "
+                f"sending nothing more for {_BLOCK_COOLDOWN_SECONDS:.0f}s"
+            )
+
+
+_MIN_REQUEST_INTERVAL_SECONDS = float(
+    os.environ.get("PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS", "2.0")
+)
+_BLOCK_COOLDOWN_SECONDS = float(
+    os.environ.get("PLAYTOMIC_BLOCK_COOLDOWN_SECONDS", "1800")
+)
+_BLOCKS_BEFORE_STOPPING = 5
+_request_gate = _RequestGate()
+
+
 class PlaytomicAvailabilityFetcher:
     """Fetches per-(venue, date) availability using hardcoded tenant_ids.
 
@@ -1071,31 +1123,23 @@ class PlaytomicAvailabilityFetcher:
         self,
         sport_id: str = PADEL_SPORT_ID,
         category: str = "Padel",
-        min_request_interval: float = 0.0,
-        tls_attempts: Optional[int] = None,
+        min_request_interval: Optional[float] = None,
+        tls_attempts: int = 0,
         request_timeout: float = 30.0,
     ):
         self.sport_id = sport_id
         self.category = category
-        # Global pacing for this fetcher instance. Zero keeps the existing
-        # pipeline behaviour; the residential padel worker passes a positive
-        # interval because Playtomic rate-limits repeated bursts.
-        self.min_request_interval = max(0.0, min_request_interval)
+        self.min_request_interval = max(
+            0.0,
+            (
+                _MIN_REQUEST_INTERVAL_SECONDS
+                if min_request_interval is None
+                else min_request_interval
+            ),
+        )
+        # A block is a request to slow down, so it is not retried by default.
         self.tls_attempts = tls_attempts
         self.request_timeout = max(1.0, request_timeout)
-        self._request_lock = asyncio.Lock()
-        self._last_request_at = 0.0
-
-    async def _pace(self) -> None:
-        if self.min_request_interval <= 0:
-            return
-        async with self._request_lock:
-            wait = self.min_request_interval - (
-                _time.monotonic() - self._last_request_at
-            )
-            if wait > 0:
-                await asyncio.sleep(wait)
-            self._last_request_at = _time.monotonic()
 
     async def fetch_venue_date(
         self,
@@ -1107,24 +1151,19 @@ class PlaytomicAvailabilityFetcher:
     ) -> List[UnifiedParserSchema]:
         """Fetch and parse availability for one venue + date.
 
-        A small number of venues (confirmed: Woodford Wells Club, Tour Padel -
-        Avery Hill Campus) get HTTP 403 on every date within a given GitHub
-        Actions run, in a large minority of runs - each run gets one fresh
-        runner IP, and whether that IP is already blocklisted by Playtomic's
-        WAF for that specific venue is luck of the draw (see
-        docs/clubs/playtomic.md). On 403, retry via the rotating proxy (a fresh
-        connection is a fresh shot at a different exit IP) rather than treating
-        it as "no slots".
-
-        Raises `PlaytomicBlockedError` when every retry stage was 403/429, so a
-        paced caller can tell a real block apart from a venue with no slots.
+        Raises `PlaytomicBlockedError` on a 403/429, so a caller can tell a real
+        block apart from a venue with no slots. After several in a row it raises
+        without sending anything until the cooldown passes.
         """
         try:
             async with semaphore:
-                await self._pace()
-                retry_kwargs = {}
-                if self.tls_attempts is not None:
-                    retry_kwargs["tls_attempts"] = self.tls_attempts
+                if not _request_gate.closed:
+                    await _request_gate.wait_turn(self.min_request_interval)
+                if _request_gate.closed:
+                    raise PlaytomicBlockedError(
+                        f"Playtomic {venue.venue_name} {fetch_date}: "
+                        "not sent, waiting out a block"
+                    )
                 resp = await get_with_proxy_fallback_on_403(
                     client,
                     _AVAILABILITY_API,
@@ -1139,12 +1178,13 @@ class PlaytomicAvailabilityFetcher:
                     },
                     timeout=self.request_timeout,
                     log_label=f"Playtomic {venue.venue_name} {fetch_date}",
-                    **retry_kwargs,
+                    tls_attempts=self.tls_attempts,
                 )
+                _request_gate.record(blocked=resp is None)
             if resp is None:
                 raise PlaytomicBlockedError(
                     f"Playtomic {venue.venue_name} {fetch_date}: "
-                    "every retry stage returned 403/429"
+                    "blocked (403/429)"
                 )
             resources = [PlaytomicResource(**r) for r in resp.json()]
             if not resources:

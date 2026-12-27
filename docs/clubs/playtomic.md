@@ -16,11 +16,15 @@ Booking URLs need a separate slug: the API's `tenant_id`/slug (stored as `venue.
 
 **This provider does not use `BaseCrawler`'s per-venue request loop.** Like Matchi, Playtomic's availability API is queried by `tenant_id` param rather than a per-venue URL path, so Playtomic crawlers override `ScraperCoroutines` directly and drive `PlaytomicAvailabilityFetcher.fetch_venue_date()` with bounded concurrency via `asyncio.Semaphore`.
 
-## WAF and Proxy Fallback
+## Rate limit
 
-Playtomic availability API uses CloudFront WAF rate limiting and TLS fingerprint validation. Requests carry browser headers (`_HEADERS` in `playtomic/core/strategy.py`). On HTTP 403 or 429 status codes, `fetch_venue_date()` retries through `get_with_proxy_fallback_on_403()` in `crawlers/anonymize/proxies.py`, which retries direct httpx first, then curl_cffi, cycling through `next_impersonate_profile()`'s rotation (`chrome136`, `safari180`, `firefox135`, `chrome124`) once per remaining attempt. This is what usually rescues GitHub Actions runs (Python's ssl handshake is an automatic WAF fail from datacenter IPs).
+Playtomic's CloudFront limits requests per address over a short window. A 403 is an HTML CloudFront page, not a login or key error, and the endpoint needs neither. On 2026-12-27 an address that had just been blocked was served again about 85 seconds after the crawl stopped.
 
-A small number of specific venues/tenants (confirmed live: Kensington Tennis Club venues, Tennis England Club, on some runs) still exhaust every rotation profile and get 403 on every date in a run, even though other Playtomic venues succeed in the same run from the same runner IP. That points at a per-tenant WAF rule (rate-based or bot-score) rather than a purely IP- or fingerprint-based block — TLS impersonation can't fix a rule that specifically penalizes traffic to that URL/tenant_id combination regardless of handshake. If this keeps recurring for the same venues, the next lever to pull is request pacing/concurrency for just those tenant_ids, not more fingerprint variety.
+Every availability request in the process goes through one queue (`_RequestGate` in `playtomic/core/strategy.py`), one every `PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS` (default 2s). It is shared by padel, tennis and pickleball on purpose: until December 2026 only padel was spaced, while pickleball sent 540 requests (36 venues, 15 dates) at full speed beside it. The first 403 arrived about 25 seconds in and nearly every padel run stopped after six venues.
+
+A 403 or 429 is not retried with another browser fingerprint. After five in a row nothing more is sent for `PLAYTOMIC_BLOCK_COOLDOWN_SECONDS` (default 30 minutes).
+
+`api.playtomic.io`, which older GitHub projects call, no longer resolves. The official API (`thirdparty.playtomic.io`) needs credentials issued by each club and lists bookings, not free slots.
 
 **Vercel egress is blocked as well.** A throwaway probe deployment (`playtomic-egress-probe`, region `iad1`, October 2026) called this endpoint from a Vercel Node function with browser headers and got a CloudFront 403 on every request: a 919-byte HTML error page with no `resource_id` in the body. Vercel functions are not a way around the datacenter-IP block, so an egress move to them is not worth testing again. The probe project was deleted once that was confirmed.
 
@@ -33,7 +37,7 @@ The worker does not sweep every venue every run. It selects a paced rotation:
 - London and Greater London venues first, national venues fill the remaining slots.
 - Per-venue attempt timestamps in `~/Library/Logs/sportscanner/residential-crawl-state.json` advance the rotation even when a venue returns no slots. The old query selected the 131 venues with no padel rows on every run, which starved everything else.
 - Today and tomorrow are fetched for every selected venue. The mid-week and far date tiers are fetched for the first `PLAYTOMIC_EXTENDED_VENUES` in each batch when those tiers are due.
-- Requests are globally paced (`PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS`, default 2s), and the TLS retry stage is capped at one attempt (`PLAYTOMIC_TLS_ATTEMPTS=1`) so a 403 does not turn into four more requests against the same rate-limit window.
+- Requests share the queue described under Rate limit. Tennis and pickleball cover every venue each run but follow the same date tiers, so the far dates are only read every six hours.
 - Each request is capped at 10s and each venue at 120s (`PLAYTOMIC_REQUEST_TIMEOUT_SECONDS`, `PLAYTOMIC_VENUE_TIMEOUT_SECONDS`), so a stalled connection cannot hold the whole run.
 - An empty HTTP 200 advances the rotation and does not set a cooldown. Only consecutive 403/429 responses stop the run and set a 30-minute `blocked_until`.
 - Indoor/outdoor metadata is cached on disk at `~/.cache/sportscanner/playtomic-indoor.json` for 7 days, and is only fetched when the availability response contains courts. A cold run therefore spends far fewer requests on club pages.
