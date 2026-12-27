@@ -204,6 +204,10 @@ public market reports built from `slot_history`. Definitions live in
   Irish pins return no small areas and `demographics.coverage` says why.
   Refresh both references with
   `python -m sportscanner.insights.refresh_demographics`.
+- `/insights/planning/points?topic=padel` returns every UK application about the
+  sport for the map: rows of `fields` (url, position, status, dates, council,
+  reference, follow_up), the last five years unless `all_years=true`. Load a full
+  record with `/insights/planning` around its coordinates.
 - Planning covers all five sports. PlanIt matches keywords, so
   `insights/planning_relevance.py` drops entries that only name the sport in passing
   (tree works beside a tennis court, "Badminton Close", padel tennis under
