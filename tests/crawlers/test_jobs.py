@@ -34,6 +34,19 @@ def test_environment_order():
     assert env["SECRET"] == "x"
 
 
+def test_sport_jobs_skip_clubspark_everywhere():
+    """ClubSpark answers only residential IPs and runs from local_residential.py.
+    Every sport crawl (GitHub Actions and the crawl server) must skip it so it never
+    sends a doomed 403 request from a data centre."""
+    sports = {"badminton", "squash", "tennis", "padel", "pickleball"}
+    sport_jobs = [j for j in jobs.JOBS if set(j.args) & sports and "--task" in j.args]
+    assert sport_jobs  # guard against the shape changing silently
+    for job in sport_jobs:
+        skip = jobs.environment(job, {}).get("CRAWL_SKIP_PROVIDERS", "")
+        names = {name.strip() for name in skip.split(",")}
+        assert "clubspark" in names, f"{job.name} would attempt ClubSpark"
+
+
 def test_a_database_address_is_the_only_setting_a_machine_must_supply(tmp_path):
     env = jobs.environment(
         jobs.select("badminton")[0],

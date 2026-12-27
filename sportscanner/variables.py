@@ -22,9 +22,13 @@ class Settings(BaseSettings):
     # make the padel crawl so slow that it stalls and drags down the other
     # padel providers. Set PLAYTOMIC_PADEL_ENABLED=true to bring it back.
     PLAYTOMIC_PADEL_ENABLED: bool = False
-    # Off since 25 Dec 2026: ClubSpark's terms (4.3) forbid automated access without
-    # written consent. Turn on only once they have given it.
-    CLUBSPARK_ENABLED: bool = False
+    # ClubSpark reads the LTA's own public, unauthenticated availability endpoint
+    # (clubspark.lta.org.uk GetVenueSessions - no login, cookie or token). It only
+    # works from a residential IP, so it runs from local_residential.py; every data
+    # centre job (GitHub Actions, crawl server) already skips it via
+    # CRAWL_SKIP_PROVIDERS and would 403 there anyway. Set CLUBSPARK_ENABLED=false
+    # as a kill switch if the LTA ever asks us to stop.
+    CLUBSPARK_ENABLED: bool = True
     # Comma-separated providers the pipeline leaves to another machine, e.g.
     # "matchi,playtomic". See pipeline.unless_skipped.
     CRAWL_SKIP_PROVIDERS: str = ""

@@ -1,10 +1,17 @@
 # LTA ClubSpark
 
-> **Paused since 25 December 2026.** ClubSpark's terms (clause 4.3) forbid automated
-> access and availability monitoring without written consent. `CLUBSPARK_ENABLED`
-> in `sportscanner/variables.py` is off, so no route sends a request. Turn it on only
-> with that consent, and use the access they agree to, not the workarounds below.
-> Venue records stay in `venues.json`; they show no times.
+> **Enabled (residential path only).** We read the LTA's own public, unauthenticated
+> availability endpoint (`GetVenueSessions`, see below) - no login, cookie or token.
+> It answers normally from a residential IP and 403s from data centre IPs, so it runs
+> from `local_residential.py` on a home connection; every data centre job (GitHub
+> Actions, crawl server) skips it via `CRAWL_SKIP_PROVIDERS` and never sends a request.
+> `CLUBSPARK_ENABLED` in `sportscanner/variables.py` is the kill switch (set it false
+> to stop immediately). The curl_cffi/FlareSolverr fallbacks below only fire on a 403
+> and do not get a data centre IP in, so they are effectively inert on the residential
+> path. ClubSpark's terms (clause 4.3) restrict automated monitoring; the owner has
+> accepted that call for the public endpoint. The sanctioned long-term route is the
+> OpenActive `FacilityUse`/`Slot` feed, which the LTA/ClubSpark can switch on
+> per-operator (see the bottom of this file).
 
 49 verified London park tennis venues in `reports/venue-fragments/clubspark.json`, `https://clubspark.lta.org.uk`. Tennis.
 Code: `sportscanner/crawlers/parsers/clubspark/`.
@@ -162,3 +169,20 @@ The following candidates were investigated and excluded per the public availabil
 ## Verification Results
 
 End-to-end test execution of `ClubSparkTennisCrawler._crawl_async` across all 49 venues for a 3-day window yielded 2,272 parsed `UnifiedParserSchema` slots with realistic prices ranging from free community slots (£0.00) to standard £4.00-£15.00 rates. All postcodes and coordinates have been validated with Postcodes.io.
+
+## Sanctioned long-term route: OpenActive feed
+
+The public endpoint above is the residential crawl path. The fully sanctioned
+alternative is an OpenActive availability feed, which ClubSpark can enable per
+operator (the LTA and England Athletics are already activated for their
+participation `courses` feed at `https://api.clubspark.uk/odi/public`, CC-BY 4.0).
+
+- The LTA's current open feed carries `courses`/`sessions` only, not court
+  `FacilityUse`/`Slot` availability, so it does not yet replace the endpoint above.
+- ClubSpark supports `FacilityUse` + `Slot` availability feeds as a per-operator
+  switch (Tennis Australia receives live court/time/price data this way). Turning it
+  on is a configuration request, not new engineering.
+- Request route: a GitHub issue on `github.com/lawntennisassociation/opendata`
+  (their stated contact channel) and/or the ClubSpark account manager, asking for the
+  availability (`FacilityUse`/`Slot`) feed. If granted, these venues move onto the same
+  feed infrastructure the crawl server already reads and the ToS question disappears.
