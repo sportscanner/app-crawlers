@@ -1,17 +1,19 @@
 # LTA ClubSpark
 
-> **Enabled (residential path only).** We read the LTA's own public, unauthenticated
-> availability endpoint (`GetVenueSessions`, see below) - no login, cookie or token.
-> It answers normally from a residential IP and 403s from data centre IPs, so it runs
-> from `local_residential.py` on a home connection; every data centre job (GitHub
-> Actions, crawl server) skips it via `CRAWL_SKIP_PROVIDERS` and never sends a request.
-> `CLUBSPARK_ENABLED` in `sportscanner/variables.py` is the kill switch (set it false
-> to stop immediately). The curl_cffi/FlareSolverr fallbacks below only fire on a 403
-> and do not get a data centre IP in, so they are effectively inert on the residential
-> path. ClubSpark's terms (clause 4.3) restrict automated monitoring; the owner has
-> accepted that call for the public endpoint. The sanctioned long-term route is the
-> OpenActive `FacilityUse`/`Slot` feed, which the LTA/ClubSpark can switch on
-> per-operator (see the bottom of this file).
+> **Off right now (`CLUBSPARK_ENABLED = False`).** How it works when on: we read the
+> LTA's own public, unauthenticated availability endpoint (`GetVenueSessions`, see
+> below) - no login, cookie or token. It answers only a **UK residential IP** and
+> 403s from every data centre IP, so it runs from `local_residential.py` on a UK home
+> connection; every data centre job (GitHub Actions, crawl server) skips it via
+> `CRAWL_SKIP_PROVIDERS` and never sends a request. It is off because no UK residential
+> IP is available (owner travelling; the VPS is not in the UK), so there is nowhere it
+> could work from. Flip `CLUBSPARK_ENABLED` to `True` in `sportscanner/variables.py`
+> once there is a UK line or a UK residential egress. The curl_cffi/FlareSolverr
+> fallbacks below only fire on a 403 and do not get a data centre IP in. ClubSpark's
+> terms (clause 4.3) restrict automated monitoring; the owner accepted that call for
+> the public endpoint. The sanctioned long-term route is the OpenActive
+> `FacilityUse`/`Slot` feed, which the LTA/ClubSpark can switch on per-operator (see
+> the bottom of this file).
 
 49 verified London park tennis venues in `reports/venue-fragments/clubspark.json`, `https://clubspark.lta.org.uk`. Tennis.
 Code: `sportscanner/crawlers/parsers/clubspark/`.

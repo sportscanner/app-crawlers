@@ -245,7 +245,7 @@ def test_writers_never_exceed_the_connection_pool(monkeypatch):
 
 def test_the_laptop_leaves_out_what_the_server_crawls():
     names = local_residential._selected_providers(None)
-    assert names == ["gladstonego", "clubspark", "mytimeactive"]
+    assert names == ["gladstonego", "mytimeactive"]
     # The server asks for its providers by name.
     assert local_residential._selected_providers("matchi,uelsportsdock") == [
         "matchi", "uelsportsdock"
