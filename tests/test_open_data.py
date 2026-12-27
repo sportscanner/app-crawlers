@@ -11,8 +11,12 @@ VENUES = json.loads((Path(__file__).parents[1] / "sportscanner" / "venues.json")
 def test_every_open_feed_operator_is_credited():
     sites = {o["organisation_website"]: o["organisation"] for o in VENUES}
     for source in SOURCES:
-        for slug in {s for venues in source.activities.values() for s in venues}:
-            assert credit(sites[source.organisation_website], source.organisation_website, slug)
+        shown = {s for venues in source.activities.values() for s in venues}
+        for organisation in VENUES:
+            site = organisation["organisation_website"]
+            for slug in {v["slug"] for v in organisation["venues"]} & shown:
+                if site in source.websites:
+                    assert credit(organisation["organisation"], site, slug)
     bookteq = [(name, site) for site, name in sites.items() if site.endswith(".bookteq.com")]
     assert bookteq
     for name, site in bookteq:
@@ -29,7 +33,13 @@ def test_credit_names_links_and_says_it_was_changed():
 def test_other_operators_have_no_credit():
     assert credit("Better", "https://www.better.org.uk") is None
     assert credit(None, None) is None
-    assert credit("Gladstone Go", "https://www.gladstonego.cloud", "edinburghleisure-aplc") is None
+    for slug in ("edinburghleisure-aplc", "oneleisure-hunt"):
+        assert credit("Gladstone Go", "https://www.gladstonego.cloud", slug) is None
+
+
+def test_one_venue_of_an_operator_can_come_from_its_feed():
+    got = credit("Gladstone Go", "https://www.gladstonego.cloud", "oneleisure-outdoor")
+    assert got["name"] == "Huntingdonshire District Council"
 
 
 def test_agents_are_given_the_source():

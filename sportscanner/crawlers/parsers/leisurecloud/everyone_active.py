@@ -189,9 +189,11 @@ PICKLEBALL = {
     "flitwick-leisure-centre": "295PICK060SH001",
     "frogmore-leisure-centre": "135PICK060SH001",
     "greenbank-leisure-centre": "334PICK055SH001",
+    "greenford-sports-centre": "118PICK060SH001",
     "hamble-sports-complex": "199PICK055SH001",
     "harborough-leisure-centre": "216PICK060SH002",
     "harpenden-leisure-centre": "275PICK060SH001",
+    "harrow-leisure-centre": "097PICK055SH001",
     "hart-leisure-centre": "136PICK060SH001",
     "hemel-hempstead-leisure-centre": "189PICK050SH001",
     "hillsborough-leisure-centre": "356PICK060SH001",
@@ -279,6 +281,7 @@ SQUASH = {
     "k2-crawley": "202SQUA050SC001",
     "kennet-leisure-centre": "316SQUA045SC001",
     "lammas-leisure-centre": "057SQUA050SC001",
+    "leighton-leisure-and-community-centre": "399SQUA045SC001",
     "lings-forum-leisure-centre": "393SQUA045SC001",
     "loftus-leisure-centre": "088SQUA050SC001",
     "meadowside-leisure-centre": "205SQUA050SC001",
@@ -308,21 +311,54 @@ SQUASH = {
     "workington-leisure-centre": "403SQUA040SC001",
 }
 
+PADEL = {
+    "shobnall-leisure-complex": "206PADL060OD001",
+    "silksworth-tennis-centre": "123PADL060OD001",
+}
+
 ACTIVITY_IDS: Dict[str, Dict[str, str]] = {
     "badminton": BADMINTON,
     "pickleball": PICKLEBALL,
     "squash": SQUASH,
+    "padel": PADEL,
 }
 
-# Different courts at one centre are added up.
+# Different courts at one centre are added up. Where a centre sells the same courts twice,
+# only one activity is listed.
 TENNIS: Dict[str, Tuple[str, ...]] = {
     "academy-sport": ("262TENN060OD001",),
+    "basildon-sporting-village": ("069TENN060OD001",),
+    # Outdoor, then indoor.
+    "batchwood-golf-and-sports-centre": ("278TENN060OD002", "278TENN060SH001"),
+    "blackbrook-leisure-centre-spa": ("220TENNIS1",),
+    "eastwood-leisure-centre": ("385TENN060OD001",),
+    "elthorne-sports-centre": ("111TENNIS",),
+    "fareham-leisure-centre": ("039TENN060OD001",),
+    # Outdoor, then indoor.
+    "graves-health-and-sports-centre": ("400TENN060OD001", "400TENN060SH001"),
+    "guisborough-swim-and-fitness-centre": ("087TENN060OD001",),
+    "harborough-leisure-centre": ("216TENN060OD001", "216TENN060OD002", "216TENN060OD003"),
     "harrow-leisure-centre": ("097TENNIS002",),
+    "hemel-hempstead-leisure-centre": ("189TENN060OD001",),
+    # The feed calls site 315 Downland, but gives Hungerford's postcode.
+    "hungerford-leisure-centre": ("315TENN060OD001",),
+    "k2-crawley": ("202TENN055OD001",),
+    "kennet-leisure-centre": ("316TENN060OD001",),
+    "mid-suffolk-leisure-centre": ("037TENNIS",),
     "noak-hill-sports-complex": ("165TENN050OD001",),
     "paddington-recreation-ground": ("156TENNIS1", "156TENNIS2"),
+    "pingles-leisure-centre": ("107TENNIS",),
+    "scarborough-sports-village": ("169TENN050OD001",),
+    "shobnall-leisure-complex": ("206TENN060OD002",),
+    "silksworth-tennis-centre": ("123TENNIS",),
+    "st-nicholas-park-leisure-centre": ("171TENN050OD001",),
+    "tudor-grange-leisure-centre": ("193TENN060SH001",),
+    "university-of-derby-sports-centre": ("264TENN060OD001",),
     # Outdoor, indoor, and the cheaper early indoor hours.
     "westway-sports-fitness-centre": ("162TENNIS1", "162TENNIS", "162TENN050OD002"),
+    "whitby-leisure-centre": ("131TENN060OD002",),
 }
+# Only the activities whose name or centre page says so. The rest are not marked.
 INDOOR_TENNIS: Dict[str, bool] = {
     "262TENN060OD001": False,
     "165TENN050OD001": False,
@@ -331,4 +367,10 @@ INDOOR_TENNIS: Dict[str, bool] = {
     "162TENNIS1": False,
     "162TENNIS": True,
     "162TENN050OD002": True,
+    "278TENN060SH001": True,
+    "400TENN060SH001": True,
+    "037TENNIS": True,
+    "123TENNIS": True,
+    "220TENNIS1": False,
+    "107TENNIS": False,
 }

@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
 from sportscanner.crawlers.parsers.leisurecloud.sources import Source
+from sportscanner.crawlers.parsers.placesleisure.core.venues import SLUG_TO_SITE_ID
 from sportscanner.storage.postgres.tables import SportsVenue
 
 # Today and the next two days are also crawled court by court (_PLACES_LEISURE_HORIZON_DAYS).
@@ -26,6 +27,10 @@ COUNTED_DAYS = 3
 FEED_DAYS = 7
 
 _LONDON = ZoneInfo("Europe/London")
+
+# Listed under Gladstone Go since its padel court was added. That court is still read by the
+# Gladstone crawler.
+TRIANGLE = "the-triangle-leisure-centre-places-leisure"
 
 # The same activities the centre pages list, by slug. Left out because the feed has other
 # start times than the booking site: squash at Epping, badminton and squash at Leiston.
@@ -78,6 +83,7 @@ ACTIVITIES: Dict[str, Dict[str, Tuple[str, ...]]] = {
         "the-bridge-leisure-centre": ("189A000301",),
         "the-dolphin": ("150A000301",),
         "the-pavilions-in-the-park": ("009A000301",),
+        TRIANGLE: ("149A000301",),
         "tolworth-recreation-centre": ("033A000301", "033ACT0007"),
         "tooting-leisure-centre": ("015A000301",),
         "wandle-recreation-centre": ("016A000301",),
@@ -126,6 +132,7 @@ ACTIVITIES: Dict[str, Dict[str, Tuple[str, ...]]] = {
         "the-bridge-leisure-centre": ("189A000303",),
         "the-dolphin": ("150A000303",),
         "the-pavilions-in-the-park": ("009A000303",),
+        TRIANGLE: ("149A000303",),
         "tolworth-recreation-centre": ("033A000303", "033ACT0002"),
         "tooting-leisure-centre": ("015A000303",),
         "wandle-recreation-centre": ("016A000303",),
@@ -155,18 +162,47 @@ ACTIVITIES: Dict[str, Dict[str, Tuple[str, ...]]] = {
         "rotherham-leisure-complex": ("103A000005",),
         "steyning-leisure-centre": ("007A000005",),
         "the-dolphin": ("150A000004", "150A000005"),
+        TRIANGLE: ("149A000002", "149A001002"),
         "tolworth-recreation-centre": ("033ACT0003",),
         "tooting-leisure-centre": ("015A000005",),
         "wycombe-leisure-centre": ("141A000005",),
     },
+    # Arborfield Green is left out: its page says the courts are closed.
+    "tennis": {
+        "brackenbury-sports-centre": ("076A000007",),
+        "chessington-sports-centre": ("231A000002",),
+        "ferndown-leisure-centre": ("090A001317",),
+        "knightwood-leisure-centre": ("174ACT0001",),
+        "loddon-valley-leisure-centre": ("192A001317",),
+        TRIANGLE: ("149A000010",),
+    },
+    "padel": {
+        "battersea-sports-centre": ("229A001015",),
+    },
 }
+
+# The centres that call their tennis courts outdoor.
+_OUTDOOR = frozenset({"076A000007", "090A001317", "174ACT0001", "149A000010"})
+
+
+def is_counted(sport: str, slug: str) -> bool:
+    """Whether the two-hourly crawl also covers this sport here. If not, the feed is the
+    only source and decides about every day."""
+    return sport in ("badminton", "pickleball", "squash") and slug in SLUG_TO_SITE_ID
+
+
+def _centre_page(slug: str, _activity: str, _start: datetime) -> str:
+    page = "the-triangle" if slug == TRIANGLE else slug
+    return f"https://www.placesleisure.org/centres/{page}/"
+
 
 SOURCE = Source(
     name="Places Leisure",
     organisation_website="https://www.placesleisure.org",
     dataset="PlacesLeisure",
     activities=ACTIVITIES,
-    booking_url=lambda slug, _activity, _start: f"https://www.placesleisure.org/centres/{slug}/",
+    other_websites=("https://www.gladstonego.cloud",),
+    booking_url=_centre_page,
     min_venues=40,
 )
 
@@ -227,6 +263,7 @@ def build_rows(
                     capacity=capacity,
                     composite_key=venue.composite_key,
                     last_refreshed=datetime.now(),
+                    indoor=False if activity in _OUTDOOR else None,
                     booking_url=SOURCE.booking_url(venue.slug, activity, start),
                 )
             )

@@ -1,8 +1,8 @@
 # Places Leisure
 
 59 centres, `https://www.placesleisure.org`. Badminton (57 centres), pickleball
-(47), squash (22, added December 2026). Battersea Sports Centre has one padel court
-(activity group `PADELTENNIS`), which is not crawled.
+(47), squash (22, added December 2026), tennis (5) and one padel court at Battersea, plus
+The Triangle in Burgess Hill, which sits under Gladstone Go (see below).
 Code: `sportscanner/crawlers/parsers/placesleisure/`.
 Added July 2026 with 8 London centres, expanded UK-wide in December 2026.
 
@@ -32,6 +32,17 @@ How the two share a row (`refresh_open_slots` in `storage/postgres/database.py`)
   otherwise every time would be stored twice.
 - The feed never closes other rows on the 3 crawled days: Tooting also sells starts on the
   hour that the feed lacks.
+
+Tennis, padel and everything at The Triangle come from the feed alone (`is_counted` is
+false), so there it also closes times on the first 3 days. They have no court counts.
+
+- The Triangle was already in `venues.json` under Gladstone Go for its padel court. Its
+  other sports were added to that entry, so the centre is listed once.
+- Tennis at Arborfield Green is left out: the feed sells it, the centre page says the
+  courts are closed.
+- Badminton at Elmbridge Xcel and Bewdley is left out: the feed has it, but their pages have
+  no badminton to book.
+- Junior tennis at Knightwood is left out.
 
 Not read from the feed: squash at Epping and badminton and squash at Leiston (other start
 times than the booking site), pickleball at Roehampton (not in the feed). They refresh
@@ -140,7 +151,7 @@ was added later the same month at 22 centres, two of them new (Balham and Romsey
 `core/venues.py` holds one `slug -> siteId` line per centre, 59 in total, and
 `siteId` is the whole configuration: activity IDs are still discovered per
 crawl (see above). One duplicate was deliberately left out: The Triangle
-(RH15 8WA) is already in `venues.json` as a Gladstone Go padel venue for the
+(RH15 8WA) is already in `venues.json` as a Gladstone Go venue for the
 same centre, and adding it here would show the centre twice.
 
 Measured 2026-12-07 with the production code path, from a residential IP: 23

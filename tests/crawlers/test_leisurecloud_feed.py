@@ -11,7 +11,8 @@ from sportscanner.crawlers import pipeline
 from sportscanner.crawlers.parsers.leisurecloud import feed as open_feed
 from sportscanner.crawlers.parsers.leisurecloud.everyone_active import BADMINTON
 from sportscanner.crawlers.parsers.leisurecloud.sources import (
-    CHELMSFORD, COURTSIDE, EVERYONE_ACTIVE, GLADSTONE_WEBSITE, LEEDS, SOURCES, SOUTHWARK, TOWER_HAMLETS,
+    CHELMSFORD, CONWY, COURTSIDE, EVERYONE_ACTIVE, GLADSTONE_WEBSITE, LEEDS, SOURCES, SOUTHWARK,
+    TOWER_HAMLETS, WOLVERHAMPTON,
 )
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -84,7 +85,7 @@ def run(monkeypatch, tmp_path):
 def test_every_activity_belongs_to_a_listed_centre(source):
     listed = {
         (sport, v["slug"])
-        for o in VENUES if o["organisation_website"] == source.organisation_website
+        for o in VENUES if o["organisation_website"] in source.websites
         for v in o["venues"] for sport in v["sports"]
     }
     shown = {(sport, slug) for sport, ids in source.activities.items() for slug in ids}
@@ -247,3 +248,38 @@ def test_times_the_feed_stops_listing_are_closed_for_every_venue(monkeypatch):
     )
     assert pipeline._load_open_data(CHELMSFORD, venues, [DAY])
     assert closed == [(["a", "b"], [DAY])]
+
+
+@pytest.mark.parametrize("source", SOURCES, ids=lambda s: s.name)
+def test_no_activity_is_shown_at_two_centres(source):
+    for venues in source.activities.values():
+        ids = [activity for found in venues.values() for activity in found]
+        assert len(ids) == len(set(ids))
+
+
+def test_courtside_parks_link_to_the_booking_site_of_their_area():
+    rows, _ = _council_rows(COURTSIDE, "millhouses-park", ["tennis"], ("54", 10, 1, 7.0), ("55", 10, 1, 7.0))
+    assert [r.spaces for r in rows["tennis"]] == [2]
+    assert rows["tennis"][0].booking_url == f"https://tennissheffield.com/book/courts/millhouses-park/{DAY}"
+
+
+def test_padel_at_a_courtside_park_is_apart_from_its_tennis():
+    slots = [("158", 10, 1, 7.0), ("259", 10, 1, 20.0), ("260", 10, 1, 20.0)]
+    rows, _ = _council_rows(COURTSIDE, "king-edward-memorial-park", ["tennis", "padel"], *slots)
+    assert [(r.spaces, r.price) for r in rows["tennis"]] == [(1, "£7.00")]
+    assert [(r.category, r.spaces, r.price) for r in rows["padel"]] == [("Padel", 2, "£20.00")]
+
+
+def test_wolverhampton_halls_follow_the_price_and_tennis_is_outdoor():
+    slots = [("ABADMINTON", 10, 0, 12.0), ("ABADMINTON", 11, 0, None), ("ACOURTTENLITT", 10, 1, 12.0),
+             ("ABASKETBALL", 10, 0, None)]
+    rows, compact = _council_rows(WOLVERHAMPTON, "wvactive-aldersley", ["badminton", "tennis"], *slots)
+    assert [(r.spaces, r.indoor) for r in rows["badminton"]] == [(1, True), (0, True)]
+    assert [(r.spaces, r.indoor) for r in rows["tennis"]] == [(1, False)]
+    assert open_feed.price_rule_holds(WOLVERHAMPTON, compact)
+
+
+def test_conwy_tennis_courts_are_added_up():
+    slots = [("TIHTN01", 10, 1, 13.15), ("TIHTN20", 10, 1, 13.15), ("TIHTN01", 11, 0, 13.15), ("TIHTN20", 11, 1, 13.15)]
+    rows, _ = _council_rows(CONWY, "conwy-colwynbay", ["tennis"], *slots)
+    assert [r.spaces for r in rows["tennis"]] == [2, 1]
