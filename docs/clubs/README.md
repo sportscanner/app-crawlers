@@ -27,7 +27,7 @@ detail that sits underneath it.
 | Playtomic | [playtomic.md](playtomic.md) | padel, tennis, pickleball | 74 London + national list | padel runs from the residential worker on a paced London-first rotation; tennis and pickleball stay on the shared pipeline. Deduplicated legacy venue slugs Oct 2026 |
 | South Croydon Sports Club | [south-croydon-sports-club.md](south-croydon-sports-club.md) | (none implemented) | 1 | **not implemented** |
 | UEL SportsDock | [uel-sportsdock.md](uel-sportsdock.md) | badminton | 1 | healthy (added July 2026) |
-| Places Leisure | [places-leisure.md](places-leisure.md) | badminton, pickleball, squash | 59 | healthy (added July 2026); re-enabled Oct 2026 as its own 2-hourly job, not in the fast pipeline (per-timeslot API, ~1,500 requests for 10 days) |
+| Places Leisure | [places-leisure.md](places-leisure.md) | badminton, pickleball, squash | 59 | healthy; open data feed every 15 minutes on the crawl server since 27 Dec 2026, court counts from a 2-hourly crawl on GitHub |
 | Vision RCL (Redbridge) | [vision-rcl.md](vision-rcl.md) | badminton, squash | 3 | healthy (added Aug 2026, flow.onl v2 Gladstone tenant) |
 | flow.onl tenants (Mid Devon, Royal Parks, Haringey tennis) | [flow-onl.md](flow-onl.md) | all five | 6 | healthy (added Dec 2026) |
 | CourtReserve (Lemon Pickleball) | [courtreserve.md](courtreserve.md) | pickleball | 19 | healthy (added Aug 2026, 19 London venues on orgId 13469) |

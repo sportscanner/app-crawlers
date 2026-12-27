@@ -146,8 +146,16 @@ JOBS: List[Job] = [
         "*-*-* 02:20",
         150,
     ),
-    # The provider allows about 30 requests a minute per address, so the crawl needs
-    # GitHub's eight machines. This job only starts it.
+    Job(
+        "placesleisure-feed",
+        "Places Leisure open data feed",
+        [_PIPELINE, "--task", "placesleisurefeed"],
+        "*:08/15",
+        12,
+    ),
+    # Counts the free courts, which the feed above does not. The provider allows about
+    # 30 requests a minute per address, so the crawl needs GitHub's eight machines. This
+    # job only starts it.
     Job(
         "placesleisure",
         "Start the Places Leisure crawl on GitHub",

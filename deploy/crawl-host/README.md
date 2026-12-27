@@ -22,7 +22,7 @@ or the clock's time zone.
 | Where | What |
 |---|---|
 | Render | the API |
-| GitHub Actions | the jobs marked `github` in `jobs.py`, and Places Leisure |
+| GitHub Actions | the jobs marked `github` in `jobs.py`, and the Places Leisure court counts |
 | Crawl server | the jobs marked `server` in `jobs.py` |
 | Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for Matchi, UEL and Places Leisure when their data goes stale |
 

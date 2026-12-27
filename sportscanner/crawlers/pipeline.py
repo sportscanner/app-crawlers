@@ -145,6 +145,7 @@ from sportscanner.crawlers.parsers.padelos.padel.scraper import (
 from sportscanner.crawlers.parsers.placesleisure.squash.scraper import (
     coroutines as PlacesLeisureSquashScraperCoroutines,
 )
+from sportscanner.crawlers.parsers.placesleisure.core import open_feed as places_leisure_feed
 from sportscanner.crawlers.parsers.placesleisure.core.shards import (
     SHARD_ENV_VAR as PLACES_SHARD_ENV_VAR,
     describe as describe_places_leisure_shard,
@@ -154,6 +155,8 @@ from sportscanner.crawlers.parsers.placesleisure.core.shards import (
 
 from sportscanner.storage.postgres.database import (
     close_unlisted_slots,
+    known_courts,
+    refresh_open_slots,
     engine,
     get_all_sports_venues,
     insert_records_to_table,
@@ -507,7 +510,7 @@ def tennis_scraping_pipeline():
 # badminton window is ~1,500 paced requests, ~76 minutes at the WAF-safe 3s
 # interval. Three days keeps a dedicated run around 45 minutes for both sports
 # while still covering everything a player can book this week.
-_PLACES_LEISURE_HORIZON_DAYS = 3
+_PLACES_LEISURE_HORIZON_DAYS = places_leisure_feed.COUNTED_DAYS
 
 
 @timeit
@@ -571,7 +574,7 @@ def places_leisure_scraping_pipeline():
             continue
         collected_any = True
         logging.success(f"Places Leisure {label}: {len(all_slots)} slot(s) collected")
-        insert_records_to_table(all_slots, master_table)
+        insert_records_to_table(all_slots, master_table, keep_real_prices=True)
         record_slot_history(master_table, run_started)
     if shard is not None and not collected_any:
         logging.error(
@@ -579,6 +582,55 @@ def places_leisure_scraping_pipeline():
         )
         completed = False
     return completed
+
+
+@timeit
+def places_leisure_feed_pipeline() -> bool:
+    """Availability and prices for Places Leisure from its open data feed, between the
+    two-hourly crawls above that count courts. See placesleisure/core/open_feed.py."""
+    run_started = datetime.now()
+    today = date.today()
+    source = places_leisure_feed.SOURCE
+    venues = [
+        v
+        for v in get_all_sports_venues(engine)
+        if v.organisation_website == source.organisation_website
+    ]
+    slots, how = asyncio.run(
+        open_data.read_slots(source, os.environ.get("STATE_DIRECTORY"))
+    )
+    tables = {
+        "badminton": BadmintonMasterTable,
+        "pickleball": PickleballMasterTable,
+        "squash": SquashMasterTable,
+    }
+    keys = {
+        sport: [v.composite_key for v in venues if v.slug in source.activities[sport]]
+        for sport in tables
+    }
+    courts = {
+        (sport, key): count
+        for sport, table in tables.items()
+        for key, count in known_courts(table, keys[sport]).items()
+    }
+    rows = places_leisure_feed.build_rows(venues, slots, today, courts)
+    logging.info(
+        f"{source.name}: {how} :: " + ", ".join(f"{s}={len(rows[s])}" for s in tables)
+    )
+    centres = {row.composite_key for found in rows.values() for row in found}
+    if len(centres) < source.min_venues:
+        logging.error(f"{source.name}: only {len(centres)} centres, tables left untouched")
+        return False
+    # Nearer days are left to the crawl: it knows a few times the feed does not list.
+    feed_only_days = [
+        today + timedelta(days=i)
+        for i in range(places_leisure_feed.COUNTED_DAYS, places_leisure_feed.FEED_DAYS)
+    ]
+    for sport, table in tables.items():
+        refresh_open_slots(fill_estimated_prices(rows[sport]), table)
+        close_unlisted_slots(table, keys[sport], feed_only_days, run_started)
+        record_slot_history(table, run_started)
+    return True
 
 
 @timeit
@@ -708,6 +760,7 @@ if __name__ == "__main__":
             "padel",
             "tennis",
             "placesleisure",
+            "placesleisurefeed",
             "leisurehub",
             "bookteq",
             "opendata",
@@ -747,6 +800,9 @@ if __name__ == "__main__":
         # Exit non-zero on a partial or empty run so the dedicated workflow
         # goes red instead of leaving a silent hole in badminton/pickleball.
         sys.exit(0 if places_leisure_scraping_pipeline() else 1)
+    elif args.task == "placesleisurefeed":
+        logging.info("Reading the Places Leisure open data feed...")
+        sys.exit(0 if places_leisure_feed_pipeline() else 1)
     elif args.task == "leisurehub":
         logging.info("Starting Leisure Hub scraping pipeline...")
         sys.exit(0 if leisure_hub_scraping_pipeline() else 1)

@@ -372,16 +372,11 @@ class PlacesLeisureSlotFetcher:
             starting_time=start_local.time(),
             ending_time=end_local.time(),
             date=start_local.date(),
-            # No pay-as-you-go price is exposed anonymously anywhere in this
-            # flow - not on the centre page (only monthly membership prices
-            # are shown), not in the availability response, and the booking
-            # deep-link requires a session to render. Hardcoded to a London
-            # leisure-centre-average peak badminton rate until a real pricing
-            # source is found (comparable Better/GLL centres charge £14-£16
-            # for peak evening slots) - revisit if Places Leisure exposes
-            # per-centre pricing anonymously in the future.
-            price="£12.00",
+            # Not exposed anywhere in this flow. The open data feed has the real price
+            # (open_feed.py), which the write keeps over an estimate.
+            price="",
             spaces=available,
+            capacity=len(courts),
             composite_key=venue.composite_key,
             last_refreshed=datetime.now(),
             booking_url=f"{PLACES_LEISURE_ORGANISATION_WEBSITE}/centres/{venue.slug}/",

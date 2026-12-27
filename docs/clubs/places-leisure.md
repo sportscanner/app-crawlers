@@ -6,6 +6,38 @@
 Code: `sportscanner/crawlers/parsers/placesleisure/`.
 Added July 2026 with 8 London centres, expanded UK-wide in December 2026.
 
+## Two sources (27 December 2026)
+
+| | Open data feed | Booking site crawl |
+|---|---|---|
+| Code | `core/open_feed.py` | `core/strategy.py` |
+| Runs | crawl server, every 15 minutes, seconds | GitHub, 8 machines, every 2 hours, about 45 minutes |
+| Gives | free or full, real prices, 7 days | number of free courts, 3 days |
+
+The feed (`https://opendata.leisurecloud.live/api/feeds/PlacesLeisure-live-slots`) is
+published for reuse under CC BY 4.0. Each hall counts as one court there:
+
+- No price: nothing left. A price: something is free.
+- A price and `remainingUses` 1: every court is free. With 0: some are.
+
+Compared with the booking site for 60 times at 5 centres: 4 were not in the feed, the
+other 56 agreed on free or full, and all 18 with `remainingUses` 1 had every court free.
+
+How the two share a row (`refresh_open_slots` in `storage/postgres/database.py`):
+
+- `capacity` is the number of courts, from the crawl. The feed uses it for an empty hall.
+- When the feed only knows "some are free", the last count stays. With no count yet the row
+  gets `spaces` 1 and `capacity` 1, which means the number is unknown.
+- A session ends one second early on the booking site (08:54:59). The feed rows copy that,
+  otherwise every time would be stored twice.
+- The feed never closes other rows on the 3 crawled days: Tooting also sells starts on the
+  hour that the feed lacks.
+
+Not read from the feed: squash at Epping and badminton and squash at Leiston (other start
+times than the booking site), pickleball at Roehampton (not in the feed). They refresh
+every 2 hours as before. The activity ids in `open_feed.py` are the ones the centre pages
+list under the same sport.
+
 ## API shape: two-phase, unlike every other provider
 
 Places Leisure runs on the same Gladstone booking engine as Better/GLL and
@@ -64,15 +96,11 @@ same sport (confirmed: Tolworth has 4 separate badminton activity IDs,
 Malden has 2). Hardcoding them would risk silently going stale; parsing them
 fresh costs nothing extra since phase 1 already has to run per venue anyway.
 
-## No price data available anonymously
+## No price on the booking site
 
-Checked three places: the centre page (only shows monthly membership
-pricing, not pay-as-you-go court hire), the availability response (no price
-field), and the Gladstone booking deep-link (`placesleisure.gladstonego.cloud/book/details`,
-renders as an near-empty stub without an authenticated session). No real
-per-centre price is obtainable, so `price` is a hardcoded
-`"£12.00"` London leisure-centre figure (see the comment in
-`core/strategy.py`), not a scraped value. Revisit if a pricing source turns up.
+The centre page, the availability response and the booking link show no pay-as-you-go
+price. Prices come from the open data feed. The crawl saves an estimate ("~") only where
+no real price is stored.
 
 ## Venues confirmed live (July 2026, the original London eight)
 
