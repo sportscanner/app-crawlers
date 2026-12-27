@@ -53,6 +53,8 @@ mixed providers every 15 minutes, `uk.co.sportscanner.residential-crawl-playtomi
 every 30 minutes and `uk.co.sportscanner.residential-crawl-placesleisure` every
 two hours.
 
+A run that outlasts `MAX_RUN_MINUTES` ends itself, so the next tick can start.
+
 Matchi and UEL SportsDock also answer from the Linux server,
 which runs them with `--only` from a systemd timer. See deploy/crawl-host.
 GitHub Actions crawls Places Leisure. The laptop only steps in for these four when
@@ -63,15 +65,18 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import faulthandler
 import fcntl
 import json
 import os
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from datetime import date, datetime, timedelta
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
 # Must be set before any sportscanner import: variables.py picks .env (prod) vs
 # .dev.env from ENV at import time.
@@ -391,6 +396,47 @@ def _acquire_lock(scope: str) -> Optional[object]:
         handle.close()
         return None
     return handle
+
+
+# launchd has no time limit of its own and starts no new run while the last one is
+# alive, so one stuck run stops every later one. Each limit is well over twice a normal
+# run (9, 30 and 45 minutes) because a stopped run loses what it had not saved yet.
+MAX_RUN_MINUTES = 45
+MAX_RUN_MINUTES_BY_PROVIDER = {"playtomic": 90, "placesleisure": 110}
+
+
+def _max_run_seconds(provider_names: Sequence[str]) -> float:
+    return 60 * max(
+        [MAX_RUN_MINUTES]
+        + [MAX_RUN_MINUTES_BY_PROVIDER.get(name, 0) for name in provider_names]
+    )
+
+
+def _stop_stuck_run(seconds: float) -> None:
+    logging.error(
+        f"Residential crawl still running after {seconds / 60:.0f} minutes, stopping it"
+    )
+    # Where every thread was waiting.
+    faulthandler.dump_traceback(file=sys.__stderr__, all_threads=True)
+    # A normal exit would wait for the stuck thread. The run lock is released and
+    # Postgres rolls back any open transaction when the process ends.
+    os._exit(1)
+
+
+@contextmanager
+def _run_limit(seconds: float) -> Iterator[None]:
+    """End the process if the block outlasts `seconds` of the machine being awake.
+
+    A timer thread, because a signal handler or asyncio timeout cannot interrupt a
+    database call that is waiting inside the C driver.
+    """
+    timer = threading.Timer(seconds, _stop_stuck_run, [seconds])
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
 
 
 # Crawled another way now. Still accepted, because the crawl server's unit file names
@@ -813,6 +859,11 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         logging.warning("Previous residential crawl still running; skipping this tick")
         return 0
 
+    with _run_limit(_max_run_seconds(provider_names)):
+        return _run(args, provider_names)
+
+
+def _run(args: argparse.Namespace, provider_names: List[str]) -> int:
     state = _load_state()
 
     blocked_until = state.get("playtomic", {}).get("blocked_until", 0)

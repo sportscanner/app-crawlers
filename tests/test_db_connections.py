@@ -77,3 +77,21 @@ def test_other_failures_are_not_retried():
 
 def test_the_retry_is_attached():
     assert event.contains(database.engine, "do_connect", database._connect_with_retry)
+
+
+def test_connections_notice_when_the_network_is_gone(monkeypatch):
+    """Without these a crawl waited ten hours for a reply that could not arrive."""
+    used = {}
+
+    def connect(_dialect, *_args, **params):
+        used.update(params)
+        raise RuntimeError("not connecting")
+
+    monkeypatch.setattr(type(database.engine.dialect), "connect", connect)
+    with pytest.raises(RuntimeError):
+        database.engine.connect()
+    assert 0 < used["connect_timeout"] <= 30
+    assert used["keepalives"] == 1
+    silent = used["keepalives_idle"] + used["keepalives_interval"] * used["keepalives_count"]
+    assert silent <= 120
+    assert used["tcp_user_timeout"] <= 120_000
