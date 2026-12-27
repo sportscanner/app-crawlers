@@ -7,6 +7,7 @@ from starlette import status
 from starlette.responses import Response
 
 from sportscanner.api.routers.geolocation.schemas import PostcodesResponseModel
+from sportscanner.api.routers.games.endpoints import GAMES_ORGANISATIONS
 from sportscanner.api.routers.geolocation.utils import *
 from sportscanner.api.routers.venues.utils import get_venues_near_postcode, get_venues_from_database, get_venue_by_composite_key
 from sportscanner.api.responses import json_response
@@ -22,7 +23,7 @@ router = APIRouter()
 # re-read the whole table and rebuild one Pydantic model per venue on every
 # request (771 rows, about 1.5s cold). Cache the serialised list, and let
 # browsers and the CDN hold it briefly too.
-VENUES_LIST_CACHE_KEY = "venues_list:v1"
+VENUES_LIST_CACHE_KEY = "venues_list:v2"
 VENUES_LIST_TTL_SECONDS = 300
 _VENUES_CACHE_HEADER = "public, max-age=300, stale-while-revalidate=600"
 
@@ -36,6 +37,7 @@ def _venue_payload(venue: SportsVenue) -> dict:
         "sports": venue.sports,
         "latitude": venue.latitude,
         "longitude": venue.longitude,
+        "games_only": venue.organisation in GAMES_ORGANISATIONS,
     }
 
 
@@ -106,6 +108,7 @@ def get_venue_info(
             sports=venue.sports,
             latitude=venue.latitude,
             longitude=venue.longitude,
+            games_only=venue.organisation in GAMES_ORGANISATIONS,
         ) for venue in sports_venues
     ]
     return output

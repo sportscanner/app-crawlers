@@ -133,6 +133,8 @@ def test_failed_background_refresh_keeps_serving_the_previous_body():
 
 
 class FakeVenueList:
+    organisation = "Better"
+
     def __init__(self):
         self.calls = 0
 
@@ -146,6 +148,7 @@ class FakeVenueList:
                 sports=["badminton", "padel"],
                 latitude=51.5,
                 longitude=-0.1,
+                organisation=self.organisation,
             )
         ]
 
@@ -172,6 +175,7 @@ def test_venue_list_is_cached_and_shape_is_stable(venues_client):
             "sports": ["badminton", "padel"],
             "latitude": 51.5,
             "longitude": -0.1,
+            "games_only": False,
         }
     ]
     assert "max-age" in first.headers["cache-control"]
@@ -179,6 +183,13 @@ def test_venue_list_is_cached_and_shape_is_stable(venues_client):
     second = client.get("/venues/")
     assert second.json() == first.json()
     assert fake.calls == 1  # second request never touched the database
+
+
+def test_venue_list_flags_venues_that_only_sell_group_sessions(venues_client):
+    """The website's sitemap drops these: /courts/venue answers 404 for them."""
+    client, fake = venues_client
+    fake.organisation = "Lemon Pickleball"
+    assert client.get("/venues/").json()[0]["games_only"] is True
 
 
 def test_venue_list_limit_slices_the_cached_list(venues_client):

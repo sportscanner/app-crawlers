@@ -12,6 +12,8 @@ class SportVenueOutputModel(BaseModel):
     sports: List[str]
     latitude: Optional[float] = None
     longitude: Optional[float] = None
+    # Sells places in group sessions, not courts, so it has no public venue page.
+    games_only: bool = False
 
 
 class SportscannerSupportedSports(Enum):
