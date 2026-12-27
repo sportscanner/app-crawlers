@@ -37,28 +37,22 @@ Run manually:
 ClubSpark is paused (`CLUBSPARK_ENABLED` in variables.py): it is left out below and
 `--only clubspark` refuses to run.
 
-Scheduled runs (no `--only`) run UEL, Matchi, Gladstone Go,
-ClubSpark and Mytime Active, with ClubSpark and Mytime Active held to an hourly
-cadence. Playtomic and Places Leisure are excluded from the default set and run
-from their own launchd agents and locks, because one pass of either is far
-longer than a tick: Playtomic covers 457 venues, and Places Leisure needs one
-paced request per scheduled timeslot (~45 minutes for three days across both
-sports). The cadence lives in
+Scheduled runs (no `--only`) run Gladstone Go and Mytime Active, the second held to an
+hourly cadence. Playtomic runs from its own launchd agent and lock, because one pass is
+far longer than a tick. The cadence lives in
 `~/Library/Logs/sportscanner/residential-crawl-state.json`, which also records
 the slot count of each provider's last run. Passing `--only` runs that selection
 regardless of cadence.
 
-Installed as three launchd agents: `uk.co.sportscanner.residential-crawl` for the
-mixed providers every 15 minutes, `uk.co.sportscanner.residential-crawl-playtomic`
-every 30 minutes and `uk.co.sportscanner.residential-crawl-placesleisure` every
-two hours.
+Installed as two launchd agents: `uk.co.sportscanner.residential-crawl` every 15 minutes
+and `uk.co.sportscanner.residential-crawl-playtomic` every 30 minutes.
 
 A run that outlasts `MAX_RUN_MINUTES` ends itself, so the next tick can start.
 
-Matchi and UEL SportsDock also answer from the Linux server,
-which runs them with `--only` from a systemd timer. See deploy/crawl-host.
-GitHub Actions crawls Places Leisure. The laptop only steps in for these four when
-their data is older than COVERED_ELSEWHERE allows; `--force` crawls them anyway.
+Matchi and UEL SportsDock are crawled by the server, which runs this script with `--only`
+from a systemd timer (see deploy/crawl-host), and Places Leisure by the server and GitHub
+Actions. The laptop is no longer a backup for them, but `--only` still runs any of the
+three by hand.
 """
 
 from __future__ import annotations
@@ -291,14 +285,8 @@ MIN_INTERVAL_SECONDS = {
 _TICK_SLACK_SECONDS = 120
 
 
-# Providers another machine keeps fresh, and how old their data may get before the
-# laptop crawls them as a fallback. The crawl server runs the first three every 15
-# minutes; GitHub Actions runs Places Leisure every 2 hours for up to 45 minutes.
-COVERED_ELSEWHERE = {
-    "matchi": ("https://www.matchi.se", timedelta(minutes=45)),
-    "uelsportsdock": ("https://www.uel.ac.uk", timedelta(minutes=45)),
-    "placesleisure": ("https://www.placesleisure.org", timedelta(hours=3, minutes=30)),
-}
+# The crawl server runs these every 15 minutes with `--only`. The laptop leaves them out.
+SERVER_PROVIDERS = {"matchi", "uelsportsdock"}
 
 
 def _load_state() -> Dict[str, dict]:
@@ -449,7 +437,7 @@ def _selected_providers(only: Optional[str]) -> List[str]:
         return [
             name
             for name in PROVIDER_SCRAPERS
-            if name not in DEDICATED_PROVIDERS
+            if name not in DEDICATED_PROVIDERS | SERVER_PROVIDERS
             and (name != "clubspark" or settings.CLUBSPARK_ENABLED)
         ]
     requested = [name.strip().lower() for name in only.split(",") if name.strip()]
@@ -502,47 +490,6 @@ def _is_core_venue(venue) -> bool:
     return (
         min_lat <= venue.latitude <= max_lat and min_lon <= venue.longitude <= max_lon
     )
-
-
-def _covered_elsewhere(names: Sequence[str], scheduled: bool) -> List[str]:
-    """The providers in `names` whose data another machine has kept fresh.
-
-    The crawl server names its three providers with `--only` and must always crawl
-    them, so those are only skipped on the laptop's scheduled run (no `--only`).
-    Places Leisure is skipped either way: only the laptop runs it from this script.
-
-    A provider counts as fresh when every sport it has here is. If the database
-    cannot say, nothing is skipped.
-    """
-    fresh = []
-    for name in names:
-        if name not in COVERED_ELSEWHERE or not (scheduled or name in DEDICATED_PROVIDERS):
-            continue
-        website, max_age = COVERED_ELSEWHERE[name]
-        try:
-            refreshed = _last_refreshed(website, list(PROVIDER_SCRAPERS[name]["scrapers"]))
-        except Exception as exc:
-            logging.warning(f"Could not check how fresh {name} is, crawling it: {exc!r}")
-            continue
-        if all(at is not None and datetime.now() - at <= max_age for at in refreshed):
-            fresh.append(name)
-    return fresh
-
-
-def _last_refreshed(website: str, sports: Sequence[str]) -> List[Optional[datetime]]:
-    """Newest write per sport for one provider. None when it has no rows."""
-    with engine.connect() as conn:
-        return [
-            conn.execute(
-                text(f"""
-                    SELECT max(s.last_refreshed) FROM public.{MASTER_TABLES[sport].__tablename__} s
-                    JOIN public.sportsvenue v USING (composite_key)
-                    WHERE v.organisation_website = :website
-                """),
-                {"website": website},
-            ).scalar()
-            for sport in sports
-        ]
 
 
 def _playtomic_freshness() -> Dict[str, float]:
@@ -845,11 +792,6 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
         action="store_true",
         help="Crawl and report counts without writing to the database",
     )
-    parser.add_argument(
-        "--force",
-        action="store_true",
-        help="Crawl providers even when another machine has kept them fresh",
-    )
     args = parser.parse_args(argv)
 
     provider_names = _selected_providers(args.only)
@@ -884,14 +826,6 @@ def _run(args: argparse.Namespace, provider_names: List[str]) -> int:
             logging.info(f"Not due yet (hourly cadence): {', '.join(skipped)}")
         if not provider_names:
             logging.info("Nothing due this tick, exiting")
-            return 0
-
-    if not args.force and not args.dry_run:
-        covered = _covered_elsewhere(provider_names, scheduled=not args.only)
-        if covered:
-            logging.info(f"Fresh from another machine, skipping: {', '.join(covered)}")
-            provider_names = [name for name in provider_names if name not in covered]
-        if not provider_names:
             return 0
 
     today = date.today()
