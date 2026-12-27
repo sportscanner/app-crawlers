@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import sqlmodel
 from sportscanner.logger import logging
-from sqlalchemy import Engine, String, bindparam, event, text, func
+from sqlalchemy import Engine, String, and_, bindparam, case, event, text, func
 from sqlalchemy.dialects.postgresql import ARRAY, insert
 from sqlalchemy.pool import NullPool
 import hashlib
@@ -251,17 +251,29 @@ def _slot_records(slots_from_all_venues, TableForLoading) -> List[dict]:
     return all_data
 
 
-def _upsert_slots(session, all_data: List[dict], TableForLoading) -> None:
+def _price_unless_estimate(table, new):
+    """The new price, unless it is an estimate ("~") and the row already has a real one."""
+    return case(
+        (
+            and_(new.price.startswith("~"), table.price.startswith("£")),
+            table.price,
+        ),
+        else_=new.price,
+    )
+
+
+def _upsert_slots(
+    session, all_data: List[dict], TableForLoading, keep_real_prices: bool = False
+) -> None:
     """Upserts the rows in chunks and leaves their uids in temp table `incoming_uid`,
     so the caller can deal with the rows the provider no longer returns."""
     for start in range(0, len(all_data), _UPSERT_CHUNK_SIZE):
         chunk = all_data[start : start + _UPSERT_CHUNK_SIZE]
         stmt = insert(TableForLoading).values(chunk)
-        stmt = stmt.on_conflict_do_update(
-            index_elements=["uid"],
-            set_={c: stmt.excluded[c] for c in chunk[0] if c != "uid"},
-        )
-        session.exec(stmt)
+        changes = {c: stmt.excluded[c] for c in chunk[0] if c != "uid"}
+        if keep_real_prices:
+            changes["price"] = _price_unless_estimate(TableForLoading, stmt.excluded)
+        session.exec(stmt.on_conflict_do_update(index_elements=["uid"], set_=changes))
 
     # Stage the incoming uids so the stale-mark UPDATE does not carry a
     # 130k-value NOT IN list.
@@ -304,12 +316,68 @@ def close_unlisted_slots(TableForLoading, composite_keys, dates, before: datetim
         ).rowcount
 
 
-def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.main.SQLModelMetaclass):
+def known_courts(TableForLoading, composite_keys) -> dict[str, int]:
+    """Number of courts per venue, from the crawls that count them."""
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text(
+                f"SELECT composite_key, MAX(capacity) FROM public.{TableForLoading.__tablename__} "
+                "WHERE composite_key = ANY(:keys) AND spaces_unit = 'court' "
+                "AND capacity IS NOT NULL GROUP BY composite_key"
+            ),
+            {"keys": list(composite_keys)},
+        )
+        return {key: courts for key, courts in rows}
+
+
+def refresh_open_slots(slots, TableForLoading) -> None:
+    """Upsert from a source that knows whether a time is free, but not always how many
+    courts are (parsers/placesleisure/core/open_feed.py). Never touches other rows.
+
+    New `capacity` above 1 is a real count. At 1 something is free and the number is
+    unknown: keep the last count, less one if that was the whole hall.
+    """
+    records = _slot_records(slots, TableForLoading)
+    old = TableForLoading
+    with Session(engine) as session:
+        for start in range(0, len(records), _UPSERT_CHUNK_SIZE):
+            chunk = records[start : start + _UPSERT_CHUNK_SIZE]
+            stmt = insert(TableForLoading).values(chunk)
+            new = stmt.excluded
+            changes = {c: new[c] for c in chunk[0] if c != "uid"}
+            changes["price"] = _price_unless_estimate(old, new)
+            changes["spaces"] = case(
+                (new.spaces == 0, 0),
+                (new.capacity > 1, new.spaces),
+                (
+                    and_(old.spaces > 0, old.capacity > 1),
+                    func.least(old.spaces, old.capacity - 1),
+                ),
+                (and_(old.spaces > 0, old.capacity.is_(None)), old.spaces),
+                else_=1,
+            )
+            changes["capacity"] = case(
+                (new.capacity > 1, new.capacity),
+                (and_(old.spaces > 0, old.capacity.is_(None)), None),
+                else_=func.coalesce(old.capacity, new.capacity),
+            )
+            session.exec(stmt.on_conflict_do_update(index_elements=["uid"], set_=changes))
+        session.commit()
+    logging.success(f"Refreshed {len(records)} slots in {TableForLoading.__tablename__}")
+
+
+def insert_records_to_table(
+    slots_from_all_venues,
+    TableForLoading: sqlmodel.main.SQLModelMetaclass,
+    keep_real_prices: bool = False,
+):
     """Bulk upsert slots into a table.
 
     Also handles stale slots: for any existing slots in DB that are NOT in the incoming
     data (i.e., the API no longer returns them), they will be marked as spaces=0.
     This ensures stale slots don't show old availability.
+
+    `keep_real_prices`: an estimated price does not replace a real one already stored.
 
     Previously this read every existing row for the incoming composite_keys/dates into
     Python, diffed it against the incoming batch, and re-upserted the stale ones — an
@@ -338,7 +406,7 @@ def insert_records_to_table(slots_from_all_venues, TableForLoading: sqlmodel.mai
     dates = {slots.date for slots in slots_from_all_venues}
 
     with Session(engine) as session:
-        _upsert_slots(session, all_data, TableForLoading)
+        _upsert_slots(session, all_data, TableForLoading, keep_real_prices)
 
         # Any row already in the DB for these composite_keys/dates that wasn't just
         # refreshed above no longer appears in the source API response — mark it

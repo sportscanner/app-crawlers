@@ -286,14 +286,10 @@ def _add_up(rows: List[UnifiedParserSchema]) -> List[UnifiedParserSchema]:
     return list(merged.values())
 
 
-async def crawl(
-    source: Source,
-    venues: Sequence[SportsVenue],
-    dates: Sequence[date],
-    state_dir: Union[str, Path, None] = None,
-) -> Tuple[Dict[str, List[UnifiedParserSchema]], bool]:
-    """Slots per sport for every centre of one operator, and whether the feed still
-    works the way we read it."""
+async def read_slots(
+    source: Source, state_dir: Union[str, Path, None] = None
+) -> Tuple[List[dict], str]:
+    """Every slot of our activities from today onwards, and how it was read."""
     path = Path(state_dir) / source.state_file if state_dir else None
     today = datetime.now(timezone.utc).date().isoformat()
     state = _load_state(path, source.activity_ids)
@@ -312,11 +308,25 @@ async def crawl(
 
     slots = {key: slot for key, slot in slots.items() if slot["start"] >= today}
     _save_state(path, {"next": resume, "slots": slots, "activities": sorted(source.activity_ids)})
-    sound = price_rule_holds(source, slots.values())
-    rows = build_rows(source, venues, slots.values(), dates, trust_prices=sound)
+    return list(slots.values()), (
+        f"{'changes' if state else 'full read'}, {reader.pages} page(s) in "
+        f"{(datetime.now() - started).seconds}s"
+    )
+
+
+async def crawl(
+    source: Source,
+    venues: Sequence[SportsVenue],
+    dates: Sequence[date],
+    state_dir: Union[str, Path, None] = None,
+) -> Tuple[Dict[str, List[UnifiedParserSchema]], bool]:
+    """Slots per sport for every centre of one operator, and whether the feed still
+    works the way we read it."""
+    slots, how = await read_slots(source, state_dir)
+    sound = price_rule_holds(source, slots)
+    rows = build_rows(source, venues, slots, dates, trust_prices=sound)
     logging.info(
-        f"{source.name}: {'changes' if state else 'full read'}, {reader.pages} page(s) in "
-        f"{(datetime.now() - started).seconds}s :: "
+        f"{source.name}: {how} :: "
         + ", ".join(f"{sport}={len(rows[sport])}" for sport in source.activities)
     )
     return rows, sound
