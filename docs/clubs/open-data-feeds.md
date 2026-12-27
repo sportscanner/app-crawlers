@@ -5,10 +5,9 @@ courts as OpenActive feeds under CC BY 4.0. Everyone Active, Tower Hamlets and S
 their own files here; this one covers the rest. How a feed is read is in
 [everyone-active.md](everyone-active.md).
 
-All of them run in the `open-data` job of `crawler-pipeline.yml`, every 15 minutes. A council
-feed is under 10 pages. Courtside is the slow one: a full read takes about 5 minutes. After
-the first read only changes are fetched. Adding an activity to a source makes it read
-everything once more.
+All but Courtside run in the `open-data` job of `crawler-pipeline.yml`, every 15 minutes. A
+council feed is under 10 pages. After the first read only changes are fetched. Adding an
+activity to a source makes it read everything once more.
 
 ## Who is in it
 
@@ -61,6 +60,10 @@ count and some open times may show as full.
 One feed for park courts in Tower Hamlets, Sheffield, Oxfordshire, Guildford and Eastleigh.
 Each area has its own booking site, so `_COURTSIDE_TENNIS` is grouped by site. Every court is
 its own activity.
+
+It has its own job, `courtside`, on the crawl server every 15 minutes. On GitHub several runs
+failed on 27 December 2026 because the feed dropped the connection, while the server read all
+90 pages in 5 minutes without an error. Later runs take a few seconds.
 
 ## Left out
 

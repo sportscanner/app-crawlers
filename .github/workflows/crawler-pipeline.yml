@@ -110,7 +110,7 @@ jobs:
       cancel-in-progress: true
     steps: *crawl-steps
 
-  # Every operator in parsers/leisurecloud/sources.py. Their open data feeds accept GitHub's
+  # Every operator in SHARED_JOB_SOURCES (parsers/leisurecloud/sources.py). Their open data feeds accept GitHub's
   # addresses. The cache carries the place each run stopped reading; without it a run
   # reads everything, about 12 minutes.
   open-data:

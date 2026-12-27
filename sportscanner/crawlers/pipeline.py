@@ -130,7 +130,7 @@ from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
 from sportscanner.crawlers.parsers.leisurecloud import feed as open_data
-from sportscanner.crawlers.parsers.leisurecloud.sources import SOURCES as OPEN_DATA_SOURCES
+from sportscanner.crawlers.parsers.leisurecloud.sources import COURTSIDE, SHARED_JOB_SOURCES
 from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
 from sportscanner.crawlers.parsers.gladstonego.core.prices import (
     refresh_prices as refresh_gladstone_prices,
@@ -702,8 +702,8 @@ def bookteq_scraping_pipeline() -> bool:
 
 
 @timeit
-def open_data_scraping_pipeline() -> bool:
-    """The operators in parsers/leisurecloud/sources.py from their open data feeds; see
+def open_data_scraping_pipeline(sources=SHARED_JOB_SOURCES) -> bool:
+    """Operators in parsers/leisurecloud/sources.py from their open data feeds; see
     feed.py there.
 
     STATE_DIRECTORY remembers where each feed was left. Without it every run reads the
@@ -713,7 +713,7 @@ def open_data_scraping_pipeline() -> bool:
     dates = [date.today() + timedelta(days=i) for i in range(open_data.BOOKING_DAYS + 1)]
     all_venues = get_all_sports_venues(engine)
     failed = []
-    for source in OPEN_DATA_SOURCES:
+    for source in sources:
         try:
             if not _load_open_data(source, all_venues, dates):
                 failed.append(source.name)
@@ -773,6 +773,7 @@ if __name__ == "__main__":
             "leisurehub",
             "bookteq",
             "opendata",
+            "courtside",
             "gladstoneprices",
             "all",
         ],
@@ -821,6 +822,9 @@ if __name__ == "__main__":
     elif args.task == "opendata":
         logging.info("Starting open data pipeline...")
         sys.exit(0 if open_data_scraping_pipeline() else 1)
+    elif args.task == "courtside":
+        logging.info("Reading the Courtside open data feed...")
+        sys.exit(0 if open_data_scraping_pipeline([COURTSIDE]) else 1)
     elif args.task == "gladstoneprices":
         logging.info("Refreshing Gladstone Go prices...")
         sys.exit(0 if refresh_gladstone_prices() else 1)

@@ -19,7 +19,7 @@ detail that sits underneath it.
 | Haringey Council | [haringey.md](haringey.md) | badminton | 2 | healthy |
 | Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball, tennis, padel | 159 (143 badminton, 100 pickleball, 51 squash, 27 tennis, 2 padel) | healthy, from its open data feed on GitHub Actions since 25 Dec 2026 |
 | Tower Hamlets (Be Well) | [tower-hamlets.md](tower-hamlets.md) | badminton, tennis | 4 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026 |
-| 15 councils and trusts, Lampton, Courtside | [open-data-feeds.md](open-data-feeds.md) | all five | 80 | from open data feeds on GitHub Actions since 27 Dec 2026; Morley and Stretford Sports Barn publish no prices, so show no times |
+| 15 councils and trusts, Lampton, Courtside | [open-data-feeds.md](open-data-feeds.md) | all five | 80 | from open data feeds on GitHub Actions since 27 Dec 2026, Courtside on the crawl server; Morley and Stretford Sports Barn publish no prices, so show no times |
 | CitySport (City St George's, University of London) | [citysport.md](citysport.md) | badminton | 1 | healthy (fixed via `curl_cffi` TLS impersonation) |
 | Southwark Leisure | [southwark-leisure.md](southwark-leisure.md) | badminton, pickleball | 2 | healthy, from its open data feed on GitHub Actions since 26 Dec 2026; no badminton court counts |
 | Decathlon | [decathlon.md](decathlon.md) | pickleball | 1 | healthy |
