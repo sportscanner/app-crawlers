@@ -186,7 +186,7 @@ def test_one_broken_feed_does_not_stop_the_others(monkeypatch):
 
     monkeypatch.setattr(pipeline, "get_all_sports_venues", lambda _engine: [])
     monkeypatch.setattr(pipeline, "_load_open_data", load)
-    assert pipeline.open_data_scraping_pipeline() is False
+    assert pipeline.open_data_scraping_pipeline(SOURCES) is False
     assert done == [source.name for source in SOURCES if source is not EVERYONE_ACTIVE]
 
 

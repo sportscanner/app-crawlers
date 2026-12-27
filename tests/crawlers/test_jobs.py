@@ -116,3 +116,18 @@ def test_a_stopped_refresh_publishes_only_whole_files(monkeypatch):
     )
     assert github.refresh_planning() == 1
     assert published == ["padel.json.gz"]
+
+
+def test_every_open_data_operator_has_exactly_one_job(monkeypatch):
+    from sportscanner.crawlers import pipeline
+    from sportscanner.crawlers.parsers.leisurecloud.sources import COURTSIDE, SOURCES
+
+    read = []
+    monkeypatch.setattr(pipeline, "get_all_sports_venues", lambda _engine: [])
+    monkeypatch.setattr(
+        pipeline, "_load_open_data", lambda source, *_: read.append(source.name) or True
+    )
+    assert pipeline.open_data_scraping_pipeline()
+    assert COURTSIDE.name not in read
+    assert pipeline.open_data_scraping_pipeline([COURTSIDE])
+    assert sorted(read) == sorted(source.name for source in SOURCES)

@@ -153,7 +153,15 @@ JOBS: List[Job] = [
         "*:08/15",
         12,
     ),
-    # Counts the free courts, which the feed above does not. The provider allows about
+    # Its feed often drops the connection from GitHub's machines.
+    Job(
+        "courtside",
+        "Courtside open data feed",
+        [_PIPELINE, "--task", "courtside"],
+        "*:12/15",
+        14,
+    ),
+    # Counts the free courts, which the Places Leisure feed does not. The provider allows about
     # 30 requests a minute per address, so the crawl needs GitHub's eight machines. This
     # job only starts it.
     Job(

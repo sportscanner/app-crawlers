@@ -528,7 +528,8 @@ LAMPTON = Source(
 
 # Courtside runs park courts for several councils. Every court is its own activity and each
 # area has its own booking site. The feed is slow: up to 4 seconds a page. Mini courts are
-# left out, and so is Concord Park in Sheffield, which gives no prices.
+# left out, and so is Concord Park in Sheffield, which gives no prices. It has its own job
+# on the crawl server: the feed often drops the connection from GitHub's machines.
 _COURTSIDE_TENNIS = {
     "https://tennistowerhamlets.com": {
         "bethnal-green-gardens": ("154", "155", "156", "157"),
@@ -608,6 +609,9 @@ SOURCES = (
     LAMPTON,
     COURTSIDE,
 )
+
+# Read together by the `opendata` job.
+SHARED_JOB_SOURCES = tuple(source for source in SOURCES if source is not COURTSIDE)
 
 # Gladstone Go venues read here, which the Gladstone Go crawler leaves alone.
 GLADSTONE_SLUGS: FrozenSet[str] = frozenset(
