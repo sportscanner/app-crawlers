@@ -24,9 +24,10 @@ or the clock's time zone.
 | Render | the API |
 | GitHub Actions | the jobs marked `github` in `jobs.py`, and the Places Leisure court counts |
 | Crawl server | the jobs marked `server` in `jobs.py` |
-| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go. Steps in for Matchi, UEL and Places Leisure when their data goes stale |
+| Laptop (launchd) | Playtomic, Mytime Active, Gladstone Go |
 
-If the server is retired without a replacement, only the laptop refreshes Matchi.
+If the server stops, nothing refreshes Matchi, Leisure Hub, Bookteq, Courtside or Places
+Leisure. The laptop has not been a backup since 2026-12-27.
 
 ## Settings
 
