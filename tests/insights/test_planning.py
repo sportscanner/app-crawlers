@@ -561,3 +561,40 @@ def test_approval_rate_leaves_follow_ups_out():
     )
     assert summary["approval_rate"] == 0.5
     assert summary["approved"] == 2
+
+
+def test_points_cover_the_uk_and_leave_out_old_and_unrelated(monkeypatch):
+    from datetime import date, timedelta
+
+    def row(url, description, days_ago=100, borough="Leeds"):
+        day = date.today() - timedelta(days=days_ago)
+        return {
+            "url": url,
+            "reference": url,
+            "borough": borough,
+            "status": "Permitted",
+            "submitted": day,
+            "decided": day,
+            "latitude": 53.8,
+            "longitude": -1.5,
+            "description": description,
+        }
+
+    planning = _snapshot_state(
+        monkeypatch,
+        {
+            "generated_at": "2026-12-27T02:20:00Z",
+            "applications": [
+                row("new", "Erection of 2 tennis courts"),
+                row("detail", "Details of condition 3 for tennis courts"),
+                row("old", "Erection of 2 tennis courts", days_ago=9 * 365),
+                row("tree", "T1 birch over tennis court - crown reduce"),
+            ],
+        },
+    )
+    monkeypatch.setattr(planning, "_points_cache", {})
+    points = planning.planning_points("tennis")
+    at = points["fields"].index
+    assert [r[at("url")] for r in points["rows"]] == ["new", "detail"]
+    assert [r[at("follow_up")] for r in points["rows"]] == [False, True]
+    assert len(planning.planning_points("tennis", all_years=True)["rows"]) == 3

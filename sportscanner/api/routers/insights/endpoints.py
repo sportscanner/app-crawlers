@@ -7,7 +7,11 @@ from starlette import status
 from sportscanner.api.responses import json_response
 from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
 from sportscanner.insights import service
-from sportscanner.insights.planning import PLANNING_TOPICS, planning_summary
+from sportscanner.insights.planning import (
+    PLANNING_TOPICS,
+    planning_points,
+    planning_summary,
+)
 from sportscanner.insights.boroughs import borough_name
 from sportscanner.insights import planner
 from sportscanner.api.routers.insights.schemas import HistoricalReport
@@ -67,6 +71,30 @@ def planning_applications(
         )
     response.headers["Cache-Control"] = _CACHE_HEADER
     return json_response(summary, request, _CACHE_HEADER)
+
+
+@router.get("/planning/points")
+def planning_map_points(
+    request: Request,
+    response: Response,
+    topic: str = Query("padel", description=f"One of {', '.join(PLANNING_TOPICS)}"),
+    all_years: bool = Query(False, description="Default: the last five years"),
+):
+    """Every UK planning application about the sport, as compact map points."""
+    if topic not in PLANNING_TOPICS:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Unsupported planning topic: {topic!r}. Must be one of {list(PLANNING_TOPICS)}",
+        )
+    points = planning_points(topic, all_years)
+    if points is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Planning data is temporarily unavailable",
+            headers={"Retry-After": "60"},
+        )
+    response.headers["Cache-Control"] = _CACHE_HEADER
+    return json_response(points, request, _CACHE_HEADER)
 
 
 @router.get("/{sport}")

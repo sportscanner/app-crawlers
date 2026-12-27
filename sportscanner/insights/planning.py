@@ -986,6 +986,62 @@ def _snapshot_summary(
     return summary
 
 
+_POINT_FIELDS = (
+    "url",
+    "latitude",
+    "longitude",
+    "status",
+    "submitted",
+    "decided",
+    "borough",
+    "reference",
+    "follow_up",
+)
+_POINT_YEARS = 5
+_points_cache: Dict[Tuple[str, bool], Tuple[Optional[str], dict]] = {}
+
+
+def planning_points(topic: str, all_years: bool = False) -> Optional[dict]:
+    """Every UK application about the sport, reduced to what a map pin needs.
+
+    The full records for the whole country run to 13 MB for tennis. Rows are
+    lists in the order of `fields`; a clicked pin loads its record from
+    `planning_summary` around its coordinates.
+    """
+    if topic not in PLANNING_TOPICS:
+        raise ValueError(f"Unsupported planning topic: {topic!r}")
+    snapshot = _snapshot(topic)
+    if snapshot is None:
+        return None
+    key = (topic, all_years)
+    cached = _points_cache.get(key)
+    if cached and cached[0] == snapshot["generated_at"]:
+        return cached[1]
+    since = date.today() - timedelta(days=round(_POINT_YEARS * 365.25))
+    rows = []
+    for application in snapshot["applications"]:
+        day = application.get("decided") or application.get("submitted")
+        # Dates first: they are far cheaper to test than the description.
+        if not all_years and (day is None or day < since):
+            continue
+        if _TREE_REFERENCE.search(application.get("reference") or ""):
+            continue
+        description = (application.get("description") or "")[:_MAX_DESCRIPTION]
+        if not is_about_sport(description, topic):
+            continue
+        point = {**application, "follow_up": is_follow_up(description)}
+        rows.append([point.get(field) for field in _POINT_FIELDS])
+    payload = {
+        "topic": topic,
+        "fields": list(_POINT_FIELDS),
+        "rows": rows,
+        "years": None if all_years else _POINT_YEARS,
+        "fetched_at": snapshot["generated_at"],
+    }
+    _points_cache[key] = (snapshot["generated_at"], payload)
+    return payload
+
+
 def applications_within(
     topic: str,
     latitude: float,
