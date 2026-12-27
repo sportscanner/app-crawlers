@@ -34,8 +34,10 @@ Run manually:
     python -m sportscanner.crawlers.local_residential --only mytimeactive
     python -m sportscanner.crawlers.local_residential --dry-run
 
-ClubSpark is paused (`CLUBSPARK_ENABLED` in variables.py): it is left out below and
-`--only clubspark` refuses to run.
+ClubSpark reads the LTA's public availability endpoint and runs here because it
+only answers residential IPs. `CLUBSPARK_ENABLED` in variables.py is the kill
+switch: set it false and ClubSpark is left out below and `--only clubspark`
+refuses to run.
 
 Scheduled runs (no `--only`) run Gladstone Go and Mytime Active, the second held to an
 hourly cadence. Playtomic runs from its own launchd agent and lock, because one pass is
@@ -449,7 +451,7 @@ def _selected_providers(only: Optional[str]) -> List[str]:
             f"Choose from: {', '.join(PROVIDER_SCRAPERS)}"
         )
     if "clubspark" in requested and not settings.CLUBSPARK_ENABLED:
-        raise SystemExit("ClubSpark is paused until they give written consent")
+        raise SystemExit("ClubSpark is switched off (CLUBSPARK_ENABLED=false)")
     return requested
 
 
