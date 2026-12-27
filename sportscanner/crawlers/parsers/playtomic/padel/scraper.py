@@ -43,8 +43,8 @@ from rich import print
 class PlaytomicPadelCrawler(BaseCrawler):
     def __init__(
         self,
-        min_request_interval: float = 0.0,
-        tls_attempts: Optional[int] = None,
+        min_request_interval: Optional[float] = None,
+        tls_attempts: int = 0,
         request_timeout: float = 30.0,
     ):
         self._fetcher = PlaytomicAvailabilityFetcher(

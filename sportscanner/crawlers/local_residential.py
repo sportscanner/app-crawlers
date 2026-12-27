@@ -369,6 +369,18 @@ def _playtomic_dates(
     return dates, mid_due, long_due
 
 
+def _playtomic_sport_dates(
+    tiered: Sequence[date], horizon: Sequence[date]
+) -> List[date]:
+    """The padel date tiers, plus the sport's days past day 10 when the far tier is due."""
+    far_tier_due = len(horizon) > 9 and horizon[9] in tiered
+    return [
+        day
+        for index, day in enumerate(horizon)
+        if day in tiered or (far_tier_due and index > 9)
+    ]
+
+
 def _acquire_lock(scope: str) -> Optional[object]:
     """One run per scope: Playtomic must not block the 15-minute providers."""
     LOG_DIR.mkdir(parents=True, exist_ok=True)
@@ -412,7 +424,7 @@ PLAYTOMIC_EXTENDED_VENUES = int(os.environ.get("PLAYTOMIC_EXTENDED_VENUES", "10"
 PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS = float(
     os.environ.get("PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS", "2.0")
 )
-PLAYTOMIC_TLS_ATTEMPTS = int(os.environ.get("PLAYTOMIC_TLS_ATTEMPTS", "1"))
+PLAYTOMIC_TLS_ATTEMPTS = int(os.environ.get("PLAYTOMIC_TLS_ATTEMPTS", "0"))
 PLAYTOMIC_REQUEST_TIMEOUT_SECONDS = float(
     os.environ.get("PLAYTOMIC_REQUEST_TIMEOUT_SECONDS", "10")
 )
@@ -651,10 +663,14 @@ async def _crawl(
             ):
                 continue
             # Playtomic padel is throttled on a full sweep, so refresh a paced,
-            # fair rotation of venues. Tennis and pickleball are small enough
-            # to keep the full horizon.
+            # fair rotation of venues. Tennis and pickleball cover every venue,
+            # but share the same request allowance, so they use the date tiers.
             if name == "playtomic" and sport == "padel":
                 task = _playtomic_padel_coroutine(playtomic_dates, state)
+            elif name == "playtomic":
+                task = factory(
+                    _playtomic_sport_dates(playtomic_dates, dates_by_sport[sport])
+                )
             else:
                 horizon = PROVIDER_HORIZON_DAYS.get(name, {}).get(sport)
                 task = factory(
