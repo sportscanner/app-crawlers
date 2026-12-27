@@ -67,9 +67,24 @@ def _connect_with_retry(dialect, _record, cargs, cparams):
             sleep(delay)
 
 
+# Without these a reply that can never arrive is waited for indefinitely: a laptop that
+# slept mid-query and woke on another network left a crawl stuck for ten hours. The
+# checks run on this machine because the server cannot tell a cut-off client anything. A
+# slow query is unaffected, its connection still answers.
+_CONNECTION_LIMITS = {
+    "connect_timeout": 15,
+    "keepalives": 1,
+    "keepalives_idle": 30,
+    "keepalives_interval": 10,
+    "keepalives_count": 3,
+    # Milliseconds that sent data may go unacknowledged. Linux only, ignored elsewhere.
+    "tcp_user_timeout": 60_000,
+}
+
 engine = create_engine(
     connection_string,
     echo=False,
+    connect_args=_CONNECTION_LIMITS,
     **_pool_options(settings.DB_POOL_SIZE, settings.DB_MAX_OVERFLOW),
 )
 event.listen(engine, "do_connect", _connect_with_retry)

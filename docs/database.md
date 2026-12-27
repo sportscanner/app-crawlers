@@ -277,3 +277,15 @@ that a few concurrent processes can coexist without exhausting the connection li
 This is a real ceiling, not an incidental default: scaling to more API replicas or
 running the crawler pipeline concurrently with multiple API workers needs either a
 larger Postgres plan or a connection pooler (for example PgBouncer) in front of it.
+
+## Dropped connections
+
+Every connection sets `connect_timeout`, short TCP keepalives and `tcp_user_timeout`
+(`_CONNECTION_LIMITS` in `database.py`). They end a wait on a connection that no longer
+exists, such as after a laptop sleeps and wakes on another network, in about a minute.
+They do not limit how long a query may take. A server-side `statement_timeout` would not
+help here: the server cannot reach a client whose connection is gone.
+
+`local_residential.py` also ends any run that outlasts `MAX_RUN_MINUTES`, because launchd
+starts no new run while the last one is alive. Jobs on GitHub Actions and the crawl server
+are limited by the workflow and the systemd unit.
