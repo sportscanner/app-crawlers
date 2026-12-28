@@ -136,6 +136,27 @@ def _save_state(path: Optional[Path], state: dict) -> None:
     partial.replace(path)
 
 
+def _persist(
+    path: Optional[Path],
+    url: str,
+    slots: dict,
+    source: Source,
+    syncing: bool,
+    today: str,
+) -> dict:
+    kept = {key: slot for key, slot in slots.items() if slot["start"] >= today}
+    _save_state(
+        path,
+        {
+            "next": url,
+            "slots": kept,
+            "activities": sorted(source.activity_ids),
+            "syncing": syncing,
+        },
+    )
+    return kept
+
+
 async def read_slots(
     source: Source, state_dir: Union[str, Path, None] = None
 ) -> Tuple[List[dict], str, bool]:
@@ -143,6 +164,8 @@ async def read_slots(
 
     While the first pass is still syncing, ``slots`` is returned but callers should
     not publish or close availability yet. The saved cursor resumes next run.
+    If a page fails, the pages already read are saved before the error is raised,
+    so a flaky feed resumes from the next unread page rather than from the start.
     """
     path = Path(state_dir) / source.state_file if state_dir else None
     today = datetime.now(timezone.utc).date().isoformat()
@@ -160,35 +183,32 @@ async def read_slots(
     started = datetime.now()
     url = state["next"]
     complete = not syncing
+    reader: Optional[_Reader] = None
 
-    async with httpx.AsyncClient(follow_redirects=True, headers=_HEADERS) as client:
-        reader = _Reader(client, source, today)
-        for _ in range(limit):
-            page = await reader._page(url)
-            changes: dict = {}
-            reader._apply(page, changes)
-            _merge(slots, changes)
-            following = page.get("next") or url
-            if not page.get("items") or following == url:
-                complete = True
+    try:
+        async with httpx.AsyncClient(follow_redirects=True, headers=_HEADERS) as client:
+            reader = _Reader(client, source, today)
+            for _ in range(limit):
+                page = await reader._page(url)
+                changes: dict = {}
+                reader._apply(page, changes)
+                _merge(slots, changes)
+                following = page.get("next") or url
+                if not page.get("items") or following == url:
+                    complete = True
+                    url = following
+                    break
                 url = following
-                break
-            url = following
-        if limit == _MAX_PAGES and not complete:
-            raise ValueError(f"Legend feed did not end after {_MAX_PAGES} pages: {url}")
+            if limit == _MAX_PAGES and not complete:
+                raise ValueError(f"Legend feed did not end after {_MAX_PAGES} pages: {url}")
+    except Exception:
+        _persist(path, url, slots, source, syncing, today)
+        raise
 
-    slots = {key: slot for key, slot in slots.items() if slot["start"] >= today}
-    _save_state(
-        path,
-        {
-            "next": url,
-            "slots": slots,
-            "activities": sorted(source.activity_ids),
-            "syncing": not complete,
-        },
-    )
+    slots = _persist(path, url, slots, source, not complete, today)
+    pages = reader.pages if reader is not None else 0
     how = (
-        f"{'backfill' if syncing else 'changes'}, {reader.pages} page(s) in "
+        f"{'backfill' if syncing else 'changes'}, {pages} page(s) in "
         f"{(datetime.now() - started).seconds}s"
         + ("" if complete else ", not finished")
     )

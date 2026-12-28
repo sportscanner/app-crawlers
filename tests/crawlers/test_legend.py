@@ -199,9 +199,13 @@ class Feed:
 
     def __init__(self, items):
         self.items, self.asked = items, []
+        self.fail_after: int | None = None
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         url = str(request.url)
+        if self.fail_after is not None and len(self.asked) >= self.fail_after:
+            self.asked.append(url)
+            raise httpx.ConnectError("feed page failed")
         self.asked.append(url)
         query = parse_qs(urlsplit(url).query)
         after = (
@@ -270,3 +274,23 @@ def test_a_later_run_only_reads_changes(monkeypatch, run):
     rows, _, complete = run(feed_mock)
     assert complete and [r.spaces for r in rows["badminton"]] == [1, 2]
     assert len(feed_mock.asked) <= 3  # the changed row and the empty end page
+
+
+def test_a_failed_page_keeps_progress_for_the_next_run(monkeypatch, run):
+    monkeypatch.setattr(feed, "PAGE_DELAY_SECONDS", 0)
+    monkeypatch.setattr(feed, "_ATTEMPTS", 1)
+    items = [_slot("a"), _slot("b", hour=11), _slot("c", hour=12), _slot("d", hour=13)]
+    for item in items:
+        item["modified"] = int(item["id"], 36)
+    feed_mock = Feed(items)
+    feed_mock.fail_after = 2  # first page succeeds, second fails
+    with pytest.raises(httpx.ConnectError):
+        run(feed_mock)
+    first_page_url = feed_mock.asked[0]
+
+    feed_mock.fail_after = None
+    rows, _, complete = run(feed_mock)
+    # It resumed from the cursor after page one rather than starting over.
+    assert feed_mock.asked[0] != first_page_url
+    assert "afterTimestamp" in feed_mock.asked[0]
+    assert complete and len(rows["badminton"]) == 4
