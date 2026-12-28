@@ -150,14 +150,14 @@ def deliver(session: Session, to: str, alert_id: Optional[str], kind: str, email
     return True
 
 
-def _push(session: Session, alert: CourtAlert, email) -> None:
+def _push(session: Session, alert: CourtAlert, email, url: str) -> None:
     if not channels.push_enabled():
         return
     for sub in session.exec(select(PushSubscription).where(PushSubscription.email == alert.email)).all():
         alive = channels.send_push(sub.endpoint, sub.p256dh, sub.auth, {
             "title": email.subject,
             "body": alert.label,
-            "url": f"{settings.WEBSITE_URL}/search/{alert.sport}",
+            "url": url,
         })
         if not alive:
             session.delete(sub)
@@ -181,14 +181,16 @@ def _send_courts(session: Session, alert: CourtAlert, rows, kind: str, now: date
             "price": row.price if row.price and row.price[0] in "£0123456789" else None,
             "distance": row.miles if alert.venue_keys is None else None,
         })
+    first_day = min(row.date for row in listed)
+    url = emails.results_url(alert.sport, alert.label, alert.postcode, alert.venue_keys, first_day)
     email = emails.courts_email(
-        alert.id, alert.label, alert.sport, courts, kind == "weekly", len(rows) - len(listed),
+        alert.id, alert.label, alert.sport, courts, kind == "weekly", len(rows) - len(listed), url,
     )
     if not deliver(session, alert.email, alert.id, kind, email, now):
         return False
     session.add_all(deliveries)
     if kind == "instant":
-        _push(session, alert, email)
+        _push(session, alert, email, url)
     if alert.analytics:
         channels.track("Alert Sent", alert.email, {
             "kind": kind, "sport": alert.sport, "courts": len(rows),

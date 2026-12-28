@@ -254,7 +254,20 @@ def _court_rows(courts: List[dict]) -> str:
     return out
 
 
-def courts_email(alert_id: str, label: str, sport: str, courts: List[dict], weekly: bool, more: int) -> Email:
+def results_url(sport: str, label: str, postcode: Optional[str], venue_keys: Optional[List[str]], on) -> str:
+    """Where to see the rest: the alert's own venue, or its own place, on the day of
+    the first court. A bare /search/{sport} asks whoever opens it where they are."""
+    query = {"date": str(on)}
+    if venue_keys and len(venue_keys) == 1:
+        return f"{settings.WEBSITE_URL}/venue/{venue_keys[0]}?{urlencode({'sport': sport, **query})}"
+    if postcode:
+        query = {"postcode": postcode, "label": label, **query}
+    return f"{settings.WEBSITE_URL}/search/{sport}?{urlencode(query)}"
+
+
+def courts_email(
+    alert_id: str, label: str, sport: str, courts: List[dict], weekly: bool, more: int, search: Optional[str] = None,
+) -> Email:
     """`courts` rows: delivery_id, venue, date, start, end, price, distance."""
     courts = sorted(courts, key=lambda c: (c["date"], c["start"]))
     first, total = courts[0], len(courts) + more
@@ -263,7 +276,7 @@ def courts_email(alert_id: str, label: str, sport: str, courts: List[dict], week
         f"{day_label(c['date'])}, {c['venue']}: {', '.join([span_label(c['start'], c['end']), *_details(c)])}\n"
         f"{booking_url(c['delivery_id'])}" for c in courts
     ]
-    search = f"{settings.WEBSITE_URL}/search/{sport}"
+    search = search or f"{settings.WEBSITE_URL}/search/{sport}"
     if more:
         lines.append(f"{more} more on Sportscanner:\n{search}")
     if total == 1 and not weekly:
