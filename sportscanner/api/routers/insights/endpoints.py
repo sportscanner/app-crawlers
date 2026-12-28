@@ -12,6 +12,7 @@ from sportscanner.insights.planning import (
     planning_points,
     planning_summary,
 )
+from sportscanner.insights.price_index import price_index
 from sportscanner.insights.boroughs import borough_name
 from sportscanner.insights import planner
 from sportscanner.api.routers.insights.schemas import HistoricalReport
@@ -95,6 +96,13 @@ def planning_map_points(
         )
     response.headers["Cache-Control"] = _CACHE_HEADER
     return json_response(points, request, _CACHE_HEADER)
+
+
+@router.get("/price-index")
+def court_price_index(request: Request, response: Response):
+    """Venue-level price observations for all five sports, from our own query."""
+    response.headers["Cache-Control"] = _CACHE_HEADER
+    return json_response(price_index(), request, _CACHE_HEADER)
 
 
 @router.get("/{sport}")
