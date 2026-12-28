@@ -294,3 +294,26 @@ def test_a_failed_page_keeps_progress_for_the_next_run(monkeypatch, run):
     assert feed_mock.asked[0] != first_page_url
     assert "afterTimestamp" in feed_mock.asked[0]
     assert complete and len(rows["badminton"]) == 4
+
+
+def test_a_broken_cursor_is_skipped_to_the_next_timestamp(monkeypatch, run):
+    monkeypatch.setattr(feed, "PAGE_DELAY_SECONDS", 0)
+    monkeypatch.setattr(feed, "_ATTEMPTS", 1)
+    items = [_slot("a"), _slot("b", hour=11), _slot("c", hour=12), _slot("d", hour=13)]
+    for item in items:
+        item["modified"] = int(item["id"], 36)
+    feed_mock = Feed(items)
+
+    def fail_one_timestamp(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        if "afterTimestamp=11&" in url or url.endswith("afterTimestamp=11"):
+            fail_one_timestamp.asked.append(url)
+            raise httpx.ReadTimeout("stuck cursor")
+        return Feed.__call__(feed_mock, request)
+
+    fail_one_timestamp.asked = []
+    rows, _, complete = run(fail_one_timestamp)
+    assert complete and len(rows["badminton"]) == 4
+    assert feed._skip_broken_cursor(
+        "https://x/events?afterTimestamp=11&afterId=99"
+    ) == "https://x/events?afterTimestamp=12&afterId=0"

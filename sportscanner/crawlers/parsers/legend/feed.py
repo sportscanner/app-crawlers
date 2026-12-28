@@ -27,6 +27,7 @@ import os
 from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
@@ -43,6 +44,7 @@ from sportscanner.storage.postgres.tables import SportsVenue
 
 _ATTEMPTS = 5
 _MAX_PAGES = 1000
+_MAX_CURSOR_SKIPS = 2
 _TIMEOUT = httpx.Timeout(45.0, connect=15.0)
 PAGE_DELAY_SECONDS = 2.0
 _RETRY_DELAY_SECONDS = 15.0
@@ -78,6 +80,25 @@ async def get_page(client: httpx.AsyncClient, url: str) -> dict:
     raise AssertionError("unreachable")
 
 
+def _skip_broken_cursor(url: str) -> Optional[str]:
+    """Move past a timestamp whose feed page Legend keeps failing to serve.
+
+    Halo's events feed, for example, times out or returns 500 for every cursor
+    at afterTimestamp=9337223, while afterTimestamp=9337224 answers immediately.
+    Skipping one timestamp is better than being stuck on that page forever; the
+    feed continues from the next timestamp.
+    """
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query))
+    try:
+        timestamp = int(query["afterTimestamp"])
+    except (KeyError, ValueError):
+        return None
+    query["afterTimestamp"] = str(timestamp + 1)
+    query["afterId"] = "0"
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
+
+
 class _Reader:
     """Reads the Legend slot events feed and keeps rows for our facilities."""
 
@@ -89,16 +110,30 @@ class _Reader:
         self._pace_lock = asyncio.Lock()
 
     async def _page(self, url: str) -> dict:
-        async with self._pace_lock:
-            wait = PAGE_DELAY_SECONDS - (
-                asyncio.get_running_loop().time() - self._last_request
-            )
-            if wait > 0:
-                await asyncio.sleep(wait)
-            page = await get_page(self.client, url)
-            self._last_request = asyncio.get_running_loop().time()
-            self.pages += 1
-            return page
+        for skip in range(_MAX_CURSOR_SKIPS + 1):
+            async with self._pace_lock:
+                wait = PAGE_DELAY_SECONDS - (
+                    asyncio.get_running_loop().time() - self._last_request
+                )
+                if wait > 0:
+                    await asyncio.sleep(wait)
+                try:
+                    page = await get_page(self.client, url)
+                except (httpx.HTTPError, ValueError) as exc:
+                    skipped = _skip_broken_cursor(url)
+                    if skipped is None or skip == _MAX_CURSOR_SKIPS:
+                        raise
+                    logging.error(
+                        f"Legend feed: cursor {url} unreadable ({exc!r}); "
+                        f"skipping to {skipped}"
+                    )
+                    url = skipped
+                    continue
+                finally:
+                    self._last_request = asyncio.get_running_loop().time()
+                self.pages += 1
+                return page
+        raise AssertionError("unreachable")
 
     def _apply(self, page: dict, changes: dict) -> None:
         for item in page.get("items") or []:
