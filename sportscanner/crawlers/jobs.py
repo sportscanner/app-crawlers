@@ -125,6 +125,15 @@ JOBS: List[Job] = [
         "*:05/15",
         50,
     ),
+    # Legend feeds rate-limit bursts; paced pages and a resumable first pass need
+    # the crawl server's persistent state directory.
+    Job(
+        "legend",
+        "Legend OpenActive feeds",
+        [_PIPELINE, "--task", "legend"],
+        "*:06/15",
+        25,
+    ),
     Job(
         "leisurehub",
         "Leisure Hub councils",

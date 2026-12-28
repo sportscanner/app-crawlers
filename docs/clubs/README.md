@@ -15,6 +15,7 @@ detail that sits underneath it.
 | Provider | File | Sports | Venues | Status |
 |---|---|---|---|---|
 | Better / GLL | [better-gll.md](better-gll.md) | badminton, squash, pickleball, tennis, padel | 134 (52 London, 82 rest of UK) | healthy; 81 non-London venues added Dec 2026 (69 badminton, 30 squash, 56 pickleball, 13 tennis new), verified with the real crawler against live endpoints |
+| 19 Legend OpenActive operators | [legend-open-data.md](legend-open-data.md) | badminton, squash, pickleball, padel, tennis | 107 venues, 206 facilities | open data job since 28 Dec 2026; paced RPDE reader with resumable first pass, 15-minute job on the crawl server |
 | Active Lambeth | [active-lambeth.md](active-lambeth.md) | badminton, squash | 4 | healthy |
 | Haringey Council | [haringey.md](haringey.md) | badminton | 2 | healthy |
 | Everyone Active | [everyone-active.md](everyone-active.md) | badminton, squash, pickleball, tennis, padel | 159 (143 badminton, 100 pickleball, 51 squash, 27 tennis, 2 padel) | healthy, from its open data feed on GitHub Actions since 25 Dec 2026 |

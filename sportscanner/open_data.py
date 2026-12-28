@@ -9,6 +9,8 @@ prices.
 import re
 from typing import Optional
 
+from sportscanner.crawlers.parsers.legend.venues import LEGEND_PUBLISHERS
+
 LICENCE = "CC BY 4.0"
 LICENCE_URL = "https://creativecommons.org/licenses/by/4.0/"
 CHANGES = "Adapted by Sportscanner: some prices and availability are worked out."
@@ -59,6 +61,8 @@ def credit(
         or _GLADSTONE_PUBLISHERS.get((slug or "").split("-")[0])
     ):
         name, url = found
+    elif site in LEGEND_PUBLISHERS:
+        name, url = LEGEND_PUBLISHERS[site]
     elif organisation and (match := _BOOKTEQ.fullmatch(site)):
         name, url = organisation, f"https://{match[1]}.bookteq.com/api/open-active/"
     else:

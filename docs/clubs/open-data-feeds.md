@@ -1,5 +1,8 @@
 # Councils and parks read from open data feeds
 
+This file covers the Leisurecloud and Gladstone open data feeds. The 19 Legend
+OpenActive operators are described separately in [legend-open-data.md](legend-open-data.md).
+
 The operators in `sportscanner/crawlers/parsers/leisurecloud/sources.py` publish their free
 courts as OpenActive feeds under CC BY 4.0. Everyone Active, Tower Hamlets and Southwark have
 their own files here; this one covers the rest. How a feed is read is in

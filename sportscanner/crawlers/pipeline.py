@@ -130,6 +130,8 @@ from sportscanner.crawlers.parsers.gladstonego.pickleball.scraper import (
 )
 from sportscanner.crawlers.parsers.bookteq.feed import crawl as crawl_bookteq
 from sportscanner.crawlers.parsers.leisurecloud import feed as open_data
+from sportscanner.crawlers.parsers.legend import feed as legend_open_data
+from sportscanner.crawlers.parsers.legend.sources import LEGEND_SOURCES
 from sportscanner.crawlers.parsers.leisurecloud.sources import COURTSIDE, SHARED_JOB_SOURCES
 from sportscanner.crawlers.parsers.bookteq.venues import BOOKTEQ_VENUES
 from sportscanner.crawlers.parsers.gladstonego.core.prices import (
@@ -725,6 +727,64 @@ def open_data_scraping_pipeline(sources=SHARED_JOB_SOURCES) -> bool:
     return not failed
 
 
+@timeit
+def legend_scraping_pipeline(sources=LEGEND_SOURCES) -> bool:
+    """Operators in parsers/legend/sources.py from their OpenActive feeds.
+
+    Runs on the crawl server because the Legend feeds rate-limit bursts and need a
+    folder that survives between runs. One operator failing does not stop the rest,
+    but the run still counts as failed.
+    """
+    dates = [date.today() + timedelta(days=i) for i in range(open_data.BOOKING_DAYS + 1)]
+    all_venues = get_all_sports_venues(engine)
+    failed = []
+    for source in sources:
+        try:
+            if not _load_legend_data(source, all_venues, dates):
+                failed.append(source.name)
+        except Exception as exc:
+            logging.error(f"{source.name}: Legend open data feed failed: {exc!r}")
+            failed.append(source.name)
+    if failed:
+        logging.error(f"Legend open data not updated for: {', '.join(failed)}")
+    return not failed
+
+
+def _load_legend_data(source, all_venues, dates: List[date]) -> bool:
+    run_started = datetime.now()
+    venues = [v for v in all_venues if v.organisation_website in source.websites]
+    slots_by_sport, sound, complete = asyncio.run(
+        legend_open_data.crawl(source, venues, dates, os.environ.get("STATE_DIRECTORY"))
+    )
+    if not complete:
+        # First pass is still paging through the change feed; do not close or
+        # publish partial availability. The saved cursor resumes next run.
+        return True
+    centres = {slot.composite_key for slots in slots_by_sport.values() for slot in slots}
+    if len(centres) < source.min_venues:
+        logging.error(f"{source.name}: only {len(centres)} centres, tables left untouched")
+        return False
+    tables = {
+        "badminton": BadmintonMasterTable,
+        "pickleball": PickleballMasterTable,
+        "squash": SquashMasterTable,
+        "tennis": TennisMasterTable,
+        "padel": PadelMasterTable,
+    }
+    for sport in source.activities:
+        slots = fill_estimated_prices(slots_by_sport[sport])
+        if not slots:
+            logging.warning(f"{source.name} {sport}: no slots, table left untouched")
+            continue
+        insert_records_to_table(slots, tables[sport])
+        keys = [v.composite_key for v in venues if v.slug in source.activities[sport]]
+        closed = close_unlisted_slots(tables[sport], keys, dates, run_started)
+        if closed:
+            logging.info(f"{source.name} {sport}: {closed} time(s) no longer listed, closed")
+        record_slot_history(tables[sport], run_started)
+    return sound
+
+
 def _load_open_data(source, all_venues, dates: List[date]) -> bool:
     run_started = datetime.now()
     venues = [v for v in all_venues if v.organisation_website in source.websites]
@@ -773,6 +833,7 @@ if __name__ == "__main__":
             "leisurehub",
             "bookteq",
             "opendata",
+            "legend",
             "courtside",
             "gladstoneprices",
             "all",
@@ -822,6 +883,9 @@ if __name__ == "__main__":
     elif args.task == "opendata":
         logging.info("Starting open data pipeline...")
         sys.exit(0 if open_data_scraping_pipeline() else 1)
+    elif args.task == "legend":
+        logging.info("Starting Legend open data pipeline...")
+        sys.exit(0 if legend_scraping_pipeline() else 1)
     elif args.task == "courtside":
         logging.info("Reading the Courtside open data feed...")
         sys.exit(0 if open_data_scraping_pipeline([COURTSIDE]) else 1)
