@@ -23,6 +23,11 @@ def test_several_venues_without_a_place_still_open_the_sport():
     assert urlparse(results_url("padel", "3 venues", None, ["a", "b", "c"], DAY)).path == "/search/padel"
 
 
+def test_several_venues_are_not_a_place_name():
+    url = urlparse(results_url("padel", "3 venues", "E8 1AA", ["a", "b", "c"], DAY))
+    assert parse_qs(url.query)["label"] == ["E8 1AA"]
+
+
 def test_email_uses_the_link_for_the_rest():
     court = {"delivery_id": "d1", "venue": "Hall", "date": DAY, "start": time(18), "end": time(19), "price": None, "distance": None}
     link = results_url("tennis", "Hackney", "E8 1AA", None, DAY)

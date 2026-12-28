@@ -261,7 +261,8 @@ def results_url(sport: str, label: str, postcode: Optional[str], venue_keys: Opt
     if venue_keys and len(venue_keys) == 1:
         return f"{settings.WEBSITE_URL}/venue/{venue_keys[0]}?{urlencode({'sport': sport, **query})}"
     if postcode:
-        query = {"postcode": postcode, "label": label, **query}
+        # The label of an alert for several venues ("3 venues") is not a place.
+        query = {"postcode": postcode, "label": postcode if venue_keys else label, **query}
     return f"{settings.WEBSITE_URL}/search/{sport}?{urlencode(query)}"
 
 
