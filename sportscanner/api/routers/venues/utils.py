@@ -16,7 +16,7 @@ from typing import Tuple
 from pydantic import BaseModel
 from sportscanner.api.routers.geolocation.utils import *
 from dataclasses import dataclass
-from sqlalchemy import text
+from sqlalchemy import func, text
 from typing import Optional, Sequence
 from sportscanner.api.routers.core.schemas import *
 
@@ -102,6 +102,58 @@ async def geocode_postcode(postcode: str) -> "PostcodeAPIResponse":
     return result
 
 
+def postcode_coordinates(geocoded) -> Optional[Tuple[float, float]]:
+    """Longitude and latitude for a postcodes.io lookup, if it has any.
+
+    A live postcode carries its coordinates in `result`. A terminated postcode
+    has `result: null` but still carries its last known coordinates in
+    `terminated`; use those rather than rejecting an old but real postcode
+    (for example Copper Box Arena's E20 3HB).
+    """
+    result = getattr(geocoded, "result", None)
+    if (
+        result is not None
+        and result.longitude is not None
+        and result.latitude is not None
+    ):
+        return result.longitude, result.latitude
+    terminated = getattr(geocoded, "terminated", None)
+    if (
+        terminated is not None
+        and terminated.longitude is not None
+        and terminated.latitude is not None
+    ):
+        return terminated.longitude, terminated.latitude
+    return None
+
+
+def _stored_venue_coordinates(postcode: str) -> Optional[Tuple[float, float]]:
+    """Coordinates from a venue row with this postcode, when postcodes.io has none.
+
+    A few valid postcodes outside the Ordnance Survey grid (Channel Islands,
+    for example) come back from postcodes.io without latitude/longitude. The
+    venue table already stores the venue's own point, so searches around that
+    venue can still work.
+    """
+    normalized = normalize_postcode_for_cache_key(postcode)
+    rows = db.get_all_rows(
+        db.engine,
+        None,
+        db.select(SportsVenue.latitude, SportsVenue.longitude)
+        .where(
+            func.regexp_replace(func.upper(SportsVenue.postcode), r"\s+", "", "g")
+            == normalized
+        )
+        .limit(1),
+    )
+    if not rows:
+        return None
+    latitude, longitude = rows[0][0], rows[0][1]
+    if latitude is None or longitude is None:
+        return None
+    return longitude, latitude
+
+
 async def get_venues_near_postcode(postcode: str, distance: float = 10.0) -> List[VenueDistanceModel]:
     """Venues within `distance` miles of `postcode`. Both the geocode lookup and the
     resulting venue list are cached (short TTL) since this is near-static data re-queried
@@ -114,9 +166,12 @@ async def get_venues_near_postcode(postcode: str, distance: float = 10.0) -> Lis
         return [VenueDistanceModel(**row) for row in cached]
 
     geocoded = await geocode_postcode(postcode)
-    if geocoded.result is None:
+    coordinates = postcode_coordinates(geocoded)
+    if coordinates is None:
+        coordinates = await run_in_threadpool(_stored_venue_coordinates, postcode)
+    if coordinates is None:
         raise ValueError(f"{postcode!r} is not a valid UK postcode")
-    longitude, latitude = geocoded.result.longitude, geocoded.result.latitude
+    longitude, latitude = coordinates
 
     clause = text("""
         SELECT

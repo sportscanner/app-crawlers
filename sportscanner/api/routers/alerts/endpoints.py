@@ -23,7 +23,7 @@ from sportscanner.alerts.tokens import verify
 from sportscanner.api.routers.alerts.schemas import (
     AlertCreated, AlertIn, AlertOut, AlertPatch, OutcomeIn, PushIn,
 )
-from sportscanner.api.routers.venues.utils import geocode_postcode
+from sportscanner.api.routers.venues.utils import geocode_postcode, postcode_coordinates
 from sportscanner.core.kinde.auth import get_kinde_access_token, get_kinde_user_details
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
@@ -105,12 +105,12 @@ async def create_alert(body: AlertIn, request: Request, authorization: Optional[
     latitude = longitude = None
     if body.venue_keys is None:
         try:
-            place = (await geocode_postcode(body.postcode)).result
+            coordinates = postcode_coordinates(await geocode_postcode(body.postcode))
         except Exception:
             raise HTTPException(503, "Could not look up that postcode. Try again shortly.")
-        if place is None:
+        if coordinates is None:
             raise HTTPException(400, "That is not a valid UK postcode")
-        latitude, longitude = place.latitude, place.longitude
+        longitude, latitude = coordinates
     return await run_in_threadpool(_create, body, authorization, latitude, longitude)
 
 

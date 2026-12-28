@@ -43,12 +43,27 @@ class PostcodeResult(BaseModel):
     postcode: str
     # postcodes.io returns region (and, for some postcodes, the grid refs) as
     # null outside England, so these must be optional or every Scottish, Welsh
-    # and Northern Irish postcode is rejected as invalid.
+    # and Northern Irish postcode is rejected as invalid. Channel Islands
+    # postcodes exist but have no coordinates at all.
     region: Optional[str] = None
-    longitude: float
-    latitude: float
+    longitude: Optional[float] = None
+    latitude: Optional[float] = None
     northings: Optional[int] = None
     eastings: Optional[int] = None
+
+
+class TerminatedPostcodeResult(BaseModel):
+    """Last known location of a postcode that Royal Mail has retired.
+
+    postcodes.io returns a 404 with `result: null` for terminated postcodes but
+    still includes their coordinates under `terminated`.
+    """
+    postcode: str
+    longitude: Optional[float] = None
+    latitude: Optional[float] = None
+    year_terminated: Optional[int] = None
+    month_terminated: Optional[int] = None
+
 
 # Model for the top-level JSON structure
 class PostcodeAPIResponse(BaseModel):
@@ -57,6 +72,7 @@ class PostcodeAPIResponse(BaseModel):
     """
     status: int
     result: Optional[PostcodeResult] = None # The result can sometimes be null/None on failed lookups
+    terminated: Optional[TerminatedPostcodeResult] = None
 
 class VenueDistanceModel(BaseModel):
     composite_key: str
