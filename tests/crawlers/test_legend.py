@@ -279,6 +279,7 @@ def test_a_later_run_only_reads_changes(monkeypatch, run):
 def test_a_failed_page_keeps_progress_for_the_next_run(monkeypatch, run):
     monkeypatch.setattr(feed, "PAGE_DELAY_SECONDS", 0)
     monkeypatch.setattr(feed, "_ATTEMPTS", 1)
+    monkeypatch.setattr(feed, "_MAX_CURSOR_SKIPS", 0)
     items = [_slot("a"), _slot("b", hour=11), _slot("c", hour=12), _slot("d", hour=13)]
     for item in items:
         item["modified"] = int(item["id"], 36)
@@ -289,6 +290,7 @@ def test_a_failed_page_keeps_progress_for_the_next_run(monkeypatch, run):
     first_page_url = feed_mock.asked[0]
 
     feed_mock.fail_after = None
+    monkeypatch.setattr(feed, "_MAX_CURSOR_SKIPS", 2)
     rows, _, complete = run(feed_mock)
     # It resumed from the cursor after page one rather than starting over.
     assert feed_mock.asked[0] != first_page_url

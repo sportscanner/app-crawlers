@@ -46,6 +46,11 @@ _ATTEMPTS = 5
 _MAX_PAGES = 1000
 _MAX_CURSOR_SKIPS = 2
 _TIMEOUT = httpx.Timeout(45.0, connect=15.0)
+# Cursor pages are tried once with short patience. Halo's feed has several
+# timestamp cursors that hang or return 500/502 indefinitely while the next
+# timestamp answers in under a second; retrying a dead cursor for minutes just
+# delays the skip and can exceed the job timeout.
+_CURSOR_TIMEOUT = httpx.Timeout(12.0, connect=10.0)
 PAGE_DELAY_SECONDS = 2.0
 _RETRY_DELAY_SECONDS = 15.0
 # A first pass over a large Legend operator is many pages. Reading 12 pages per
@@ -62,15 +67,20 @@ _HEADERS = {
 }
 
 
-async def get_page(client: httpx.AsyncClient, url: str) -> dict:
+async def get_page(
+    client: httpx.AsyncClient,
+    url: str,
+    timeout: Optional[httpx.Timeout] = None,
+    attempts: int = _ATTEMPTS,
+) -> dict:
     """Read one feed page, backing off on Legend's rate-limit responses."""
-    for attempt in range(1, _ATTEMPTS + 1):
+    for attempt in range(1, attempts + 1):
         try:
-            response = await client.get(url, headers=_HEADERS, timeout=_TIMEOUT)
+            response = await client.get(url, headers=_HEADERS, timeout=timeout or _TIMEOUT)
             response.raise_for_status()
             return response.json()
         except (httpx.HTTPError, ValueError) as exc:
-            if attempt == _ATTEMPTS:
+            if attempt == attempts:
                 raise
             delay = min(_RETRY_DELAY_SECONDS * attempt, 60.0)
             logging.warning(
@@ -117,8 +127,14 @@ class _Reader:
                 )
                 if wait > 0:
                     await asyncio.sleep(wait)
+                cursor = "afterTimestamp=" in url
                 try:
-                    page = await get_page(self.client, url)
+                    page = await get_page(
+                        self.client,
+                        url,
+                        timeout=_CURSOR_TIMEOUT if cursor else _TIMEOUT,
+                        attempts=1 if cursor else _ATTEMPTS,
+                    )
                 except (httpx.HTTPError, ValueError) as exc:
                     skipped = _skip_broken_cursor(url)
                     if skipped is None or skip == _MAX_CURSOR_SKIPS:
