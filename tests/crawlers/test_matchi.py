@@ -221,7 +221,7 @@ def test_a_start_time_that_never_answers_does_not_hold_up_the_rest(monkeypatch):
         )
         assert [quoted[key][0] for key in bad + good] == [25.0, None, 40.0, 40.0]
         # Neither is asked again straight away.
-        assert due({key: ["x"] for key in bad + good}, quoted) == []
+        assert due({key: ["x"] for key in bad + good}, quoted, limit=9) == []
 
 
 def test_refusals_in_a_row_end_the_run_and_are_not_remembered(monkeypatch):

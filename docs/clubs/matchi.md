@@ -25,8 +25,9 @@ without a login: `[{"slotId", "currency": "GBP", "price": 70.00, ...}]`, for the
 session rather than an hour. All slot ids must share one start time; mixing start times
 returns an empty 200.
 
-Each crawl asks for at most 40 start times per sport it has no recent price for
-(`matchi/core/prices.py`), one at a time and for no more than a minute. One that gives no
+Matchi replies 429 after 35 to 40 of these a minute (measured 29 December 2026), so each
+crawl asks for at most 30 start times it has no recent price for, 24 of them padel, one
+every two seconds (`matchi/core/prices.py`). One that gives no
 answer is tried again a day later; a 429 or five failures in a row end the run. Prices are kept
 in `court_price` by weekday, start time and length, and checked again after two weeks.
 Slots without one yet are "N/A" and get a "~" estimate, which stays out of the reports.

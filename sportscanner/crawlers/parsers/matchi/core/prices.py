@@ -26,16 +26,19 @@ from sportscanner.storage.postgres.tables import CourtPrice
 PriceKey = Tuple[str, str, int, time]
 
 PRICES_URL = "https://www.matchi.se/book/getSlotPrices"
-# About 8,600 start times in all: every one is priced within three days, then checked
-# again every two weeks, for roughly 7 requests a run.
-QUOTES_PER_RUN = 40
+# Matchi answers 429 after 35 to 40 price requests in a minute, counted across sports,
+# which are crawled at the same time. Stay under that: 24 for padel and 3 each for tennis
+# and pickleball, which have few clubs. About 8,600 padel start times take four days to
+# cover, then roughly 7 requests a run keep them fresh.
+QUOTES_PER_RUN = {"Padel": 24}
+QUOTES_PER_RUN_OTHERS = 3
 _REFRESH_AFTER = timedelta(days=14)
 # Asked again sooner when Matchi gave no usable answer.
 _RETRY_AFTER = timedelta(days=1)
-_SECONDS_BETWEEN_REQUESTS = 0.5
+_SECONDS_BETWEEN_REQUESTS = 2
 # The job is stopped after 12 minutes with nothing written, so never let slow replies
 # get near that. Per sport.
-_SECONDS_PER_RUN = 60
+_SECONDS_PER_RUN = 90
 _GIVE_UP_AFTER_FAILURES = 5
 
 
@@ -77,7 +80,7 @@ def load_prices() -> Dict[PriceKey, Tuple[Optional[float], datetime]]:
 def due(
     wanted: Dict[PriceKey, List[str]],
     saved: Dict[PriceKey, Tuple[Optional[float], datetime]],
-    limit: int = QUOTES_PER_RUN,
+    limit: int,
 ) -> List[PriceKey]:
     """The start times to ask about now. New ones come first, taking turns between
     clubs so that each gets a real price early on; then the longest unchecked."""
