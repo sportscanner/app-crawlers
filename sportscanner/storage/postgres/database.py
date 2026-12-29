@@ -13,6 +13,7 @@ from sqlalchemy.pool import NullPool
 import hashlib
 
 import sportscanner.storage.postgres.tables
+from sportscanner.disabled_venues import DISABLED_VENUES
 from sportscanner.schemas import SportsVenueMappingModel
 from sportscanner.storage.postgres.utils import *
 from sportscanner.storage.postgres.tables import *
@@ -162,11 +163,14 @@ def load_sports_centre_mappings(engine):
     with Session(engine) as session:
         for organisation in sports_centre_lists.root:
             for venue in organisation.venues:
+                composite_key = generate_composite_key(
+                    [organisation.organisation_website, venue.slug]
+                )
+                if composite_key in DISABLED_VENUES:
+                    continue
                 session.add(
                     SportsVenue(
-                        composite_key=generate_composite_key(
-                            [organisation.organisation_website, venue.slug]
-                        ),
+                        composite_key=composite_key,
                         organisation=organisation.organisation,
                         organisation_website=organisation.organisation_website,
                         venue_name=venue.venue_name,

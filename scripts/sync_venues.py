@@ -1,7 +1,8 @@
 """Bring the `sportsvenue` table in line with venues.json.
 
-Adds venues that are missing and updates the sports of venues that are there.
-Never deletes a venue or changes any other column. Prints the changes and stops
+Adds venues that are missing, updates the sports of venues that are there and takes out
+the ones switched off in sportscanner/disabled_venues.py, with their upcoming slots.
+Never deletes any other venue or changes any other column. Prints the changes and stops
 unless `--apply` is given:
 
     python scripts/sync_venues.py            # show what would change
@@ -19,8 +20,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import text
 
+from sportscanner.disabled_venues import DISABLED_VENUES
 from sportscanner.storage.postgres.database import engine
 from sportscanner.storage.postgres.utils import generate_composite_key
+
+# Each has a foreign key to sportsvenue.
+SLOT_TABLES = ("badminton", "squash", "pickleball", "padel", "tennis")
 
 VENUES = Path(__file__).resolve().parents[1] / "sportscanner" / "venues.json"
 
@@ -46,8 +51,15 @@ def wanted_rows() -> dict:
     return rows
 
 
+def active_rows() -> dict:
+    """What the table should hold: venues.json without the switched-off venues."""
+    return {
+        key: row for key, row in wanted_rows().items() if key not in DISABLED_VENUES
+    }
+
+
 def main(apply: bool) -> None:
-    wanted = wanted_rows()
+    wanted = active_rows()
     with engine.begin() as connection:
         current = {
             key: list(sports or [])
@@ -63,17 +75,30 @@ def main(apply: bool) -> None:
             for key, row in wanted.items()
             if key in current and set(row["sports"]) - set(current[key])
         ]
+        off = sorted(set(DISABLED_VENUES) & set(current))
+        for key in off:
+            print(f"off    {DISABLED_VENUES[key]}")
         for row in new:
             print(f"new    {row['slug']}: {', '.join(row['sports'])}")
         for row, added in changed:
             print(f"sport  {row['slug']}: + {', '.join(added)}")
         print(
             f"{len(new)} new venue(s), {len(changed)} with new sports, "
+            f"{len(off)} to switch off, "
             f"{len(current)} in the database, {len(wanted)} in venues.json"
         )
         if not apply:
             print("Nothing written. Use --apply to write.")
             return
+        for table in SLOT_TABLES if off else ():
+            connection.execute(
+                text(f"DELETE FROM public.{table} WHERE composite_key = ANY(:keys)"),
+                {"keys": off},
+            )
+        connection.execute(
+            text("DELETE FROM public.sportsvenue WHERE composite_key = ANY(:keys)"),
+            {"keys": off},
+        )
         for row in new:
             connection.execute(
                 text(

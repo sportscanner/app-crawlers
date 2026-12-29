@@ -373,7 +373,11 @@ order — later steps assume earlier ones are done.
   not safe against a non-empty `sportsvenue` table.
 - Instead, run `python scripts/sync_venues.py` with the production settings. It
   lists the venues and sports missing from `sportsvenue`; `--apply` writes them.
-  It never deletes anything. Run it after the new code is deployed.
+  Run it after the new code is deployed.
+- To switch a venue off without deleting its code, add it to
+  `sportscanner/disabled_venues.py` and run the same script: it removes the venue
+  and its slots from the database, and nothing else. Check that the public can book
+  a venue before adding it: a public timetable does not mean public booking.
 
 ### 6. Verify live, twice
 - **Locally first**: run the real `coroutines()` entry point directly
