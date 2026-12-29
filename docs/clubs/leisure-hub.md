@@ -190,3 +190,8 @@ Imperial College (Ethos), Bluecoat Sports and the University of Manchester halls
 `Price: 999.0` for every activity to anyone who is not signed in. It is a placeholder,
 not a price. `clear_placeholder_prices` in `crawlers/pipeline.py` blanks anything from
 £500 up, for every provider, and the slot gets an estimate from nearby venues ("~").
+
+## Booking links
+
+`{base}/Public/Bookings/?site={site_id}&_dat=YYYY-MM-DD` opens on the right centre and day.
+No parameter is known for the sport or time. CitySport and UEL SportsDock take the same two.

@@ -319,3 +319,18 @@ def test_a_broken_cursor_is_skipped_to_the_next_timestamp(monkeypatch, run):
     assert feed._skip_broken_cursor(
         "https://x/events?afterTimestamp=11&afterId=99"
     ) == "https://x/events?afterTimestamp=12&afterId=0"
+
+
+def test_every_venue_books_on_a_host_that_serves_a_booking_site():
+    # These hosts answer the feed but show a bare logo to a visitor.
+    feed_only = {"aliveleisure", "barrowcouncil", "blackburnwithdarwen", "serco", "sllandinspireall"}
+    links = {
+        slug: source.booking_url(slug, "", datetime(2027, 1, 5, 10))
+        for source in LEGEND_SOURCES
+        for venues in source.activities.values()
+        for slug in venues
+    }
+    assert not {urlsplit(link).netloc.split(".")[0] for link in links.values()} & feed_only
+    assert links["serco-ferry-leisure-centre"] == (
+        "https://oxfordcityleisure.legendonlineservices.co.uk/oxford_rg_home/facility/availabilitysearch"
+    )

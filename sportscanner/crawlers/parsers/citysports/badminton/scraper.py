@@ -56,7 +56,7 @@ class CitySportsBadmintonRequestStrategy(AbstractRequestStrategy):
                     category="Badminton",
                     date=fetch_date,
                     price=None,
-                    booking_url="https://bookings.citysport.org.uk/LhWeb/en/Public/Bookings/",
+                    booking_url=f"https://bookings.citysport.org.uk/LhWeb/en/Public/Bookings/?site=1&_dat={fetch_date.isoformat()}",
                     sportsCentre=sports_venue
                 )
             )

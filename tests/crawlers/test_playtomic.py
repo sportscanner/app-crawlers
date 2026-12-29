@@ -166,3 +166,12 @@ def test_playtomic_sports_are_known_values():
     for venue in _playtomic_venues():
         assert venue["sports"], venue["slug"]
         assert set(venue["sports"]) <= allowed, venue["slug"]
+
+
+def test_the_booking_link_opens_on_the_sport_that_was_searched():
+    from sportscanner.crawlers.parsers.playtomic.core.strategy import _booking_url
+
+    day = date(2027, 1, 5)
+    padel = "https://playtomic.com/clubs/social-sports-wembley?date=2027-01-05"
+    assert _booking_url("wembley-padel", day) == padel
+    assert _booking_url("wembley-padel", day, "Pickleball") == f"{padel}&sport=PICKLEBALL"

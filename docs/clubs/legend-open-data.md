@@ -57,6 +57,16 @@ display name, so the normal organisation and composite-key rules work. Credits l
 in `sportscanner/open_data.py` through `LEGEND_PUBLISHERS`. The consumer and
 research frontends have matching publisher entries in their `lib/open-data.ts`.
 
+## Booking links
+
+A link opens the operator's court search, which asks a signed-out visitor to sign in.
+There is no link to a venue, day or sport. Five of the hosts in the table (`aliveleisure`,
+`barrowcouncil`, `blackburnwithdarwen`, `serco`, `sllandinspireall`) only serve the feed and
+show visitors a bare logo, so `sources.py` maps them to the site each one really books on.
+Serco has one per area, linked from each centre's page on moreleisure.com. Checked
+2026-12-29. A new booking host must also be added to `lib/open-data.ts` in the frontend,
+which picks the data credit by the link's host.
+
 ## Reading and scheduling
 
 - Legend rate-limits bursts with HTTP 403 after several quick pages. Requests are

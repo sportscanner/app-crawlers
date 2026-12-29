@@ -47,6 +47,7 @@ from sportscanner.crawlers.parsers.core.fetch_failures import (
     record_http_status,
 )
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
+from sportscanner.crawlers.parsers.placesleisure.core.open_feed import SOURCE
 from sportscanner.logger import logging
 
 PLACES_LEISURE_ORGANISATION_WEBSITE = "https://www.placesleisure.org"
@@ -379,5 +380,5 @@ class PlacesLeisureSlotFetcher:
             capacity=len(courts),
             composite_key=venue.composite_key,
             last_refreshed=datetime.now(),
-            booking_url=f"{PLACES_LEISURE_ORGANISATION_WEBSITE}/centres/{venue.slug}/",
+            booking_url=SOURCE.booking_url(venue.slug, activity_id, start_local),
         )

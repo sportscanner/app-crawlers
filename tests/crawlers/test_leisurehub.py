@@ -129,7 +129,7 @@ def test_request_strategy_uses_the_registry_tenant():
     assert reqs[0].metadata.provider_site_id == "6"
     assert (
         reqs[0].metadata.booking_url
-        == "https://yourtrustrochdaleolb.co.uk/LhWeb/Public/Bookings/"
+        == "https://yourtrustrochdaleolb.co.uk/LhWeb/Public/Bookings/?site=6&_dat=2026-12-09"
     )
 
     # Fife serves the path prefix lower-cased; keep whatever the tenant serves.

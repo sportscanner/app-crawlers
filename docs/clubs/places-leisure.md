@@ -107,6 +107,11 @@ same sport (confirmed: Tolworth has 4 separate badminton activity IDs,
 Malden has 2). Hardcoding them would risk silently going stale; parsing them
 fresh costs nothing extra since phase 1 already has to run per venue anyway.
 
+## Booking links
+
+Links open the activity's calendar on `placesleisure.gladstonego.cloud` on the right day.
+The centre pages on placesleisure.org always open on swimming, today.
+
 ## No price on the booking site
 
 The centre page, the availability response and the booking link show no pay-as-you-go

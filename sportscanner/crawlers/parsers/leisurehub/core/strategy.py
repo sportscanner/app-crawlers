@@ -121,7 +121,7 @@ class LeisureHubRequestStrategy(AbstractRequestStrategy):
                     category=self.category,
                     date=fetch_date,
                     price=None,
-                    booking_url=f"{base_url}/Public/Bookings/",
+                    booking_url=f"{base_url}/Public/Bookings/?site={site['site_id']}&_dat={fetch_date.isoformat()}",
                     sportsCentre=sports_venue,
                     provider_site_id=str(site["site_id"]),
                 ),
