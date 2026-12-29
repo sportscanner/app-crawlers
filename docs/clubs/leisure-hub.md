@@ -183,3 +183,10 @@ against all 34 venues, no database writes:
    `venues.json` under the tenant's organisation (adding the organisation with
    `organisation_website` set if it is a new operator), and add the new
    `organisation_website` to `LEISURE_HUB_ORGANISATION_WEBSITES`.
+
+## Price 999
+
+Imperial College (Ethos), Bluecoat Sports and the University of Manchester halls send
+`Price: 999.0` for every activity to anyone who is not signed in. It is a placeholder,
+not a price. `clear_placeholder_prices` in `crawlers/pipeline.py` blanks anything from
+£500 up, for every provider, and the slot gets an estimate from nearby venues ("~").

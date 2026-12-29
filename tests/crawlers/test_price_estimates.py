@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from sportscanner.crawlers import price_estimates
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
-from sportscanner.crawlers.pipeline import fill_estimated_prices
+from sportscanner.crawlers.pipeline import fill_estimated_prices, unpriced_venues, clear_placeholder_prices
 from sportscanner.crawlers.price_estimates import Priced, nearest_median
 
 
@@ -48,3 +48,17 @@ def test_a_database_problem_does_not_stop_the_crawl(monkeypatch):
 
     monkeypatch.setattr(price_estimates, "engine", SimpleNamespace(connect=refuse))
     assert price_estimates.nearby_hourly_prices("badminton", ["here"]) == {}
+
+
+def test_a_placeholder_price_is_never_shown_or_used():
+    """Imperial College's booking system sends 999 to anyone not signed in."""
+    slots = fill_estimated_prices(
+        [_slot("ethos", "£999.0"), _slot("bluecoat", "£999.00"), _slot("real", "£12.80"), _slot("dear", "£200.00")],
+        {"ethos": 21.4},
+    )
+    assert [s.price for s in slots] == ["~£21.50", "~£106.40", "£12.80", "£200.00"]
+
+
+def test_placeholder_prices_count_as_unpriced():
+    slots = clear_placeholder_prices([_slot("ethos", "£999.0"), _slot("real", "£12.80")])
+    assert unpriced_venues(slots) == {"ethos"}

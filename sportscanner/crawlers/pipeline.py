@@ -11,6 +11,7 @@ from rich import print
 
 from sportscanner.crawlers.helpers import SportscannerCrawlerBot
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
+from sportscanner.crawlers.price_estimates import nearby_hourly_prices
 
 from sportscanner.crawlers.parsers.better.badminton.scraper import (
     coroutines as BetterLeisureBadmintonScraperCoroutines,
@@ -238,6 +239,30 @@ def _parse_price(value: Optional[str]) -> Optional[float]:
         return None
 
 
+# Imperial College, Bluecoat Sports and Manchester's halls send 999 for every activity
+# to anyone who is not signed in. It means "no price for you", not £999. The dearest
+# real session we have seen is £200.
+PLACEHOLDER_PRICE_FROM = 500
+
+
+def clear_placeholder_prices(
+    slots: List[UnifiedParserSchema],
+) -> List[UnifiedParserSchema]:
+    """Blanks prices no court costs, so they are estimated like any missing price."""
+    cleared = set()
+    for slot in slots:
+        if (_parse_price(slot.price) or 0) >= PLACEHOLDER_PRICE_FROM:
+            slot.price = ""
+            cleared.add(slot.composite_key)
+    if cleared:
+        logging.warning(f"Ignored placeholder prices at venues: {sorted(cleared)}")
+    return slots
+
+
+def unpriced_venues(slots: List[UnifiedParserSchema]) -> set:
+    return {slot.composite_key for slot in slots if _parse_price(slot.price) is None}
+
+
 def _session_price(hourly: float, slot: UnifiedParserSchema) -> float:
     """Price of this slot at an hourly rate, to the nearest 50p."""
     start = slot.starting_time.hour * 60 + slot.starting_time.minute
@@ -254,6 +279,7 @@ def fill_estimated_prices(
     prices for the same venue (composite_key), then venues near it
     (`nearby_hourly`, see price_estimates.py), then the same sport's median, then
     a per-sport default. Estimates are prefixed with "~"."""
+    clear_placeholder_prices(slots)
     known_by_venue: dict = {}
     known_by_sport: dict = {}
     for slot in slots:
@@ -666,7 +692,10 @@ def leisure_hub_scraping_pipeline() -> bool:
         ("pickleball", PickleballMasterTable),
         ("squash", SquashMasterTable),
     ):
-        slots = fill_estimated_prices(slots_by_sport[sport])
+        slots = clear_placeholder_prices(slots_by_sport[sport])
+        slots = fill_estimated_prices(
+            slots, nearby_hourly_prices(sport, unpriced_venues(slots))
+        )
         if not slots:
             logging.warning(f"Leisure Hub {sport}: no slots, table left untouched")
             continue
