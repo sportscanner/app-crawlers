@@ -259,7 +259,7 @@ class DailyPriceSnapshot(SQLModel, table=True):
 
 class CourtPrice(SQLModel, table=True):
     """Quoted public price per activity, weekday and start time, for providers whose
-    availability has no prices (Gladstone Go). NULL when the provider quotes none."""
+    availability has no prices (Gladstone Go, Matchi). NULL when the provider quotes none."""
 
     composite_key: str = Field(primary_key=True)
     activity_id: str = Field(primary_key=True)

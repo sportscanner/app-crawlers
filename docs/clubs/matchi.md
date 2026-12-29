@@ -18,6 +18,25 @@ Matchi's endpoint iterates by date across all venues in one shape, not by
 per-venue URL, so `MatchiPadelCrawler` overrides `ScraperCoroutines` directly and
 `MatchiSlotFetcher.crawl_date()` fans out over facilities itself.
 
+### Prices
+
+`/book/listSlots` has no prices. `GET /book/getSlotPrices?slotId=...&slotId=...` does,
+without a login: `[{"slotId", "currency": "GBP", "price": 70.00, ...}]`, for the whole
+session rather than an hour. All slot ids must share one start time; mixing start times
+returns an empty 200.
+
+Each crawl asks for at most 40 start times it has no recent price for
+(`matchi/core/prices.py`), one at a time, and stops at the first refusal. Prices are kept
+in `court_price` by weekday, start time and length, and checked again after two weeks.
+Slots without one yet are "N/A" and get a "~" estimate, which stays out of the reports.
+
+Until 30 December 2026 every padel slot was written as £55.00, an invented figure that
+reached the market reports as £36.67 an hour. The Padel Yard Wandsworth really costs £70.
+
+Session length comes from `start` and `end` in each booking link. For a visitor that
+address is encoded inside `returnUrl` (`end%3D...`), so decode it first. Until 30 December
+2026 it was not, and every session was stored as 90 minutes.
+
 ### Timestamps: Stockholm local time, not UTC, not London time
 
 `/book/listSlots` timestamps are true Unix milliseconds UTC, but Matchi's backend
@@ -167,8 +186,8 @@ Facilities in the registry that are deliberately not integrated:
 
 `sport=1` is tennis (`sport=5` is padel).
 
-`MatchiSlotFetcher` (`matchi/core/strategy.py`) accepts `sport_id`, `category`,
-`facility_ids`, and `default_price` as constructor parameters, so `MatchiTennisCrawler`
+`MatchiSlotFetcher` (`matchi/core/strategy.py`) accepts `sport_id`, `category`
+and `facility_ids` as constructor parameters, so `MatchiTennisCrawler`
 (`matchi/tennis/scraper.py`) reuses the same fetch and parse machinery with
 `TENNIS_SPORT_ID`, `"Tennis"`, and `TENNIS_SLUG_TO_FACILITY_ID`.
 

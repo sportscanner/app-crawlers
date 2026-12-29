@@ -12,9 +12,7 @@ real Matchi tennis venues) and behaviourally (sport=1/2 both return the normal
 venue probed had online tennis booking enabled to guests at the time of
 research -- one is not enabled for online booking, the other is members-only.
 So this crawler is correctly wired but may return zero real slots until a
-guest-bookable Matchi tennis venue is found. No fabricated price is used
-(default_price="N/A") since no real tennis pricing has been observed live --
-do not copy padel's hardcoded "£55.00", which is a padel-specific guess.
+guest-bookable Matchi tennis venue is found.
 
 Matchi's proxy fallback (get_with_proxy_fallback_on_403, inherited unchanged
 via MatchiSlotFetcher) already respects USE_PROXIES globally -- it is
@@ -59,7 +57,6 @@ class MatchiTennisCrawler(BaseCrawler):
             sport_id=TENNIS_SPORT_ID,
             category="Tennis",
             facility_ids=TENNIS_SLUG_TO_FACILITY_ID,
-            default_price="N/A",
         )
         super().__init__(
             request_strategy=MatchiTennisRequestStrategy(),
@@ -82,19 +79,9 @@ class MatchiTennisCrawler(BaseCrawler):
             settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
         )
         async with httpxAsyncClient() as client:
-            tasks = [
-                self._fetcher.crawl_date(client, d, venue_by_slug, semaphore)
-                for d in dates
-            ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        all_slots: List[UnifiedParserSchema] = []
-        for r in results:
-            if isinstance(r, Exception):
-                logging.error(f"Matchi tennis date task raised an exception: {r}")
-            elif r:
-                all_slots.extend(r)
-        return all_slots
+            return await self._fetcher.crawl(
+                client, dates, venue_by_slug, semaphore
+            )
 
     @override
     def ScraperCoroutines(

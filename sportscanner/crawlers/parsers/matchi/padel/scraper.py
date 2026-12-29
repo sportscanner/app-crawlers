@@ -65,19 +65,9 @@ class MatchiPadelCrawler(BaseCrawler):
             settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
         )
         async with httpxAsyncClient() as client:
-            tasks = [
-                self._fetcher.crawl_date(client, d, venue_by_slug, semaphore)
-                for d in dates
-            ]
-            results = await asyncio.gather(*tasks, return_exceptions=True)
-
-        all_slots: List[UnifiedParserSchema] = []
-        for r in results:
-            if isinstance(r, Exception):
-                logging.error(f"Matchi date task raised an exception: {r}")
-            elif r:
-                all_slots.extend(r)
-        return all_slots
+            return await self._fetcher.crawl(
+                client, dates, venue_by_slug, semaphore
+            )
 
     @override
     def ScraperCoroutines(

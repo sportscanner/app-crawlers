@@ -26,7 +26,8 @@ import html as html_lib
 import json
 import re
 from datetime import date, datetime, timezone
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -45,6 +46,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RequestDetailsWithMetadata,
     UnifiedParserSchema,
 )
+from sportscanner.crawlers.parsers.matchi.core import prices
 from sportscanner.crawlers.parsers.matchi.core.schema import MatchiSlot
 from sportscanner.logger import logging
 
@@ -209,11 +211,12 @@ def _parse_listslots_html(html_content: str, facility_slug: str) -> List[MatchiS
     panel_end_ts: Dict[str, int] = {}
     for panel in soup.select("div.panel.panel-default[id]"):
         panel_id = panel["id"]
-        booking_a = panel.find("a", href=re.compile(r"end=\d+"))
-        if booking_a:
-            end_m = re.search(r"end=(\d+)", booking_a["href"])
+        for link in panel.find_all("a", href=True):
+            # Signed-out links wrap the booking address in returnUrl, so it is encoded.
+            end_m = re.search(r"\bend=(\d+)", unquote(link["href"]))
             if end_m:
                 panel_end_ts[panel_id] = int(end_m.group(1))
+                break
 
     for button in soup.select("button.btn-slot"):
         target = button.get("data-target", "").lstrip("#")
@@ -369,7 +372,7 @@ class MatchiResponseParserStrategy(AbstractResponseParserStrategy):
 class MatchiSlotFetcher:
     """
     Not a BaseCrawler strategy: MatchiPadelCrawler/MatchiTennisCrawler override
-    ScraperCoroutines and call crawl_date() directly (Matchi's endpoint returns
+    ScraperCoroutines and call crawl() directly (Matchi's endpoint returns
     all venues per date, so the crawl iterates dates rather than the per-venue
     URL loop). `sport_id`/`category`/`facility_ids` are threaded through per
     instance so the same fetcher serves both sports.
@@ -380,16 +383,66 @@ class MatchiSlotFetcher:
         sport_id: int = PADEL_SPORT_ID,
         category: str = "Padel",
         facility_ids: Optional[Dict[str, int]] = None,
-        default_price: str = "£55.00",
     ):
         self.sport_id = sport_id
         self.category = category
         self.facility_ids = (
             facility_ids if facility_ids is not None else SLUG_TO_FACILITY_ID
         )
-        self.default_price = default_price
 
-    # -- public API used by MatchiPadelCrawler/MatchiTennisCrawler ------------
+    async def crawl(
+        self,
+        client: httpx.AsyncClient,
+        dates: List[date],
+        venue_by_slug: Dict[str, sportscanner.storage.postgres.tables.SportsVenue],
+        semaphore: asyncio.Semaphore,
+    ) -> List[UnifiedParserSchema]:
+        """Every date at every known venue, with the prices we have."""
+        by_date = await asyncio.gather(
+            *[self.crawl_date(client, d, venue_by_slug, semaphore) for d in dates],
+            return_exceptions=True,
+        )
+        found: List[Tuple[UnifiedParserSchema, MatchiSlot]] = []
+        for result in by_date:
+            if isinstance(result, Exception):
+                logging.error(f"Matchi {self.category} date task raised an exception: {result}")
+            else:
+                found.extend(result)
+        await self._add_prices(client, found)
+        return [record for record, _ in found]
+
+    async def _add_prices(
+        self,
+        client: httpx.AsyncClient,
+        found: List[Tuple[UnifiedParserSchema, MatchiSlot]],
+    ) -> None:
+        if not found:
+            return
+        keys = [
+            prices.price_key(
+                record.composite_key,
+                self.sport_id,
+                record.date,
+                record.starting_time,
+                slot.duration_minutes,
+            )
+            for record, slot in found
+        ]
+        wanted = {key: slot.slot_ids for key, (_, slot) in zip(keys, found)}
+        saved = prices.load_prices()
+        quoted = await prices.quote(client, wanted, prices.due(wanted, saved), _HEADERS)
+        prices.save_prices(quoted)
+        saved.update(quoted)
+        priced = 0
+        for key, (record, _) in zip(keys, found):
+            price = saved.get(key, (None, None))[0]
+            if price is not None:
+                record.price = f"£{price:.2f}"
+                priced += 1
+        logging.info(
+            f"Matchi {self.category}: {priced} of {len(found)} slots have a real price, "
+            f"{len(quoted)} asked for in this run"
+        )
 
     async def crawl_date(
         self,
@@ -397,7 +450,7 @@ class MatchiSlotFetcher:
         fetch_date: date,
         venue_by_slug: Dict[str, sportscanner.storage.postgres.tables.SportsVenue],
         semaphore: asyncio.Semaphore,
-    ) -> List[UnifiedParserSchema]:
+    ) -> List[Tuple[UnifiedParserSchema, MatchiSlot]]:
         """Crawl availability for a single date across all known Matchi venues concurrently."""
         matched = [
             (slug, self.facility_ids[slug])
@@ -446,11 +499,11 @@ class MatchiSlotFetcher:
             for (slug, _), m in zip(matched, indoor_maps)
         }
 
-        results: List[UnifiedParserSchema] = []
+        results: List[Tuple[UnifiedParserSchema, MatchiSlot]] = []
         for ms in matchi_slots:
             record = self._to_unified(ms, venue_by_slug, fetch_date, facility_indoor_maps)
             if record:
-                results.append(record)
+                results.append((record, ms))
 
         logging.success(f"Matchi: {len(results)} records built for {fetch_date}")
         return results
@@ -525,7 +578,7 @@ class MatchiSlotFetcher:
             starting_time=_ms_to_booking_time(ms.start_timestamp_ms),
             ending_time=_ms_to_booking_time(ms.end_timestamp_ms),
             date=search_date,
-            price=self.default_price,
+            price="N/A",  # Real prices are added by `_add_prices`.
             spaces=len(ms.slot_ids),
             composite_key=venue.composite_key,
             last_refreshed=datetime.now(),
