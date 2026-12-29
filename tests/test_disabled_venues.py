@@ -22,3 +22,9 @@ def test_each_one_says_which_venue_it_is():
     listed = sync_venues.wanted_rows()
     for key, why in DISABLED_VENUES.items():
         assert why.startswith(listed[key]["venue_name"]), key
+
+
+def test_no_venue_name_has_leftover_code_in_it():
+    for row in sync_venues.wanted_rows().values():
+        text = f"{row['venue_name']} {row['address']}"
+        assert "\\u" not in text and "&amp;" not in text, text
