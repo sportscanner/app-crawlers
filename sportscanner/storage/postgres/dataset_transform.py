@@ -15,12 +15,13 @@ import sportscanner.storage.postgres.tables
 from sportscanner.api.timestamps import as_london
 from sportscanner.cache import get_or_load_json as cache_get_or_load_json
 from sportscanner.crawlers.pipeline import *
+from sportscanner.members_only import members_only
 from sportscanner.open_data import credit
 
 # Venue display metadata (name/address/organisation) is effectively static: it
 # only changes when a venue is added. Kept well below any crawler cadence so a
 # newly inserted venue appears without a deploy.
-VENUE_LOOKUP_CACHE_KEY = "venue_lookup:v2"
+VENUE_LOOKUP_CACHE_KEY = "venue_lookup:v3"
 VENUE_LOOKUP_TTL_SECONDS = 300
 
 
@@ -49,6 +50,7 @@ def _load_venue_lookup() -> dict:
             "source": credit(row.organisation, row.organisation_website, row.slug),
             "venue_name": row.venue_name,
             "address": row.address,
+            "members_only": members_only(row.composite_key),
         }
         for row in rows
     }
@@ -167,6 +169,8 @@ def sort_and_format_grouped_slots_for_ui(
                 "organization": lookup_data.get("organisation", ""),
                 # Set when the times are an operator's open data: show this credit with them.
                 "source": lookup_data.get("source"),
+                # Who can book, when the public cannot.
+                "members_only": lookup_data.get("members_only"),
                 "date": earliest_slot_in_group.date.strftime("%a, %b %d"),
                 "availability": availabilities,
                 "last_refreshed": last_refreshed.isoformat(),

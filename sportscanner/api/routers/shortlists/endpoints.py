@@ -23,6 +23,7 @@ import sportscanner.storage.postgres.database as db
 from sportscanner.alerts.models import Shortlist, ShortlistVote, now_london
 from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
 from sportscanner.api.routers.games.endpoints import GAMES_ORGANISATIONS
+from sportscanner.members_only import members_only_keys
 from sportscanner.open_data import credit
 
 router = APIRouter()
@@ -130,6 +131,7 @@ def _closest(session: Session, court: dict, listed: list, now: datetime) -> Opti
                      + cos(radians(home.latitude)) * cos(radians(o.latitude))
                        * power(sin(radians(o.longitude - home.longitude) / 2), 2))) AS miles
             FROM public.sportsvenue o WHERE :sport = ANY(o.sports) AND NOT o.organisation = ANY(:games)
+              AND (NOT o.composite_key = ANY(:members_only) OR o.composite_key = home.composite_key)
         ) v
         JOIN public.{sport} s ON s.composite_key = v.composite_key
         WHERE home.composite_key = :key AND v.miles <= :within
@@ -142,6 +144,7 @@ def _closest(session: Session, court: dict, listed: list, now: datetime) -> Opti
         LIMIT 1
     """), {"sport": sport, "key": court["composite_key"], "within": CLOSEST_WITHIN, "date": court["date"],
            "start": court["start"], "now": now, "games": list(GAMES_ORGANISATIONS),
+           "members_only": members_only_keys(),
            "listed": [f"{c['composite_key']}{c['start']}" for c in listed if c["date"] == court["date"]]}).first()
     if row is None:
         return None

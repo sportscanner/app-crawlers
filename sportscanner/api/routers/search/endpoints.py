@@ -49,7 +49,7 @@ DEFAULT_RADIUS_MILES = 10.0
 # same area). The crawl only changes every 15-40 minutes, so a short response
 # cache removes the database work entirely for repeat requests without ever
 # serving meaningfully stale availability.
-SEARCH_CACHE_KEY_PREFIX = "search:v1:"
+SEARCH_CACHE_KEY_PREFIX = "search:v2:"
 
 # Venue -> organisation mapping for "social games" venues. Near-static (it
 # changes only when a venue is added), but it was re-queried on every search.

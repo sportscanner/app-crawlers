@@ -17,6 +17,7 @@ from sportscanner.alerts.models import now_london
 from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
 from sportscanner.api.routers.games.endpoints import GAMES_ORGANISATIONS
 from sportscanner.cache import get_or_load_json
+from sportscanner.members_only import members_only, members_only_keys
 from sportscanner.storage.postgres.tables import SportsVenue
 
 router = APIRouter()
@@ -63,6 +64,7 @@ def _load_venue(composite_key: str) -> Optional[dict]:
             "organisation": venue.organisation, "address": venue.address,
             "postcode": venue.postcode, "latitude": venue.latitude,
             "longitude": venue.longitude, "sports": sports,
+            "members_only": members_only(venue.composite_key),
             "from": now.date().isoformat(),
             "to": (now.date() + timedelta(days=DAYS - 1)).isoformat(),
         }
@@ -72,7 +74,7 @@ def _load_venue(composite_key: str) -> Optional[dict]:
 def venue_summary(composite_key: str = Path(pattern="^[0-9a-f]{8}$")) -> dict:
     """A venue with its open start times for the next 7 days, per sport."""
     venue = get_or_load_json(
-        f"courts_venue:v1:{composite_key}", lambda: _load_venue(composite_key), CACHE_SECONDS
+        f"courts_venue:v2:{composite_key}", lambda: _load_venue(composite_key), CACHE_SECONDS
     )
     if not venue:
         raise HTTPException(404, "Venue not found")
@@ -113,6 +115,7 @@ def _load_area(sport: str, latitude: float, longitude: float, radius: float) -> 
         }).mappings().all()
     return [
         {**row, "miles": round(row["miles"], 1),
+         "members_only": members_only(row["composite_key"]),
          "next_open": row["next_open"].isoformat() if row["next_open"] else None}
         for row in rows
     ]
@@ -126,7 +129,7 @@ def area_summary(
     radius: float = Query(3, gt=0, le=15),
 ) -> list:
     """Venues near a point with how much is open in the next 7 days."""
-    key = f"courts_area:v1:{sport.value}:{latitude:.3f}:{longitude:.3f}:{radius:.1f}"
+    key = f"courts_area:v2:{sport.value}:{latitude:.3f}:{longitude:.3f}:{radius:.1f}"
     return get_or_load_json(
         key, lambda: _load_area(sport.value, latitude, longitude, radius), CACHE_SECONDS
     )
@@ -160,6 +163,7 @@ def _load_week(
                            * power(sin(radians(longitude - :lon) / 2), 2))) AS miles
                 FROM public.sportsvenue
                 WHERE :sport = ANY(sports) AND NOT organisation = ANY(:games)
+                  AND (NOT composite_key = ANY(:members_only) OR composite_key = ANY(:favourites))
             ), wanted AS (
                 SELECT * FROM jsonb_to_recordset(CAST(:windows AS jsonb)) AS w(day int, "start" time, "end" time)
             ), slots AS (
@@ -196,7 +200,7 @@ def _load_week(
             "sport": sport, "lat": latitude, "lon": longitude, "radius": radius, "now": now,
             "days": DAYS - 1, "games": list(GAMES_ORGANISATIONS), "windows": json.dumps(windows),
             "venues": VENUES_PER_DAY, "favourites": favourites, "favourite_venues": FAVOURITES_PER_DAY,
-            "after_work": AFTER_WORK,
+            "after_work": AFTER_WORK, "members_only": members_only_keys(),
         }).mappings().all()
     by_day = {}
     for row in rows:
@@ -247,7 +251,7 @@ def week_summary(
     their days, how many times are open, and the venues to look at first:
     favourites, then the nearest."""
     first = sorted(set((favourites or "").split(",")) - {""})
-    key = f"courts_week:v3:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}:{','.join(first)}"
+    key = f"courts_week:v4:{sport.value}:{latitude:.2f}:{longitude:.2f}:{radius:.1f}:{times}:{','.join(first)}"
     return get_or_load_json(
         key,
         lambda: _load_week(sport.value, round(latitude, 2), round(longitude, 2), radius, times, first),

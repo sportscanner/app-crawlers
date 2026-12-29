@@ -377,7 +377,8 @@ order — later steps assume earlier ones are done.
 - To switch a venue off without deleting its code, add it to
   `sportscanner/disabled_venues.py` and run the same script: it removes the venue
   and its slots from the database, and nothing else. Check that the public can book
-  a venue before adding it: a public timetable does not mean public booking.
+  a venue before adding it: a public timetable does not mean public booking. If only
+  members can, list it in `sportscanner/members_only.py`, which labels it on the site.
 
 ### 6. Verify live, twice
 - **Locally first**: run the real `coroutines()` entry point directly

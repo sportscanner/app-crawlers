@@ -14,6 +14,8 @@ class SportVenueOutputModel(BaseModel):
     longitude: Optional[float] = None
     # Sells places in group sessions, not courts, so it has no public venue page.
     games_only: bool = False
+    # Who can book, when the public cannot. Label the venue "Members only".
+    members_only: Optional[str] = None
 
 
 class SportscannerSupportedSports(Enum):

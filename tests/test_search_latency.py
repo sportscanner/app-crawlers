@@ -156,6 +156,7 @@ def test_response_contract(api):
         "price",
         "organization",
         "source",
+        "members_only",
         "date",
         "availability",
         "last_refreshed",

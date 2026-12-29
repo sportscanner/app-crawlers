@@ -20,6 +20,7 @@ from sportscanner.alerts.models import (
     ensure_tables, now_london,
 )
 from sportscanner.logger import logging
+from sportscanner.members_only import members_only_keys
 from sportscanner.variables import settings
 
 SPORTS = ("badminton", "squash", "pickleball", "padel", "tennis")
@@ -49,6 +50,7 @@ _OPEN_COURTS = """
     JOIN public.sportsvenue v
       ON (a.venue_keys IS NOT NULL AND v.composite_key = ANY(a.venue_keys))
       OR (a.venue_keys IS NULL
+          AND NOT v.composite_key = ANY(:members_only)
           AND abs(v.latitude - a.latitude) < a.radius_miles / 69.0
           AND abs(v.longitude - a.longitude)
               < a.radius_miles / (69.0 * cos(radians(a.latitude))))
@@ -92,7 +94,8 @@ def _open_courts(session: Session, sport: str, alert_ids: List[str], now: dateti
     assert sport in SPORTS
     rows = session.execute(
         text(_OPEN_COURTS.format(sport=sport)),
-        {"alert_ids": alert_ids, "now": now, "earliest": now + MIN_NOTICE},
+        {"alert_ids": alert_ids, "now": now, "earliest": now + MIN_NOTICE,
+         "members_only": members_only_keys()},
     ).all()
     by_alert = defaultdict(list)
     for row in rows:
