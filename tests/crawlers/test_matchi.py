@@ -128,7 +128,7 @@ def test_slot_without_a_quote_is_left_unpriced(monkeypatch):
     for reply in (httpx.Response(403), httpx.Response(200, text="")):
         record, written, _ = _priced(MatchiSlotFetcher(), monkeypatch, lambda request: reply)
         assert record.price == "N/A"
-        assert written == {}
+        assert [price for price, _ in written.values()] == [None]
 
 
 def test_recent_price_is_reused_and_an_old_one_is_checked_again(monkeypatch):
@@ -184,3 +184,81 @@ def test_session_length_is_read_from_a_signed_out_booking_link():
       </div>"""
     [slot] = _parse_listslots_html(page, "g4pthepadelyard")
     assert slot.duration_minutes == 60
+
+
+def _quote(monkeypatch, keys, handler, saved=None):
+    prices, _ = _book(monkeypatch, {})
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            wanted = {key: [f"{key[0]}-{key[3].hour}"] for key in keys}
+            return await prices.quote(client, wanted, keys, {}, saved or {})
+
+    return asyncio.run(go())
+
+
+def _keys(club, hours):
+    from sportscanner.crawlers.parsers.matchi.core.prices import price_key
+
+    return [price_key(club, 5, date(2026, 9, 15), time(hour), 60) for hour in hours]
+
+
+def _good(request):
+    return httpx.Response(200, json=[{"slotId": "a", "currency": "GBP", "price": 40.0}])
+
+
+def test_a_start_time_that_never_answers_does_not_hold_up_the_rest(monkeypatch):
+    from sportscanner.crawlers.parsers.matchi.core.prices import due
+
+    bad, good = _keys("bad", [8, 9]), _keys("good", [8, 9])
+    for reply in (httpx.Response(403), httpx.Response(200, text="")):
+        saved = {bad[0]: (25.0, datetime.now() - timedelta(days=20))}
+        quoted = _quote(
+            monkeypatch,
+            bad + good,
+            lambda request: reply if "bad" in str(request.url) else _good(request),
+            saved,
+        )
+        assert [quoted[key][0] for key in bad + good] == [25.0, None, 40.0, 40.0]
+        # Neither is asked again straight away.
+        assert due({key: ["x"] for key in bad + good}, quoted) == []
+
+
+def test_refusals_in_a_row_end_the_run_and_are_not_remembered(monkeypatch):
+    calls = []
+
+    def refuse(request):
+        calls.append(1)
+        return httpx.Response(403)
+
+    assert _quote(monkeypatch, _keys("a", range(7, 20)), refuse) == {}
+    assert len(calls) == 5
+    calls.clear()
+    assert _quote(monkeypatch, _keys("a", range(7, 20)), lambda r: (calls.append(1), httpx.Response(429))[1]) == {}
+    assert len(calls) == 1
+
+
+def test_slow_replies_cannot_use_up_the_job(monkeypatch):
+    from sportscanner.crawlers.parsers.matchi.core import prices
+
+    monkeypatch.setattr(prices, "_SECONDS_PER_RUN", 0.2)
+
+    async def slow(request):
+        await asyncio.sleep(0.15)
+        return _good(request)
+
+    assert 1 <= len(_quote(monkeypatch, _keys("a", range(7, 20)), slow)) <= 2
+
+
+def test_crawl_goes_on_without_saved_prices(monkeypatch):
+    from sportscanner.crawlers.parsers.matchi.core import prices
+
+    class Down:
+        def connect(self):
+            raise RuntimeError("no connection")
+
+        begin = connect
+
+    monkeypatch.setattr(prices, "engine", Down())
+    assert prices.load_prices() == {}
+    prices.save_prices({_keys("a", [8])[0]: (40.0, datetime.now())})

@@ -9,6 +9,7 @@ Anything not priced yet is left as "N/A", which the pipeline turns into an estim
 """
 
 import asyncio
+import time as clock
 from collections import Counter
 from datetime import date, datetime, time, timedelta
 from typing import Dict, List, Optional, Tuple
@@ -29,7 +30,13 @@ PRICES_URL = "https://www.matchi.se/book/getSlotPrices"
 # again every two weeks, for roughly 7 requests a run.
 QUOTES_PER_RUN = 40
 _REFRESH_AFTER = timedelta(days=14)
+# Asked again sooner when Matchi gave no usable answer.
+_RETRY_AFTER = timedelta(days=1)
 _SECONDS_BETWEEN_REQUESTS = 0.5
+# The job is stopped after 12 minutes with nothing written, so never let slow replies
+# get near that. Per sport.
+_SECONDS_PER_RUN = 60
+_GIVE_UP_AFTER_FAILURES = 5
 
 
 def price_key(
@@ -72,21 +79,21 @@ def due(
     saved: Dict[PriceKey, Tuple[Optional[float], datetime]],
     limit: int = QUOTES_PER_RUN,
 ) -> List[PriceKey]:
-    """The start times to ask about now: never priced first, then the oldest, taking
-    turns between clubs so that each gets a real price early on."""
+    """The start times to ask about now. New ones come first, taking turns between
+    clubs so that each gets a real price early on; then the longest unchecked."""
     cutoff = datetime.now() - _REFRESH_AFTER
-    stale = sorted(
-        (key for key in wanted if key not in saved or saved[key][1] < cutoff),
-        key=lambda key: saved[key][1] if key in saved else datetime.min,
+    seen: Counter = Counter(key[0] for key in saved)
+    new = []
+    for key in wanted:
+        if key not in saved:
+            new.append((seen[key[0]], key))
+            seen[key[0]] += 1
+    new.sort(key=lambda item: item[0])
+    old = sorted(
+        (key for key in wanted if key in saved and saved[key][1] < cutoff),
+        key=lambda key: saved[key][1],
     )
-    priced = Counter(key[0] for key in saved)
-    turn: Counter = Counter()
-    ranked = []
-    for key in stale:
-        ranked.append((key in saved, priced[key[0]] + turn[key[0]], key))
-        turn[key[0]] += 1
-    ranked.sort(key=lambda item: item[:2])
-    return [key for _, _, key in ranked[:limit]]
+    return ([key for _, key in new] + old)[:limit]
 
 
 async def quote(
@@ -94,24 +101,53 @@ async def quote(
     wanted: Dict[PriceKey, List[str]],
     keys: List[PriceKey],
     headers: Dict[str, str],
+    saved: Dict[PriceKey, Tuple[Optional[float], datetime]],
 ) -> Dict[PriceKey, Tuple[Optional[float], datetime]]:
-    """Asks one at a time and stops at the first refusal, until the next crawl."""
+    """Asks one at a time. Every start time asked about is recorded, answered or not,
+    so one that never answers cannot hold up the rest: it keeps its old price and is
+    tried again in a day. Stops when Matchi says to slow down or keeps refusing."""
     quoted: Dict[PriceKey, Tuple[Optional[float], datetime]] = {}
+    deadline = clock.monotonic() + _SECONDS_PER_RUN
+    failures = 0
     for key in keys:
+        left = deadline - clock.monotonic()
+        if left <= 0:
+            logging.warning(f"Matchi prices: out of time after {len(quoted)} of {len(keys)}")
+            break
+        unanswered = (
+            saved.get(key, (None, None))[0],
+            datetime.now() - _REFRESH_AFTER + _RETRY_AFTER,
+        )
         try:
-            response = await client.get(
-                PRICES_URL,
-                params=[("slotId", slot_id) for slot_id in wanted[key]],
-                headers=headers,
-                timeout=20,
+            response = await asyncio.wait_for(
+                client.get(
+                    PRICES_URL,
+                    params=[("slotId", slot_id) for slot_id in wanted[key]],
+                    headers=headers,
+                    timeout=20,
+                ),
+                timeout=left,
             )
+            if response.status_code == 429:
+                logging.warning(f"Matchi prices: told to slow down after {len(quoted)}")
+                break
             response.raise_for_status()
             # An empty reply means a slot was taken since the list was read.
-            if response.text.strip():
-                quoted[key] = (usual_price(response.json()), datetime.now())
+            quoted[key] = (
+                (usual_price(response.json()), datetime.now())
+                if response.text.strip()
+                else unanswered
+            )
+            failures = 0
         except Exception as exc:
-            logging.warning(f"Matchi prices: stopped after {len(quoted)} of {len(keys)}: {exc!r}")
-            break
+            failures += 1
+            logging.warning(f"Matchi prices: {key[0]} {key[3]}: {exc!r}")
+            if failures >= _GIVE_UP_AFTER_FAILURES:
+                # Matchi is refusing us, not these start times: leave them for the next run.
+                for failed in list(quoted)[-(failures - 1):]:
+                    del quoted[failed]
+                break
+            quoted[key] = unanswered
         await asyncio.sleep(_SECONDS_BETWEEN_REQUESTS)
     return quoted
 

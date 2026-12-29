@@ -429,9 +429,11 @@ class MatchiSlotFetcher:
             for record, slot in found
         ]
         wanted = {key: slot.slot_ids for key, (_, slot) in zip(keys, found)}
-        saved = prices.load_prices()
-        quoted = await prices.quote(client, wanted, prices.due(wanted, saved), _HEADERS)
-        prices.save_prices(quoted)
+        saved = await asyncio.to_thread(prices.load_prices)
+        quoted = await prices.quote(
+            client, wanted, prices.due(wanted, saved), _HEADERS, saved
+        )
+        await asyncio.to_thread(prices.save_prices, quoted)
         saved.update(quoted)
         priced = 0
         for key, (record, _) in zip(keys, found):
