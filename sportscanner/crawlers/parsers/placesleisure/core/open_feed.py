@@ -17,7 +17,7 @@ from typing import Dict, Iterable, List, Mapping, Sequence, Tuple
 from zoneinfo import ZoneInfo
 
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
-from sportscanner.crawlers.parsers.leisurecloud.sources import Source
+from sportscanner.crawlers.parsers.leisurecloud.sources import Source, _calendar
 from sportscanner.crawlers.parsers.placesleisure.core.venues import SLUG_TO_SITE_ID
 from sportscanner.storage.postgres.tables import SportsVenue
 
@@ -191,18 +191,13 @@ def is_counted(sport: str, slug: str) -> bool:
     return sport in ("badminton", "pickleball", "squash") and slug in SLUG_TO_SITE_ID
 
 
-def _centre_page(slug: str, _activity: str, _start: datetime) -> str:
-    page = "the-triangle" if slug == TRIANGLE else slug
-    return f"https://www.placesleisure.org/centres/{page}/"
-
-
 SOURCE = Source(
     name="Places Leisure",
     organisation_website="https://www.placesleisure.org",
     dataset="PlacesLeisure",
     activities=ACTIVITIES,
     other_websites=("https://www.gladstonego.cloud",),
-    booking_url=_centre_page,
+    booking_url=_calendar("placesleisure"),
     min_venues=40,
 )
 

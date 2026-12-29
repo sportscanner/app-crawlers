@@ -199,3 +199,8 @@ Remaining `_BOOKING_SLUG_OVERRIDES` in `strategy.py` for API slugs that differ f
 - `wembley-padel`: `social-sports-wembley`
 
 The duplicate API/website slug pairs (Battersea, Padel People Wimbledon, Padel Social Club Earl's Court and The O2, Powerleague Mill Hill and Shoreditch, Rocks Lane Dyrham Park, Rocks Lane Barnes, Rocks Lane Chiswick, Tour Padel Avery Hill, Padel District Waltham Abbey, PADEL PADEL Eltham) now use only the canonical public slug, so they need no override.
+
+## Booking links
+
+A club page opens on padel. Add `&sport=PICKLEBALL` or `&sport=TENNIS` for the others;
+lower case is ignored.

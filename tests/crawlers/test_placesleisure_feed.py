@@ -68,11 +68,14 @@ def test_every_activity_belongs_to_a_venue_that_offers_the_sport():
         assert all(sport in sports[slug] for slug in venues)
 
 
-def test_the_triangle_is_listed_under_gladstone_but_books_on_its_own_page():
+def test_a_time_opens_its_own_activity_and_day_on_the_booking_site():
     venue = SimpleNamespace(slug=open_feed.TRIANGLE, composite_key="key", sports=["tennis"])
     slot = _slot() | {"activity": open_feed.ACTIVITIES["tennis"][venue.slug][0]}
     row = open_feed.build_rows([venue], [slot], TODAY, {})["tennis"][0]
-    assert row.booking_url == "https://www.placesleisure.org/centres/the-triangle/"
+    assert row.booking_url == (
+        f"https://placesleisure.gladstonego.cloud/book/calendar/{slot['activity']}"
+        f"?activityDate={row.date}T00:00:00.000Z"
+    )
     assert (row.spaces, row.indoor) == (1, False)
 
 
