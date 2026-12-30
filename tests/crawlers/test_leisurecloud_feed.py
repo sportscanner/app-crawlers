@@ -1,6 +1,6 @@
 import asyncio
 import json
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
@@ -8,6 +8,7 @@ import httpx
 import pytest
 
 from sportscanner.crawlers import pipeline
+from sportscanner.crawlers.parsers.gladstonego.core.prices import _quoted_venue
 from sportscanner.crawlers.parsers.leisurecloud import feed as open_feed
 from sportscanner.crawlers.parsers.leisurecloud.everyone_active import BADMINTON
 from sportscanner.crawlers.parsers.leisurecloud.sources import (
@@ -283,3 +284,30 @@ def test_conwy_tennis_courts_are_added_up():
     slots = [("TIHTN01", 10, 1, 13.15), ("TIHTN20", 10, 1, 13.15), ("TIHTN01", 11, 0, 13.15), ("TIHTN20", 11, 1, 13.15)]
     rows, _ = _council_rows(CONWY, "conwy-colwynbay", ["tennis"], *slots)
     assert [r.spaces for r in rows["tennis"]] == [2, 1]
+
+
+def test_a_quote_replaces_the_feeds_price_for_its_own_day_only():
+    slots = [
+        open_feed.compact_slot(_item("a", 1, hour=10)["data"]),
+        open_feed.compact_slot(_item("b", 1, hour=11)["data"]),
+        open_feed.compact_slot(_item("c", 1, hour=12, free=0, price=0)["data"]),
+    ]
+    start = datetime.fromisoformat(slots[0]["start"]).astimezone(open_feed._LONDON).time()
+    full = datetime.fromisoformat(slots[2]["start"]).astimezone(open_feed._LONDON).time()
+    quotes = {
+        ("key", ACTIVITY, DAY, start): 13.0,
+        ("key", ACTIVITY, DAY + timedelta(days=1), time(11)): 99.0,
+        ("key", ACTIVITY, DAY, full): 13.0,
+    }
+    rows = open_feed.build_rows(EVERYONE_ACTIVE, [_venue()], slots, [DAY], quotes=quotes)
+    assert [r.price for r in rows["badminton"]] == ["£13.00", "£12.50"]
+
+
+def test_feed_venues_are_quoted_only_where_the_booking_site_answers():
+    angel = _quoted_venue("tma-angel", GLADSTONE_WEBSITE)
+    assert angel["host"] == "tma.gladstonego.cloud"
+    assert angel["activity_ids"]["pickleball"] == ("ALACT00011",)
+    assert _quoted_venue("JOSC", TOWER_HAMLETS.organisation_website)["host"].startswith("towerhamlets")
+    assert _quoted_venue("JOSC", "https://example.com") is None
+    # Read by the Gladstone Go crawler, so it keeps its site id.
+    assert _quoted_venue("oneleisure-sivi", GLADSTONE_WEBSITE)["site_id"]

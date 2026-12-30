@@ -47,6 +47,14 @@ skipped and the log says so.
 Plymouth probably needs the rule too, but has no single court to prove it with, so it uses the
 count and some open times may show as full.
 
+## Prices that are about to change
+
+Gladstone's feeds give today's price for every day, so in December they showed December's
+price on January times. TM Active, One Leisure and Tower Hamlets let the crawl server ask
+their booking site, so the nightly quotes (`gladstone_price`, see
+[Gladstone Go](gladstone-go.md)) replace the feed's price there: `quotes_host` on the source.
+The other operators refuse the server and keep the feed's price.
+
 ## Adding an operator
 
 1. Check it is on `https://opendata.leisurecloud.live` and that the licence is CC BY 4.0.

@@ -19,13 +19,14 @@ import json
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
+from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 from zoneinfo import ZoneInfo
 
 import httpx
 
 from sportscanner.crawlers.parsers.bookteq.feed import get_page
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
+from sportscanner.crawlers.parsers.gladstonego.core.prices import PriceKey, load_prices
 from sportscanner.crawlers.parsers.leisurecloud.sources import Source
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
@@ -192,6 +193,7 @@ def build_rows(
     slots: Iterable[dict],
     dates: Sequence[date],
     trust_prices: bool = True,
+    quotes: Optional[Mapping[PriceKey, float]] = None,
 ) -> Dict[str, List[UnifiedParserSchema]]:
     """One row per centre, sport and time that is on sale to the public.
 
@@ -203,6 +205,9 @@ def build_rows(
     Southwark gives its badminton halls a count of 1 at most, and 0 when some of the
     courts are taken. It does give a price only while a court is free, so there a price
     counts as one free court. The real number is not known: `capacity` 1 says so.
+
+    `quotes` are the booking site's own prices. They replace a price from the feed, but
+    never add one: a time without a price in the feed is full.
     """
     owners: Dict[str, List[Tuple[SportsVenue, str]]] = defaultdict(list)
     for venue in venues:
@@ -242,13 +247,17 @@ def build_rows(
         for venue, sport in owners.get(activity, ()):
             if sport in source.unpriced_day_unknown and (activity, start.date()) not in on_sale:
                 continue
+            price = slot["price"]
+            if price:
+                key = (venue.composite_key, activity, start.date(), start.time())
+                price = (quotes or {}).get(key, price)
             rows[sport].append(
                 UnifiedParserSchema(
                     category=sport.capitalize(),
                     starting_time=start.time(),
                     ending_time=end.time(),
                     date=start.date(),
-                    price=f"£{slot['price']:.2f}" if slot["price"] else "",
+                    price=f"£{price:.2f}" if price else "",
                     spaces=free,
                     capacity=1 if activity in source.count_unreliable else None,
                     composite_key=venue.composite_key,
@@ -324,7 +333,8 @@ async def crawl(
     works the way we read it."""
     slots, how = await read_slots(source, state_dir)
     sound = price_rule_holds(source, slots)
-    rows = build_rows(source, venues, slots, dates, trust_prices=sound)
+    quotes = await asyncio.to_thread(load_prices) if source.quotes_host else None
+    rows = build_rows(source, venues, slots, dates, trust_prices=sound, quotes=quotes)
     logging.info(
         f"{source.name}: {how} :: "
         + ", ".join(f"{sport}={len(rows[sport])}" for sport in source.activities)
