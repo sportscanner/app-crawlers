@@ -13,6 +13,7 @@ from sportscanner.api.routers.venues.utils import get_venues_near_postcode, get_
 from sportscanner.api.responses import json_response
 from sportscanner.cache import get_or_load_json
 from sportscanner.members_only import members_only
+from sportscanner.opening_soon import opening_soon
 from sportscanner.storage.postgres.tables import SportsVenue
 from sportscanner.variables import *
 from sportscanner.api.routers.core.schemas import *
@@ -24,7 +25,7 @@ router = APIRouter()
 # re-read the whole table and rebuild one Pydantic model per venue on every
 # request (771 rows, about 1.5s cold). Cache the serialised list, and let
 # browsers and the CDN hold it briefly too.
-VENUES_LIST_CACHE_KEY = "venues_list:v3"
+VENUES_LIST_CACHE_KEY = "venues_list:v4"
 VENUES_LIST_TTL_SECONDS = 300
 _VENUES_CACHE_HEADER = "public, max-age=300, stale-while-revalidate=600"
 
@@ -40,6 +41,7 @@ def _venue_payload(venue: SportsVenue) -> dict:
         "longitude": venue.longitude,
         "games_only": venue.organisation in GAMES_ORGANISATIONS,
         "members_only": members_only(venue.composite_key),
+        "opening_soon": opening_soon(venue.composite_key),
     }
 
 
@@ -112,6 +114,7 @@ def get_venue_info(
             longitude=venue.longitude,
             games_only=venue.organisation in GAMES_ORGANISATIONS,
             members_only=members_only(venue.composite_key),
+            opening_soon=opening_soon(venue.composite_key),
         ) for venue in sports_venues
     ]
     return output

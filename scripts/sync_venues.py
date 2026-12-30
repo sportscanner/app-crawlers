@@ -1,6 +1,6 @@
 """Bring the `sportsvenue` table in line with venues.json.
 
-Adds venues that are missing, updates the sports and place of venues that are there and
+Adds venues that are missing, updates the name, sports and place of venues that are there and
 takes out the ones switched off in sportscanner/disabled_venues.py, with their upcoming slots.
 Never deletes any other venue or changes any other column. Prints the changes and stops
 unless `--apply` is given:
@@ -79,7 +79,7 @@ def main(apply: bool) -> None:
             row["composite_key"]: dict(row)
             for row in connection.execute(
                 text(
-                    "SELECT composite_key, postcode, address, latitude, longitude "
+                    "SELECT composite_key, venue_name, postcode, address, latitude, longitude "
                     "FROM public.sportsvenue"
                 )
             ).mappings()
@@ -88,6 +88,11 @@ def main(apply: bool) -> None:
             row
             for key, row in wanted.items()
             if key in places and has_moved(places[key], row)
+        ]
+        renamed = [
+            row
+            for key, row in wanted.items()
+            if key in places and places[key]["venue_name"] != row["venue_name"]
         ]
         new = [row for key, row in wanted.items() if key not in current]
         # Sports are only ever added, so a sport switched off by hand in the
@@ -110,8 +115,12 @@ def main(apply: bool) -> None:
                 f"moved  {row['slug']}: {old['postcode']} {old['latitude']},{old['longitude']}"
                 f" -> {row['postcode']} {row['latitude']},{row['longitude']}"
             )
+        for row in renamed:
+            old_name = places[row["composite_key"]]["venue_name"]
+            print(f"name   {row['slug']}: {old_name!r} -> {row['venue_name']!r}")
         print(
             f"{len(new)} new venue(s), {len(changed)} with new sports, {len(moved)} moved, "
+            f"{len(renamed)} renamed, "
             f"{len(off)} to switch off, "
             f"{len(current)} in the database, {len(wanted)} in venues.json"
         )
@@ -153,6 +162,14 @@ def main(apply: bool) -> None:
                     "UPDATE public.sportsvenue SET postcode = :postcode, "
                     "address = :address, latitude = :latitude, longitude = :longitude, "
                     "srid = ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326) "
+                    "WHERE composite_key = :composite_key"
+                ),
+                row,
+            )
+        for row in renamed:
+            connection.execute(
+                text(
+                    "UPDATE public.sportsvenue SET venue_name = :venue_name "
                     "WHERE composite_key = :composite_key"
                 ),
                 row,

@@ -44,11 +44,12 @@ LONDON_TZ = ZoneInfo("Europe/London")
 # "Social Play - Highgate - Outdoors" or "Drils - Highgate - Indoors - Red Ball".
 # Match longest-first so "Highgate - Outdoors" wins over plain "Highgate", and
 # "North Finchley"/"East Finchley"/"Christ's College Finchley" win over "Finchley".
+# Two spellings of one school share a slug, so a school is one venue.
 # Keys are matched case-insensitively against the whitespace-normalised title.
 VENUE_KEY_TO_SLUG: List[Tuple[str, str]] = [
     ("highgate - indoors - red ball", "highgate-indoors-red-ball"),
-    ("east finchley - bishop douglass", "east-finchley-bishop-douglass"),
-    ("christ's college finchley", "christs-college-finchley"),
+    ("east finchley - bishop douglass", "east-finchley"),
+    ("christ's college finchley", "finchley"),
     ("highgate - outdoors", "highgate-outdoors"),
     ("finchley outdoors", "finchley-outdoors"),
     ("westway tennis centre", "westway-tennis-centre"),

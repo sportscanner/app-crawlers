@@ -1267,7 +1267,7 @@
         ]
       },
       {
-        "venue_name": "Hough End",
+        "venue_name": "Hough End Leisure Centre",
         "slug": "hough-end-leisure-centre",
         "location": {
           "postcode": "M20 1HD",
@@ -1308,7 +1308,7 @@
         ]
       },
       {
-        "venue_name": "Kendal Leisure centre",
+        "venue_name": "Kendal Leisure Centre",
         "slug": "kendal-leisure-centre",
         "location": {
           "postcode": "LA9 7HX",
@@ -2140,7 +2140,7 @@
         ]
       },
       {
-        "venue_name": "St Augustine\u2019s Sports Centre",
+        "venue_name": "St Augustine's Sports Centre",
         "slug": "st-augustines-sports-centre",
         "location": {
           "postcode": "NW6 5AW",
@@ -2421,7 +2421,7 @@
         ]
       },
       {
-        "venue_name": "Watford Leisure Centre \u2013 Central",
+        "venue_name": "Watford Leisure Centre - Central",
         "slug": "watford-leisure-centre-central",
         "location": {
           "postcode": "WD17 3HA",
@@ -2435,7 +2435,7 @@
         ]
       },
       {
-        "venue_name": "Watford Leisure Centre \u2013 Woodside",
+        "venue_name": "Watford Leisure Centre - Woodside",
         "slug": "watford-leisure-centre-woodside",
         "location": {
           "postcode": "WD25 7HH",
@@ -3299,7 +3299,7 @@
         ]
       },
       {
-        "venue_name": "Meadowside Leisure Centre \u2013 Whiteley",
+        "venue_name": "Meadowside Leisure Centre - Whiteley",
         "slug": "meadowside-leisure-centre-whiteley",
         "location": {
           "postcode": "PO15 7LJ",
@@ -4297,7 +4297,7 @@
     "organisation_website": "https://www.southcroydonsportsclub.com/",
     "venues": [
       {
-        "venue_name": "South Croydon Sports Club  ",
+        "venue_name": "South Croydon Sports Club",
         "slug": "southcroydonsportsclub",
         "location": {
           "postcode": "CR2 7ES",
@@ -4467,7 +4467,7 @@
         ]
       },
       {
-        "venue_name": "Crystal Palace National Sports Centre",
+        "venue_name": "Game4Padel Crystal Palace",
         "slug": "game4padelcrystalpalace",
         "location": {
           "postcode": "SE19 2BB",
@@ -4563,7 +4563,7 @@
       {
         "organisation": "Matchi",
         "organisation_website": "https://www.matchi.se",
-        "venue_name": "Game4Padel | Bloom Heathrow London",
+        "venue_name": "Game4Padel Bloom Heathrow London",
         "slug": "game4padelheathrow",
         "location": {
           "postcode": "TW14 8HA",
@@ -4578,7 +4578,7 @@
       {
         "organisation": "Matchi",
         "organisation_website": "https://www.matchi.se",
-        "venue_name": "Game4Padel | Broxbourne Sports Club",
+        "venue_name": "Game4Padel Broxbourne Sports Club",
         "slug": "game4padelbroxbourne",
         "location": {
           "postcode": "EN10 7BA",
@@ -4593,7 +4593,7 @@
       {
         "organisation": "Matchi",
         "organisation_website": "https://www.matchi.se",
-        "venue_name": "Game4Padel | Gosling",
+        "venue_name": "Game4Padel Gosling",
         "slug": "game4padelgosling",
         "location": {
           "postcode": "AL8 6XE",
@@ -4608,7 +4608,7 @@
       {
         "organisation": "Matchi",
         "organisation_website": "https://www.matchi.se",
-        "venue_name": "Game4Padel | Chesham 1879",
+        "venue_name": "Game4Padel Chesham 1879",
         "slug": "game4padelchesham",
         "location": {
           "postcode": "HP5 2JU",
@@ -4728,7 +4728,7 @@
         ]
       },
       {
-        "venue_name": "Bluecoat Sports",
+        "venue_name": "Bluecoat Sports Padel",
         "slug": "bluecoatsports",
         "location": {
           "postcode": "RH13 0YB",
@@ -4780,7 +4780,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Barnton Park",
+        "venue_name": "Game4Padel Barnton Park",
         "slug": "game4padelbarntonpark",
         "location": {
           "postcode": "EH4 6JF",
@@ -4793,7 +4793,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Cottingham LTC",
+        "venue_name": "Game4Padel Cottingham LTC",
         "slug": "g4pcottinghamltc",
         "location": {
           "postcode": "HU16 4PX",
@@ -4806,7 +4806,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Draycott Sports Centre",
+        "venue_name": "Game4Padel Draycott Sports Centre",
         "slug": "game4padeldraycott",
         "location": {
           "postcode": "ST11 9AF",
@@ -4819,7 +4819,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Edinburgh Park",
+        "venue_name": "Game4Padel Edinburgh Park",
         "slug": "game4padeledinburghpark",
         "location": {
           "postcode": "EH12 9GR",
@@ -4832,7 +4832,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Forthill Sports Club",
+        "venue_name": "Game4Padel Forthill Sports Club",
         "slug": "g4pforthill",
         "location": {
           "postcode": "DD5 3BL",
@@ -4845,7 +4845,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | GOLF IT!",
+        "venue_name": "Game4Padel Golf It!",
         "slug": "game4padelgolfit",
         "location": {
           "postcode": "G33 1AH",
@@ -4858,7 +4858,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Great Western Golf",
+        "venue_name": "Game4Padel Great Western Golf",
         "slug": "game4padelgreatwesterngolf",
         "location": {
           "postcode": "G81 2XT",
@@ -4871,7 +4871,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Hove Beach Park",
+        "venue_name": "Game4Padel Hove Beach Park",
         "slug": "game4padelhove",
         "location": {
           "postcode": "BN3 4FA",
@@ -4884,7 +4884,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Huddersfield LTSC",
+        "venue_name": "Game4Padel Huddersfield LTSC",
         "slug": "game4padelhuddersfield",
         "location": {
           "postcode": "HD1 5NF",
@@ -4897,7 +4897,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Liverpool Cricket Club",
+        "venue_name": "Game4Padel Liverpool Cricket Club",
         "slug": "game4padelliverpoolcricketclub",
         "location": {
           "postcode": "L19 3QF",
@@ -4910,7 +4910,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Scunthorpe",
+        "venue_name": "Game4Padel Scunthorpe",
         "slug": "g4pscunthorpe",
         "location": {
           "postcode": "DN16 1AA",
@@ -4923,7 +4923,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | St Ives Golf Club",
+        "venue_name": "Game4Padel St Ives Golf Club",
         "slug": "game4padelstives",
         "location": {
           "postcode": "PE27 4AD",
@@ -4936,7 +4936,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | The Wirral - Vauxhall Sports Club",
+        "venue_name": "Game4Padel The Wirral - Vauxhall Sports Club",
         "slug": "g4pvauxhallsportsclub",
         "location": {
           "postcode": "CH66 1NJ",
@@ -4949,7 +4949,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Windsor Penarth",
+        "venue_name": "Game4Padel Windsor Penarth",
         "slug": "game4padelwindsorpenarth",
         "location": {
           "postcode": "CF64 3JJ",
@@ -4975,7 +4975,7 @@
         ]
       },
       {
-        "venue_name": "Level 7 | Ayr",
+        "venue_name": "Level 7 Ayr",
         "slug": "level7",
         "location": {
           "postcode": "KA8 8DG",
@@ -5066,7 +5066,7 @@
         ]
       },
       {
-        "venue_name": "The Warehouse @ Ipswich",
+        "venue_name": "The Warehouse at Ipswich",
         "slug": "thewarehouse",
         "location": {
           "postcode": "IP1 5LT",
@@ -5118,7 +5118,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Withdean Sports Complex",
+        "venue_name": "Game4Padel Withdean Sports Complex",
         "slug": "game4padelbrighton",
         "location": {
           "postcode": "BN1 5JD",
@@ -5131,7 +5131,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Thistle Padel Club",
+        "venue_name": "Game4Padel Thistle Padel Club",
         "slug": "game4padelthistle",
         "location": {
           "postcode": "EH14 1JF",
@@ -5144,7 +5144,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Heron Tennis Newquay",
+        "venue_name": "Game4Padel Heron Tennis Newquay",
         "slug": "game4padelheron",
         "location": {
           "postcode": "TR7 2LZ",
@@ -5157,7 +5157,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Grappenhall Village LTC",
+        "venue_name": "Game4Padel Grappenhall Village LTC",
         "slug": "game4padelgrappenhall",
         "location": {
           "postcode": "WA4 3HQ",
@@ -5170,7 +5170,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | St Andrews Tennis Club",
+        "venue_name": "Game4Padel St Andrews Tennis Club",
         "slug": "game4padelstandrews",
         "location": {
           "postcode": "KY16 9DR",
@@ -5235,7 +5235,7 @@
         ]
       },
       {
-        "venue_name": "Game4Padel | Glasgow City Padel",
+        "venue_name": "Game4Padel Glasgow City Padel",
         "slug": "g4pglasgowcity",
         "location": {
           "postcode": "G4 9XG",
@@ -5385,7 +5385,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB N20 North London",
+        "venue_name": "PadelHub North London",
         "slug": "the-padel-hub-n20-ltd",
         "location": {
           "postcode": "N20 9LB",
@@ -5780,7 +5780,7 @@
         ]
       },
       {
-        "venue_name": "KORTA",
+        "venue_name": "Korta",
         "slug": "korta",
         "location": {
           "postcode": "AB15 6LN",
@@ -6238,7 +6238,7 @@
         ]
       },
       {
-        "venue_name": "NEXO PADEL",
+        "venue_name": "Nexo Padel",
         "slug": "nexo-padel",
         "location": {
           "postcode": "\u00a0BB2\u00a03FP",
@@ -6356,7 +6356,7 @@
         ]
       },
       {
-        "venue_name": "22 padel",
+        "venue_name": "22 Padel",
         "slug": "22-padel",
         "location": {
           "postcode": "BD3 9QT",
@@ -6461,7 +6461,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB BS5 BRISTOL",
+        "venue_name": "PadelHub Bristol",
         "slug": "padelhub-bs5-bristol",
         "location": {
           "postcode": "BS5 6XX",
@@ -6527,7 +6527,7 @@
         ]
       },
       {
-        "venue_name": "Padel Tree @ Hertfordshire",
+        "venue_name": "Padel Tree at Hertfordshire",
         "slug": "padel-tree-hertfordshire",
         "location": {
           "postcode": "EN10 7PY",
@@ -6866,7 +6866,7 @@
         ]
       },
       {
-        "venue_name": "PADEL CHIPPENHAM",
+        "venue_name": "Padel Chippenham",
         "slug": "padel-chippenham",
         "location": {
           "postcode": "SN15 3JP",
@@ -6892,7 +6892,7 @@
         ]
       },
       {
-        "venue_name": "BOUNC",
+        "venue_name": "Bounc",
         "slug": "bounc",
         "location": {
           "postcode": "PR7 7EL",
@@ -6905,7 +6905,7 @@
         ]
       },
       {
-        "venue_name": "Picklepad By Smeda Sports Ltd",
+        "venue_name": "Picklepad",
         "slug": "picklepad-by-smeda-sports-ltd",
         "location": {
           "postcode": "BH234HD",
@@ -6919,7 +6919,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB GU52 Fleet",
+        "venue_name": "PadelHub Fleet",
         "slug": "the-padel-hub-gu52-fleet",
         "location": {
           "postcode": "GU52 8DY",
@@ -7141,7 +7141,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB RH17 Crawley",
+        "venue_name": "PadelHub Crawley",
         "slug": "the-padel-hub-rh17-crawley",
         "location": {
           "postcode": "RH17 5JS",
@@ -7414,7 +7414,7 @@
         ]
       },
       {
-        "venue_name": "PADEL 18",
+        "venue_name": "Padel 18",
         "slug": "padel-18",
         "location": {
           "postcode": "S18 2NS",
@@ -7519,7 +7519,7 @@
         ]
       },
       {
-        "venue_name": "IT'S PADEL",
+        "venue_name": "It's Padel",
         "slug": "its-padel",
         "location": {
           "postcode": "G75 0YA",
@@ -8069,7 +8069,7 @@
         ]
       },
       {
-        "venue_name": "PADALL Haverhill",
+        "venue_name": "Padall Haverhill",
         "slug": "padall-haverhill",
         "location": {
           "postcode": "CB90BW",
@@ -8278,7 +8278,7 @@
         ]
       },
       {
-        "venue_name": "HG5 PADEL",
+        "venue_name": "HG5 Padel",
         "slug": "hg5-padel",
         "location": {
           "postcode": "HG50RH",
@@ -8448,7 +8448,7 @@
         ]
       },
       {
-        "venue_name": "Rustons Sports Ltd",
+        "venue_name": "Rustons Sports",
         "slug": "rustons-sports-ltd",
         "location": {
           "postcode": "LN6 8RN",
@@ -8474,7 +8474,7 @@
         ]
       },
       {
-        "venue_name": "gotpadelclub",
+        "venue_name": "Got Padel Club",
         "slug": "gotpadelclub",
         "location": {
           "postcode": "LN5 8FE",
@@ -8591,7 +8591,7 @@
         ]
       },
       {
-        "venue_name": "PADEL PADEL Eltham",
+        "venue_name": "Padel Padel Eltham",
         "slug": "padel-padel-eltham",
         "location": {
           "postcode": "SE9 6SF",
@@ -8682,7 +8682,7 @@
         ]
       },
       {
-        "venue_name": "Rocks Lane @ Dyrham Park Country Club",
+        "venue_name": "Rocks Lane at Dyrham Park Country Club",
         "slug": "rocks-lane-dyrham-park-country-club",
         "location": {
           "postcode": "EN5 4RA",
@@ -8864,7 +8864,7 @@
         ]
       },
       {
-        "venue_name": "EsperPADEL",
+        "venue_name": "EsperPadel",
         "slug": "esperpadel",
         "location": {
           "postcode": "yo17 6re",
@@ -9125,7 +9125,7 @@
         ]
       },
       {
-        "venue_name": "EQUINOX Padel Newark",
+        "venue_name": "Equinox Padel Newark",
         "slug": "padel-newark",
         "location": {
           "postcode": "NG24 3NG",
@@ -9372,7 +9372,7 @@
         ]
       },
       {
-        "venue_name": "Let\u2019s Go Padel Omagh",
+        "venue_name": "Let's Go Padel Omagh",
         "slug": "lets-go-padel-omagh",
         "location": {
           "postcode": "BT78 5EJ",
@@ -9385,7 +9385,7 @@
         ]
       },
       {
-        "venue_name": "Rocks Lane @ Trevose Golf & Country Club",
+        "venue_name": "Rocks Lane at Trevose Golf & Country Club",
         "slug": "rocks-lane-trevose-golf-country-club",
         "location": {
           "postcode": "PL28 8JB",
@@ -9450,7 +9450,7 @@
         ]
       },
       {
-        "venue_name": "PADELPRIV",
+        "venue_name": "PadelPriv",
         "slug": "padelpriv",
         "location": {
           "postcode": "SR8 2FB",
@@ -9580,7 +9580,7 @@
         ]
       },
       {
-        "venue_name": "Coming Soon - Prees Cricket and Recreation Club",
+        "venue_name": "Prees Cricket and Recreation Club",
         "slug": "prees-cricket-and-recreation-club",
         "location": {
           "postcode": "SY13 2DX",
@@ -9671,7 +9671,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB RG1 Reading",
+        "venue_name": "PadelHub Reading",
         "slug": "the-padel-hub-rg1-reading",
         "location": {
           "postcode": "RG1 3DH",
@@ -9762,7 +9762,7 @@
         ]
       },
       {
-        "venue_name": "DEUCE PADEL CENTRE",
+        "venue_name": "Deuce Padel Centre",
         "slug": "deuce-padel-centre",
         "location": {
           "postcode": "OL12 6AE",
@@ -9801,7 +9801,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB TN2 Tunbridge Wells",
+        "venue_name": "PadelHub Tunbridge Wells",
         "slug": "the-padel-hub-tunbridge-wells",
         "location": {
           "postcode": "TN2 3EF ",
@@ -9892,7 +9892,7 @@
         ]
       },
       {
-        "venue_name": "PadelsUp.",
+        "venue_name": "Padels Up",
         "slug": "padels-up",
         "location": {
           "postcode": "M33 5SL",
@@ -10153,7 +10153,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB SL2 Slough",
+        "venue_name": "PadelHub Slough",
         "slug": "the-padel-hub-sl2-slough",
         "location": {
           "postcode": "SL2 5DT",
@@ -10205,7 +10205,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB SO16 Southampton",
+        "venue_name": "PadelHub Southampton",
         "slug": "the-padel-hub-so16-southampton",
         "location": {
           "postcode": "SO16 0AS",
@@ -10440,7 +10440,7 @@
         ]
       },
       {
-        "venue_name": "The Padel Barn @ Round Meadows Farm",
+        "venue_name": "The Padel Barn at Round Meadows Farm",
         "slug": "the-padel-barn-round-meadows-farm",
         "location": {
           "postcode": "ST9 0BP",
@@ -10741,7 +10741,7 @@
         ]
       },
       {
-        "venue_name": "Village Health & Wellness Club | Newcastle",
+        "venue_name": "Village Health & Wellness Club Newcastle",
         "slug": "village-health-wellness-club-newcastle",
         "location": {
           "postcode": "NE27 0BY",
@@ -11002,7 +11002,7 @@
         ]
       },
       {
-        "venue_name": "D1 PADEL",
+        "venue_name": "D1 Padel",
         "slug": "d1-padel",
         "location": {
           "postcode": "Wr2 5hn",
@@ -11145,7 +11145,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB KT19 Epsom",
+        "venue_name": "PadelHub Epsom",
         "slug": "the-padel-hub-kt19-epsom",
         "location": {
           "postcode": "KT19 9BE",
@@ -11184,7 +11184,7 @@
         ]
       },
       {
-        "venue_name": "AF Active Padel - OPEN ALL DAY EVERYDAY!",
+        "venue_name": "AF Active Padel",
         "slug": "af-padel",
         "location": {
           "postcode": "CA3 9PB",
@@ -11223,7 +11223,7 @@
         ]
       },
       {
-        "venue_name": "BARNTON CRICKET CLUB",
+        "venue_name": "Barnton Cricket Club",
         "slug": "barnton-cricket-club-coming-soon-planning-to-open-in-mid-april",
         "location": {
           "postcode": "CW8 4QL",
@@ -11406,7 +11406,7 @@
         ]
       },
       {
-        "venue_name": "CLUBHOUSE BLACKBURN",
+        "venue_name": "Clubhouse Blackburn",
         "slug": "clubhouse-blackburn",
         "location": {
           "postcode": "BB1 3HT",
@@ -11432,7 +11432,7 @@
         ]
       },
       {
-        "venue_name": "Colwick Padel Ltd",
+        "venue_name": "Colwick Padel",
         "slug": "colwick-padel-ltd",
         "location": {
           "postcode": "NG4 2JU ",
@@ -11484,7 +11484,7 @@
         ]
       },
       {
-        "venue_name": "Coventry & North Warwickshire Sports Club - Now Open for Bookings!",
+        "venue_name": "Coventry & North Warwickshire Sports Club",
         "slug": "coventry-north-warwickshire-sports-club",
         "location": {
           "postcode": "CV3 1HB",
@@ -11549,7 +11549,7 @@
         ]
       },
       {
-        "venue_name": "cwrt.club",
+        "venue_name": "Cwrt Club",
         "slug": "cwrt-club",
         "location": {
           "postcode": "SA14 8HU",
@@ -11627,7 +11627,7 @@
         ]
       },
       {
-        "venue_name": "Flint Padel - Coming Soon!",
+        "venue_name": "Flint Padel",
         "slug": "flint-padel",
         "location": {
           "postcode": "CH6 5GB",
@@ -11640,7 +11640,7 @@
         ]
       },
       {
-        "venue_name": "Padel Haus Studios-Fort Dunlop. Midweek courts from \u00a320 per hour",
+        "venue_name": "Padel Haus Studios - Fort Dunlop",
         "slug": "fort-dunlop-opening-mid-april-2025",
         "location": {
           "postcode": "B24 9FE",
@@ -11653,7 +11653,7 @@
         ]
       },
       {
-        "venue_name": "Glass Padel Club Bredbury - Coming Soon!",
+        "venue_name": "Glass Padel Club Bredbury",
         "slug": "glass-padel-club-bredbury",
         "location": {
           "postcode": "SK6 2BR",
@@ -11719,7 +11719,7 @@
         ]
       },
       {
-        "venue_name": "IU Padel Club (Coming Soon)",
+        "venue_name": "IU Padel Club",
         "slug": "iu-padel-club",
         "location": {
           "postcode": "HD8 9GA",
@@ -11810,7 +11810,7 @@
         ]
       },
       {
-        "venue_name": "Loco Padel Club - Opening 19/12",
+        "venue_name": "Loco Padel Club",
         "slug": "loco-padel-club",
         "location": {
           "postcode": "BL6 5UE",
@@ -11823,7 +11823,7 @@
         ]
       },
       {
-        "venue_name": "Love Padel Club Sawley Nottingham - Opening 31st December",
+        "venue_name": "Love Padel Club Sawley Nottingham",
         "slug": "love-padel-trent-lock-padel-club",
         "location": {
           "postcode": "NG10 2FY",
@@ -11849,7 +11849,7 @@
         ]
       },
       {
-        "venue_name": "Machynys - Padel Wizard (COMING SOON!)",
+        "venue_name": "Machynys - Padel Wizard",
         "slug": "machynys-padel-wizard",
         "location": {
           "postcode": "SA15 2DG",
@@ -11862,7 +11862,7 @@
         ]
       },
       {
-        "venue_name": "Meadows Padel (NOW OPEN)",
+        "venue_name": "Meadows Padel",
         "slug": "meadows-padel",
         "location": {
           "postcode": "PR5 6SY",
@@ -11888,7 +11888,7 @@
         ]
       },
       {
-        "venue_name": "Olibee Corfe Hills - Coming Soon!",
+        "venue_name": "Olibee Corfe Hills",
         "slug": "olibee",
         "location": {
           "postcode": "BH18 9BG",
@@ -11979,7 +11979,7 @@
         ]
       },
       {
-        "venue_name": "PADELGRID - TOURNAMENT ONLY",
+        "venue_name": "PadelGrid",
         "slug": "padel-f1-tournament-only",
         "location": {
           "postcode": "SK8 3GP",
@@ -12018,7 +12018,7 @@
         ]
       },
       {
-        "venue_name": "Padel On - Basildon!",
+        "venue_name": "Padel On - Basildon",
         "slug": "padel-on-basildon",
         "location": {
           "postcode": "SS15 6TD",
@@ -12031,7 +12031,7 @@
         ]
       },
       {
-        "venue_name": "Padel Out - Now Open",
+        "venue_name": "Padel Out",
         "slug": "padel-out",
         "location": {
           "postcode": "PR14LQ",
@@ -12057,7 +12057,7 @@
         ]
       },
       {
-        "venue_name": "Padel + Play Burntwood (Now Open)",
+        "venue_name": "Padel + Play Burntwood",
         "slug": "padel-play-burntwood",
         "location": {
           "postcode": "WS7 3FS",
@@ -12084,7 +12084,7 @@
         ]
       },
       {
-        "venue_name": "padel republic salford",
+        "venue_name": "Padel Republic Salford",
         "slug": "padel-republic-salford",
         "location": {
           "postcode": "M274FL",
@@ -12097,7 +12097,7 @@
         ]
       },
       {
-        "venue_name": "padel republic wirral",
+        "venue_name": "Padel Republic Wirral",
         "slug": "padel-republic-wallasey",
         "location": {
           "postcode": "CH44 7JY",
@@ -12110,7 +12110,7 @@
         ]
       },
       {
-        "venue_name": "Padel @ Soccerworld",
+        "venue_name": "Padel at Soccerworld",
         "slug": "padel-soccerworld",
         "location": {
           "postcode": "DD3 8LF",
@@ -12136,7 +12136,7 @@
         ]
       },
       {
-        "venue_name": "Padel Tree @ Metropolitan Bushey",
+        "venue_name": "Padel Tree at Metropolitan Bushey",
         "slug": "padel-tree-bushey",
         "location": {
           "postcode": "WD23 2TR",
@@ -12201,7 +12201,7 @@
         ]
       },
       {
-        "venue_name": "Padel4Pawb @ Briton Ferry Steel CC - Coming Soon!",
+        "venue_name": "Padel4Pawb at Briton Ferry Steel CC",
         "slug": "padel4pawb-bfscc",
         "location": {
           "postcode": "SA11 2TW",
@@ -12214,7 +12214,7 @@
         ]
       },
       {
-        "venue_name": "PADELHUB HA1 Harrow (Coming Soon)",
+        "venue_name": "PadelHub Harrow",
         "slug": "padelhub-ha1-harrow",
         "location": {
           "postcode": "HA1 4TR",
@@ -12227,7 +12227,7 @@
         ]
       },
       {
-        "venue_name": "Padello - Coming Soon!",
+        "venue_name": "Padello",
         "slug": "padello",
         "location": {
           "postcode": "KT13AY",
@@ -12306,7 +12306,7 @@
         ]
       },
       {
-        "venue_name": "Panoramic Padel - COMING SOON",
+        "venue_name": "Panoramic Padel",
         "slug": "panoramic-padel",
         "location": {
           "postcode": "L24 8QH",
@@ -12319,7 +12319,7 @@
         ]
       },
       {
-        "venue_name": "Park Rose Padel - OPENING 10th DEC",
+        "venue_name": "Park Rose Padel",
         "slug": "park-rose-padel",
         "location": {
           "postcode": "YO153QF",
@@ -12358,7 +12358,7 @@
         ]
       },
       {
-        "venue_name": "PlayFootball - Coming Soon!",
+        "venue_name": "PlayFootball Preston",
         "slug": "playfootball",
         "location": {
           "postcode": "PR2 3TX",
@@ -12384,7 +12384,7 @@
         ]
       },
       {
-        "venue_name": "Power (Leeds West) - Opening Jan 2027!",
+        "venue_name": "Power Leeds West",
         "slug": "power-padel-leeds-west",
         "location": {
           "postcode": "LS12 3AL",
@@ -12528,7 +12528,7 @@
         ]
       },
       {
-        "venue_name": "Roca Padel \u2022 Redhill",
+        "venue_name": "Roca Padel Redhill",
         "slug": "roca-padel-and-wellness",
         "location": {
           "postcode": "RH1 2NL",
@@ -12541,7 +12541,7 @@
         ]
       },
       {
-        "venue_name": "Roscoes Padel Club - Now Open!",
+        "venue_name": "Roscoes Padel Club",
         "slug": "roscoes",
         "location": {
           "postcode": "DY139HT",
@@ -12580,7 +12580,7 @@
         ]
       },
       {
-        "venue_name": "Sandwell Padel - Festive Offer (25% reduction on off-peak court bookings for December)",
+        "venue_name": "Sandwell Padel",
         "slug": "sandwell-padel",
         "location": {
           "postcode": "DY4 0BS",
@@ -12646,7 +12646,7 @@
         ]
       },
       {
-        "venue_name": "Soul Padel Birchwood - Opening 14th December",
+        "venue_name": "Soul Padel Birchwood",
         "slug": "soul-padel-warrington",
         "location": {
           "postcode": "WA3 7PQ",
@@ -12829,7 +12829,7 @@
         ]
       },
       {
-        "venue_name": "The Padel House Co. - (Open 24hrs!)",
+        "venue_name": "The Padel House Co.",
         "slug": "the-padel-house-co",
         "location": {
           "postcode": "DN22 7PX",
@@ -12868,7 +12868,7 @@
         ]
       },
       {
-        "venue_name": "Courts Padel X The Retreat, Elcot Park",
+        "venue_name": "Courts Padel at The Retreat, Elcot Park",
         "slug": "the-retreat-elcot-park",
         "location": {
           "postcode": "RG20 8NJ",
@@ -12894,7 +12894,7 @@
         ]
       },
       {
-        "venue_name": "THE SPORTS WAREHOUSE (FLINT) LTD",
+        "venue_name": "The Sports Warehouse Flint",
         "slug": "the-sports-warehouse-flint-ltd",
         "location": {
           "postcode": "CH6 5XA",
@@ -12933,7 +12933,7 @@
         ]
       },
       {
-        "venue_name": "Think Padel - Coming Soon!",
+        "venue_name": "Think Padel",
         "slug": "think-padel",
         "location": {
           "postcode": "BT27 6XJ",
@@ -12972,7 +12972,7 @@
         ]
       },
       {
-        "venue_name": "Urban Padel Hub @ Soccer Sensations Teesside",
+        "venue_name": "Urban Padel Hub at Soccer Sensations Teesside",
         "slug": "urban-padel-hub",
         "location": {
           "postcode": "TS18 3TG",
@@ -13011,7 +13011,7 @@
         ]
       },
       {
-        "venue_name": "Village Health & Wellness Club | Wirral",
+        "venue_name": "Village Health & Wellness Club Wirral",
         "slug": "village-gym-wirall",
         "location": {
           "postcode": "CH624UE",
@@ -13024,7 +13024,7 @@
         ]
       },
       {
-        "venue_name": "Village Health & Wellness Club | Warrington",
+        "venue_name": "Village Health & Wellness Club Warrington",
         "slug": "village-health-wellness-club-warrington",
         "location": {
           "postcode": "WA1 1QA",
@@ -13037,7 +13037,7 @@
         ]
       },
       {
-        "venue_name": "Village Health & Wellness Club | Blackpool",
+        "venue_name": "Village Health & Wellness Club Blackpool",
         "slug": "village-heath-wellness-club-blackpool",
         "location": {
           "postcode": "FY3 8LL",
@@ -13089,7 +13089,7 @@
         ]
       },
       {
-        "venue_name": "Without A Padel - Coming Soon!",
+        "venue_name": "Without A Padel",
         "slug": "without-a-padel",
         "location": {
           "postcode": "NN175AE",
@@ -13834,7 +13834,7 @@
         ]
       },
       {
-        "venue_name": "The Dolphin",
+        "venue_name": "The Dolphin Leisure Centre",
         "slug": "the-dolphin",
         "location": {
           "postcode": "RH16 1LY",
@@ -14962,7 +14962,7 @@
         ]
       },
       {
-        "venue_name": "Hampstead",
+        "venue_name": "Hampstead (Royal Free Recreation Club)",
         "slug": "hampstead",
         "location": {
           "postcode": "NW3 2QG",
@@ -15053,7 +15053,7 @@
         ]
       },
       {
-        "venue_name": "Farringdon",
+        "venue_name": "Farringdon (CitySport)",
         "slug": "farringdon",
         "location": {
           "postcode": "EC1V 7DP",
@@ -15066,7 +15066,7 @@
         ]
       },
       {
-        "venue_name": "Hackney",
+        "venue_name": "Hackney (Mossbourne Victoria Park Academy)",
         "slug": "hackney",
         "location": {
           "postcode": "E9 7HD",
@@ -15092,7 +15092,7 @@
         ]
       },
       {
-        "venue_name": "Maida Vale",
+        "venue_name": "Maida Vale (St Augustine's Sports Centre)",
         "slug": "maida-vale",
         "location": {
           "postcode": "NW6 5AW",
@@ -15419,7 +15419,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "Padel XTRA Beckenham",
+        "venue_name": "Padel Xtra Beckenham",
         "slug": "padelxtrabeckenham",
         "location": {
           "postcode": "BR3 3BE",
@@ -15689,7 +15689,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "OMNI Padel",
+        "venue_name": "Omni Padel",
         "slug": "omnipadel",
         "location": {
           "postcode": "B96 6HH",
@@ -15704,7 +15704,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "PADEL at Bottesford",
+        "venue_name": "Padel at Bottesford",
         "slug": "padelatbottesford",
         "location": {
           "postcode": "NG13 0GY",
@@ -15734,7 +15734,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "Padel Evolution Ltd",
+        "venue_name": "Padel Evolution",
         "slug": "padelevolution",
         "location": {
           "postcode": "CO10 0QB",
@@ -15946,7 +15946,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "RAZR Padel",
+        "venue_name": "Razr Padel",
         "slug": "razrpadel",
         "location": {
           "postcode": "CF48 2AX",
@@ -15991,7 +15991,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "SMASH HAUS PADEL",
+        "venue_name": "Smash Haus Padel",
         "slug": "smashhauspadel",
         "location": {
           "postcode": "PE4 6LA",
@@ -16096,7 +16096,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "White Heron - Whittern Farms, Lyonshall, HR5 3JA",
+        "venue_name": "White Heron Padel Lyonshall",
         "slug": "whiteheronwhitternfarms",
         "location": {
           "postcode": "HR5 3JA",
@@ -16111,7 +16111,7 @@
       {
         "organisation": "Padel Mates",
         "organisation_website": "https://padelmates.se",
-        "venue_name": "WPA Mansfield",
+        "venue_name": "World Padel Academy Mansfield",
         "slug": "wpamansfield",
         "location": {
           "postcode": "NG18 5DA",
@@ -17880,7 +17880,7 @@
         ]
       },
       {
-        "venue_name": "Leicester Leys L C (Beaumont Leys)",
+        "venue_name": "Leicester Leys Leisure Centre",
         "slug": "activeleicester-lllc",
         "location": {
           "postcode": "LE4 1DS",
@@ -18352,7 +18352,7 @@
         ]
       },
       {
-        "venue_name": "One Leisure St Ives Indoo",
+        "venue_name": "One Leisure St Ives Indoor",
         "slug": "oneleisure-sivi",
         "location": {
           "postcode": "PE27 6WU",
@@ -20480,7 +20480,7 @@
     "organisation_website": "https://myrgusport.rgu.ac.uk",
     "venues": [
       {
-        "venue_name": "RGU SPORT",
+        "venue_name": "RGU Sport",
         "slug": "rgu-sport",
         "location": {
           "postcode": "AB10 7GE",
@@ -22406,7 +22406,7 @@
         ]
       },
       {
-        "venue_name": "Oasis",
+        "venue_name": "Alive Oasis",
         "slug": "aliveleisure-oasis",
         "location": {
           "postcode": "PE36 5BD",
@@ -22534,7 +22534,7 @@
     "organisation_website": "https://halo.legendonlineservices.co.uk",
     "venues": [
       {
-        "venue_name": "Aberfan",
+        "venue_name": "Aberfan Community Centre",
         "slug": "halo-aberfan",
         "location": {
           "postcode": "CF48 4QE",
@@ -22575,7 +22575,7 @@
         ]
       },
       {
-        "venue_name": "Bridgnorth Endowed",
+        "venue_name": "Bridgnorth Leisure Centre",
         "slug": "halo-bridgnorth-endowed",
         "location": {
           "postcode": "WV16 4ER",
@@ -22589,7 +22589,7 @@
         ]
       },
       {
-        "venue_name": "Brockworth",
+        "venue_name": "Brockworth Sports Centre",
         "slug": "halo-brockworth",
         "location": {
           "postcode": "GL3 4QB",
@@ -22604,7 +22604,7 @@
         ]
       },
       {
-        "venue_name": "Craven Arms",
+        "venue_name": "Craven Arms Community Centre",
         "slug": "halo-craven-arms",
         "location": {
           "postcode": "SY7 9PS",
@@ -22673,7 +22673,7 @@
         ]
       },
       {
-        "venue_name": "Holmleigh Park",
+        "venue_name": "Holmleigh Park Sports Centre",
         "slug": "halo-holmleigh-park",
         "location": {
           "postcode": "GL4 0RT",
@@ -22729,7 +22729,7 @@
         ]
       },
       {
-        "venue_name": "Meon Vale",
+        "venue_name": "Meon Vale Leisure Centre",
         "slug": "halo-meon-vale",
         "location": {
           "postcode": "CV37 8YE",
@@ -22742,7 +22742,7 @@
         ]
       },
       {
-        "venue_name": "Merthyr Tydfil",
+        "venue_name": "Merthyr Tydfil Leisure Centre",
         "slug": "halo-merthyr-tydfil",
         "location": {
           "postcode": "CF48 1UT",
@@ -22756,7 +22756,7 @@
         ]
       },
       {
-        "venue_name": "Much Wenlock",
+        "venue_name": "Much Wenlock Leisure Centre",
         "slug": "halo-much-wenlock",
         "location": {
           "postcode": "TF13 6NB",
@@ -22885,7 +22885,7 @@
         ]
       },
       {
-        "venue_name": "Bicester",
+        "venue_name": "Bicester Leisure Centre",
         "slug": "leisurecentre-bicester",
         "location": {
           "postcode": "OX26 2NR",
@@ -22898,7 +22898,7 @@
         ]
       },
       {
-        "venue_name": "Bingham LC",
+        "venue_name": "Toot Hill Sports Centre",
         "slug": "leisurecentre-bingham-lc",
         "location": {
           "postcode": "NG13 8BL",
@@ -22911,7 +22911,7 @@
         ]
       },
       {
-        "venue_name": "Brackley Leisure",
+        "venue_name": "Brackley Leisure Centre",
         "slug": "leisurecentre-brackley-leisure",
         "location": {
           "postcode": "NN13 6JJ",
@@ -22924,7 +22924,7 @@
         ]
       },
       {
-        "venue_name": "Chapel",
+        "venue_name": "Chapel Leisure Centre",
         "slug": "leisurecentre-chapel",
         "location": {
           "postcode": "SK23 0TQ",
@@ -22937,7 +22937,7 @@
         ]
       },
       {
-        "venue_name": "Colcot",
+        "venue_name": "Colcot Sports Centre",
         "slug": "leisurecentre-colcot",
         "location": {
           "postcode": "CF62 8UJ",
@@ -22950,7 +22950,7 @@
         ]
       },
       {
-        "venue_name": "Crook Log",
+        "venue_name": "Crook Log Leisure Centre",
         "slug": "leisurecentre-crook-log",
         "location": {
           "postcode": "DA7 4HH",
@@ -22963,7 +22963,7 @@
         ]
       },
       {
-        "venue_name": "Downham",
+        "venue_name": "Downham Health & Leisure Centre",
         "slug": "leisurecentre-downham",
         "location": {
           "postcode": "BR1 5EP",
@@ -22976,7 +22976,7 @@
         ]
       },
       {
-        "venue_name": "Glossop Leisure",
+        "venue_name": "Glossop Leisure Centre",
         "slug": "leisurecentre-glossop-leisure",
         "location": {
           "postcode": "SK13 8PN",
@@ -23018,7 +23018,7 @@
         ]
       },
       {
-        "venue_name": "Kidlington",
+        "venue_name": "Kidlington & Gosford Leisure Centre",
         "slug": "leisurecentre-kidlington",
         "location": {
           "postcode": "OX5 2NU",
@@ -23130,7 +23130,7 @@
         ]
       },
       {
-        "venue_name": "Sidcup",
+        "venue_name": "Sidcup Leisure Centre",
         "slug": "leisurecentre-sidcup",
         "location": {
           "postcode": "DA15 9AE",
@@ -23143,7 +23143,7 @@
         ]
       },
       {
-        "venue_name": "South Moorlands",
+        "venue_name": "South Moorlands Leisure Centre",
         "slug": "leisurecentre-south-moorlands",
         "location": {
           "postcode": "ST10 1HJ",
@@ -23156,7 +23156,7 @@
         ]
       },
       {
-        "venue_name": "Tarka",
+        "venue_name": "Tarka Leisure Centre",
         "slug": "leisurecentre-tarka",
         "location": {
           "postcode": "EX31 2AP",
@@ -23183,7 +23183,7 @@
         ]
       },
       {
-        "venue_name": "Towcester",
+        "venue_name": "Towcester Centre for Leisure",
         "slug": "leisurecentre-towcester",
         "location": {
           "postcode": "NN12 6UW",
@@ -23196,7 +23196,7 @@
         ]
       },
       {
-        "venue_name": "WFL Woughton Leisure Centre",
+        "venue_name": "Woughton Leisure Centre",
         "slug": "leisurecentre-wfl-woughton-leisure-centre",
         "location": {
           "postcode": "MK6 5EJ",
@@ -23209,7 +23209,7 @@
         ]
       },
       {
-        "venue_name": "WFLPrincess Royal SA",
+        "venue_name": "Princess Royal Sports Arena",
         "slug": "leisurecentre-wflprincess-royal-sa",
         "location": {
           "postcode": "PE21 7PB",
@@ -23223,7 +23223,7 @@
         ]
       },
       {
-        "venue_name": "West Park",
+        "venue_name": "West Park Leisure Centre",
         "slug": "leisurecentre-west-park",
         "location": {
           "postcode": "NG10 4AA",
@@ -23725,7 +23725,7 @@
         ]
       },
       {
-        "venue_name": "Silsoe",
+        "venue_name": "Silsoe Community Sports Centre",
         "slug": "sllandinspireall-silsoe",
         "location": {
           "postcode": "MK45 4GP",

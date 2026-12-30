@@ -177,6 +177,7 @@ def test_venue_list_is_cached_and_shape_is_stable(venues_client):
             "longitude": -0.1,
             "games_only": False,
             "members_only": None,
+            "opening_soon": False,
         }
     ]
     assert "max-age" in first.headers["cache-control"]
