@@ -16,13 +16,15 @@ import math
 import os
 import re
 import time
+from array import array
 from collections import Counter, defaultdict
+from collections.abc import Sequence
 from datetime import date, timedelta
 from functools import lru_cache
 from pathlib import Path
 from statistics import median
 from threading import Lock, Thread
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 import httpx
 
@@ -62,7 +64,8 @@ _MIN_INTERVAL_SECONDS = 0.75
 # worker for that long is worse than serving the last cached copy, so only
 # short waits are retried in-request.
 _MAX_RETRY_PAUSE_SECONDS = 8.0
-_MAX_CACHE_ENTRIES = 48
+# A wide summary can hold thousands of full records, so only a few are kept.
+_MAX_CACHE_ENTRIES = 16
 # FastAPI runs sync endpoints in a thread pool; one lock keeps concurrent
 # topic/site requests from bursting PlanIt's per-IP limit.
 _request_lock = Lock()
@@ -162,6 +165,8 @@ _MIN_SNAPSHOT_RATIO = 0.5
 _snapshots: Dict[str, dict] = {}
 _snapshot_checked: Dict[str, float] = {}
 _snapshot_lock = Lock()
+# One download at a time: parsing a snapshot briefly needs several times its size.
+_download_lock = Lock()
 
 
 def courts_proposed(description: str, topic: str) -> Optional[int]:
@@ -867,14 +872,101 @@ def _miles_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 3958.8 * 2 * math.asin(math.sqrt(h))
 
 
-def _parse_snapshot(payload: dict) -> dict:
-    applications = payload.get("applications") or []
-    for application in applications:
+class _Applications(Sequence):
+    """Snapshot applications kept as JSON text and read back one at a time.
+
+    As dicts the five snapshots took about 100MB, a fifth of the server's memory,
+    for records that are almost never all needed. The text takes about 16MB.
+    Each read returns a new dict, so callers may change what they get.
+    """
+
+    def __init__(self, applications: Iterable[dict]):
+        self._ends = array("q")
+        self._latitudes = array("d")
+        self._longitudes = array("d")
+        text = bytearray()
+        for application in applications:
+            text += json.dumps(
+                application, ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")
+            self._ends.append(len(text))
+            self._latitudes.append(_coordinate(application.get("latitude")))
+            self._longitudes.append(_coordinate(application.get("longitude")))
+        self._text = bytes(text)
+
+    def __len__(self) -> int:
+        return len(self._ends)
+
+    def __getitem__(self, index: int) -> dict:
+        if index < 0:
+            index += len(self)
+        if not 0 <= index < len(self):
+            raise IndexError(index)
+        start = self._ends[index - 1] if index else 0
+        application = json.loads(self._text[start : self._ends[index]])
         application["submitted"] = _parse_date(application.get("submitted"))
         application["decided"] = _parse_date(application.get("decided"))
+        return application
+
+    def near(self, latitude: float, longitude: float, miles: float):
+        """(application, distance) within `miles`, reading only the matches."""
+        # NaN, a missing coordinate, fails every comparison.
+        for index, lat in enumerate(self._latitudes):
+            if not abs(lat - latitude) <= miles / 68.0:
+                continue
+            distance = _miles_between(latitude, longitude, lat, self._longitudes[index])
+            if distance <= miles:
+                yield self[index], distance
+
+
+def _coordinate(value) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return math.nan
+
+
+def _near(applications, latitude: float, longitude: float, miles: float):
+    if not isinstance(applications, _Applications):
+        applications = _Applications(
+            [{**a, "submitted": _iso(a.get("submitted")), "decided": _iso(a.get("decided"))} for a in applications]
+        )
+    return applications.near(latitude, longitude, miles)
+
+
+def _iso(value):
+    return value.isoformat() if isinstance(value, date) else value
+
+
+_APPLICATIONS_KEY = '"applications":['
+
+
+def _read_snapshot(compressed: bytes) -> dict:
+    """Reads a snapshot file one application at a time. Loading it whole builds every
+    record at once, and the process does not give all of that memory back."""
+    text = gzip.decompress(compressed).decode("utf-8")
+    head, found, _ = text.partition(_APPLICATIONS_KEY)
+    if not found or not text.endswith("]}"):  # Not written by refresh_planning.
+        return _parse_snapshot(json.loads(text))
+    decode = json.JSONDecoder().raw_decode
+
+    def applications():
+        position = len(head) + len(found)
+        while text[position] != "]":
+            application, position = decode(text, position)
+            yield application
+            if text[position] == ",":
+                position += 1
+
+    return _parse_snapshot(
+        {**json.loads(head.rstrip().rstrip(",") + "}"), "applications": applications()}
+    )
+
+
+def _parse_snapshot(payload: dict) -> dict:
     return {
         "generated_at": payload.get("generated_at"),
-        "applications": applications,
+        "applications": _Applications(payload.get("applications") or []),
     }
 
 
@@ -882,8 +974,7 @@ def _bundled_snapshot(topic: str) -> Optional[dict]:
     path = _SNAPSHOT_DIR / f"{topic}.json.gz"
     if not path.exists():
         return None
-    with gzip.open(path, "rt", encoding="utf-8") as handle:
-        return _parse_snapshot(json.load(handle))
+    return _read_snapshot(path.read_bytes())
 
 
 def _download_snapshot(topic: str) -> dict:
@@ -893,11 +984,16 @@ def _download_snapshot(topic: str) -> dict:
         timeout=60,
     )
     response.raise_for_status()
-    return _parse_snapshot(json.loads(gzip.decompress(response.content)))
+    return _read_snapshot(response.content)
 
 
 def _refresh_snapshot(topic: str) -> None:
     """Swap in the published snapshot when it is newer than the one in memory."""
+    with _download_lock:
+        _replace_snapshot(topic)
+
+
+def _replace_snapshot(topic: str) -> None:
     try:
         published = _download_snapshot(topic)
     except Exception as exc:
@@ -960,19 +1056,7 @@ def _snapshot_summary(
         authorities = ["London"]
     else:
         miles = radius or 3.0
-        selected = [
-            a
-            for a in applications
-            if a.get("latitude") is not None
-            and a.get("longitude") is not None
-            and _miles_between(
-                latitude,
-                longitude,
-                float(a["latitude"]),
-                float(a["longitude"]),
-            )
-            <= miles
-        ]
+        selected = [a for a, _ in _near(applications, latitude, longitude, miles)]
         authorities = sorted({str(a["borough"]) for a in selected if a.get("borough")})
     summary = _summarise_applications(
         selected,
@@ -1056,18 +1140,12 @@ def applications_within(
     snapshot = _snapshot(topic)
     if snapshot is None:
         return []
-    nearby = []
-    for application in snapshot["applications"]:
-        lat = application.get("latitude")
-        lon = application.get("longitude")
-        if lat is None or lon is None:
-            continue
-        try:
-            distance = _miles_between(latitude, longitude, float(lat), float(lon))
-        except (TypeError, ValueError):
-            continue
-        if distance <= radius_miles:
-            nearby.append({**application, "distance_miles": round(distance, 3)})
+    nearby = [
+        {**application, "distance_miles": round(distance, 3)}
+        for application, distance in _near(
+            snapshot["applications"], latitude, longitude, radius_miles
+        )
+    ]
     nearby = _relevant(nearby, topic)
     nearby.sort(key=lambda a: a["distance_miles"])
     return nearby

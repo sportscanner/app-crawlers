@@ -227,7 +227,20 @@ public market reports built from `slot_history`. Definitions live in
   Treat the figure as a floor: many descriptions state no number, and an
   approved scheme may already be open.
 
-The report cache is bounded to 256 entries, including coordinate queries.
+The report cache is bounded to 64 entries, including coordinate queries, and drops
+entries once they are too old to serve.
+
+## Memory
+
+The API runs on a 512MB instance, and Render restarts it when it goes over. What keeps
+it under:
+
+- One market report is built at a time (`_market_build_lock`). A borough report reads
+  only its own venues.
+- Planning snapshots stay as JSON text and are read one application at a time
+  (`_Applications` in `insights/planning.py`).
+- The Dockerfile sets `MALLOC_*` so freed memory goes back to the system.
+- Nothing the API imports may import pandas (about 40MB).
 
 ## Caching: Valkey
 
