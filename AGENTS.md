@@ -374,7 +374,8 @@ order — later steps assume earlier ones are done.
 - Instead, run `python scripts/sync_venues.py` with the production settings. It
   lists the venues and sports missing from `sportsvenue` and venues whose name or
   place changed; `--apply` writes them.
-  Run it after the new code is deployed.
+  Run it after the new code is deployed. The "Sync venues" workflow on GitHub does the
+  same with the production settings: `gh workflow run sync-venues.yml -f apply=true`.
 - To switch a venue off without deleting its code, add it to
   `sportscanner/disabled_venues.py` and run the same script: it removes the venue
   and its slots from the database, and nothing else. Check that the public can book

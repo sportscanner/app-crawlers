@@ -1,0 +1,41 @@
+name: Sync venues
+
+# Runs scripts/sync_venues.py on the production database. Without `apply` it only
+# lists what would change. Run it after the new code is deployed.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Write the changes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: sync-venues
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Create .env file from secret
+        env:
+          CONTENT: ${{ secrets.ENV_FILE_CONTENT }}
+        run: printf '%s\n' "$CONTENT" > .env
+
+      - name: Install dependencies
+        run: make setup
+
+      - name: Sync venues
+        env:
+          ENV: prod
+        run: python scripts/sync_venues.py ${{ inputs.apply && '--apply' || '' }}
