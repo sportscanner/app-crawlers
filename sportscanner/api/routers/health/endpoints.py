@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import List
 from rich import print
 from urllib.parse import urljoin
@@ -20,6 +20,28 @@ router = APIRouter()
 async def healthcheck():
     """Service liveness; provider data freshness is reported by /scrapers."""
     return {"status": "ok"}
+
+
+_STARTED_AT = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+@router.get("/process")
+def process_health():
+    """Memory now and at its highest since start, to compare with the 512MB limit."""
+    memory = {}
+    try:
+        with open("/proc/self/status") as status_file:
+            for line in status_file:
+                if line.startswith(("VmRSS:", "VmHWM:")):
+                    memory[line[:5]] = int(line.split()[1]) // 1024
+    except OSError:  # Not Linux.
+        pass
+    return {
+        "started_at": _STARTED_AT,
+        "memory_mb": memory.get("VmRSS"),
+        "memory_peak_mb": memory.get("VmHWM"),
+    }
+
 
 # The sport param is interpolated as a TABLE NAME below, which can never be a bound
 # SQL parameter — so it must be validated against an allow-list before it reaches the
