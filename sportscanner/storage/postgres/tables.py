@@ -384,6 +384,36 @@ class CrawlSourceStatus(SQLModel, table=True):
     slots_found: Optional[int] = None
 
 
+class CrawlRun(SQLModel, table=True):
+    """What one run of a crawl reached, so a gap can be told apart from a block.
+
+    Written by `crawl_runs.record_run`, read by `GET /health/crawl-runs`.
+    """
+
+    __tablename__ = "crawl_run"
+    __table_args__ = {"schema": "public"}
+
+    provider: str = Field(primary_key=True)
+    sport: str = Field(primary_key=True)
+    started_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), primary_key=True)
+    )
+    finished_at: datetime = Field(
+        sa_column=Column(DateTime(timezone=True), nullable=False)
+    )
+    outcome: str  # "ok", "blocked" (stopped early by blocks) or "failed"
+    venues_total: int = 0  # every venue that could have been picked
+    venues_selected: int = 0
+    venues_reached: int = 0  # answered, with or without times
+    venues_with_times: int = 0
+    venues_empty: int = 0
+    venues_blocked: int = 0
+    venues_timed_out: int = 0
+    venues_never_tried: int = 0
+    longest_wait_hours: Optional[float] = None  # since the least recent try of any venue
+    slots: int = 0
+
+
 class RefreshMetadata(SQLModel, table=True):
     """Table containing Refresh data, and if refresh is in progress"""
 

@@ -11,6 +11,7 @@ from sportscanner.storage.postgres.tables import SportsVenue
 from sportscanner.variables import *
 from sportscanner.api.routers.core.schemas import *
 import sportscanner.storage.postgres.database as db
+from sportscanner.crawlers.crawl_runs import recent_runs
 from sportscanner.api.routers.health.schema import VenueAvailability
 
 router = APIRouter()
@@ -41,6 +42,15 @@ def process_health():
         "memory_mb": memory.get("VmRSS"),
         "memory_peak_mb": memory.get("VmHWM"),
     }
+
+
+@router.get("/crawl-runs")
+def crawl_runs(
+    provider: str = Query("playtomic", max_length=40),
+    hours: int = Query(48, ge=1, le=720),
+) -> List[dict]:
+    """What each recent run reached, newest first. No run at all means the machine was off."""
+    return recent_runs(db.engine, provider, hours)
 
 
 # The sport param is interpolated as a TABLE NAME below, which can never be a bound

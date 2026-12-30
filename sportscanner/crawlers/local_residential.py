@@ -70,7 +70,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple
 
@@ -159,6 +159,7 @@ from sportscanner.crawlers.pipeline import (
     record_slot_history,
     unpriced_venues,
 )
+from sportscanner.crawlers.crawl_runs import record_run
 from sportscanner.crawlers.price_estimates import nearby_hourly_prices
 
 from sportscanner.storage.postgres.database import (
@@ -168,6 +169,7 @@ from sportscanner.storage.postgres.database import (
 )
 from sportscanner.storage.postgres.tables import (
     BadmintonMasterTable,
+    CrawlRun,
     PadelMasterTable,
     PickleballMasterTable,
     SquashMasterTable,
@@ -457,7 +459,10 @@ def _selected_providers(only: Optional[str]) -> List[str]:
     return requested
 
 
-PLAYTOMIC_PACED_VENUES = int(os.environ.get("PLAYTOMIC_PACED_VENUES", "100"))
+# 250 venues is about 20 minutes at one request every 2 seconds, and up to 45 when the
+# far dates are due. At 100, London took 73 places and the 522 national venues took two
+# days to come round, longer than the two days of times each visit fetches.
+PLAYTOMIC_PACED_VENUES = int(os.environ.get("PLAYTOMIC_PACED_VENUES", "250"))
 PLAYTOMIC_EXTENDED_VENUES = int(os.environ.get("PLAYTOMIC_EXTENDED_VENUES", "10"))
 PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS = float(
     os.environ.get("PLAYTOMIC_MIN_REQUEST_INTERVAL_SECONDS", "2.0")
@@ -485,6 +490,8 @@ PLAYTOMIC_CORE_BOUNDS = (51.20, 51.80, -0.70, 0.40)
 # Set by the paced crawler when Playtomic starts 403ing every venue; used to
 # put the provider into a cooldown instead of hammering it every 30 minutes.
 _playtomic_blocked = False
+# What the last paced refresh reached, saved once its slots are written.
+_playtomic_run: Optional[CrawlRun] = None
 
 
 def _is_core_venue(venue) -> bool:
@@ -556,8 +563,10 @@ async def _playtomic_padel_coroutine(
     returns no slots, and an actual 403/429 block stops the run instead of an
     empty 200.
     """
-    global _playtomic_blocked
+    global _playtomic_blocked, _playtomic_run
     _playtomic_blocked = False
+    _playtomic_run = None
+    run_started = datetime.now(timezone.utc)
 
     entry = state.setdefault("playtomic", {})
     attempts: Dict[str, float] = entry.setdefault("venue_attempts", {})
@@ -573,6 +582,12 @@ async def _playtomic_padel_coroutine(
         if slug not in current_slugs:
             del attempts[slug]
 
+    # Without a tenant_id a venue cannot be asked, and would keep its place at the front.
+    missing = sorted(slug for slug in current_slugs if not SLUG_TO_TENANT_ID.get(slug))
+    if missing:
+        logging.warning(f"Playtomic: no tenant_id for {', '.join(missing)}, skipping")
+        venues = [venue for venue in venues if venue.slug not in missing]
+
     freshness = _playtomic_freshness()
     selected = _select_playtomic_venues(
         venues, freshness, attempts, PLAYTOMIC_PACED_VENUES
@@ -584,18 +599,18 @@ async def _playtomic_padel_coroutine(
     attempted = 0
     blocked_venues = 0
     empty_venues = 0
+    timed_out_venues = 0
+    venues_with_times = 0
     consecutive_blocked = 0
     semaphore = asyncio.Semaphore(settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER)
 
     async with httpxAsyncClient() as client:
         for index, venue in enumerate(selected):
-            tenant_id = SLUG_TO_TENANT_ID.get(venue.slug)
-            if not tenant_id:
-                logging.warning(f"Playtomic: no tenant_id for {venue.slug}, skipping")
-                continue
+            tenant_id = SLUG_TO_TENANT_ID[venue.slug]
             venue_dates = (
                 extended_dates if index < PLAYTOMIC_EXTENDED_VENUES else base_dates
             )
+            timed_out = False
             try:
                 venue_slots, blocked = await asyncio.wait_for(
                     crawler.crawl_venue_dates(
@@ -608,7 +623,8 @@ async def _playtomic_padel_coroutine(
                     f"Playtomic: {venue.venue_name} timed out after "
                     f"{PLAYTOMIC_VENUE_TIMEOUT_SECONDS:.0f}s; moving on"
                 )
-                venue_slots, blocked = [], False
+                venue_slots, blocked, timed_out = [], False, True
+                timed_out_venues += 1
             attempts[venue.slug] = time.time()
             attempted += 1
             slots.extend(venue_slots)
@@ -622,7 +638,9 @@ async def _playtomic_padel_coroutine(
             else:
                 consecutive_blocked = 0
 
-            if not venue_slots and not blocked:
+            if venue_slots:
+                venues_with_times += 1
+            elif not blocked and not timed_out:
                 empty_venues += 1
 
             if consecutive_blocked >= PLAYTOMIC_MAX_CONSECUTIVE_BLOCKED:
@@ -634,10 +652,31 @@ async def _playtomic_padel_coroutine(
                 )
                 break
 
+    tried = [attempts[venue.slug] for venue in venues if venue.slug in attempts]
+    _playtomic_run = CrawlRun(
+        provider="playtomic",
+        sport="padel",
+        started_at=run_started,
+        finished_at=datetime.now(timezone.utc),
+        outcome="blocked" if _playtomic_blocked else "ok",
+        venues_total=len(venues),
+        venues_selected=len(selected),
+        venues_reached=venues_with_times + empty_venues,
+        venues_with_times=venues_with_times,
+        venues_empty=empty_venues,
+        venues_blocked=blocked_venues,
+        venues_timed_out=timed_out_venues,
+        venues_never_tried=len(venues) - len(tried),
+        longest_wait_hours=(
+            round((time.time() - min(tried)) / 3600, 1) if tried else None
+        ),
+        slots=len(slots),
+    )
     logging.info(
         f"Playtomic paced refresh: selected {len(selected)}, "
         f"attempted {attempted}, {len(slots)} slot(s), "
         f"{blocked_venues} blocked venue(s), {empty_venues} empty venue(s), "
+        f"{timed_out_venues} timed out, "
         f"date tiers={len(extended_dates)}"
     )
     return slots
@@ -727,6 +766,28 @@ def _write_sport(
         f"{sport}: {len(slots)} slot(s) upserted into {table.__tablename__}"
     )
     return len(slots)
+
+
+def _save_playtomic_run(
+    dry_run: bool, failed_since: Optional[datetime] = None
+) -> None:
+    """Record the run for /health/crawl-runs. Never lets a failure here spoil a crawl."""
+    run = _playtomic_run
+    if failed_since is not None:
+        started_at = failed_since.astimezone(timezone.utc)
+        run = CrawlRun(
+            provider="playtomic",
+            sport="padel",
+            started_at=started_at,
+            finished_at=datetime.now(timezone.utc),
+            outcome="failed",
+        )
+    if dry_run or run is None:
+        return
+    try:
+        _db_write(record_run, engine, run)
+    except Exception as exc:
+        logging.warning(f"Could not record the Playtomic run: {exc!r}")
 
 
 def _record_attempts(
@@ -854,6 +915,8 @@ def _run(args: argparse.Namespace, provider_names: List[str]) -> int:
         )
     except Exception as exc:
         logging.error(f"Residential crawl failed: {exc!r}")
+        if "playtomic" in provider_names:
+            _save_playtomic_run(args.dry_run, failed_since=run_started)
         _record_attempts(state, provider_names, {}, args.dry_run)
         return 1
 
@@ -877,6 +940,9 @@ def _run(args: argparse.Namespace, provider_names: List[str]) -> int:
     # writer would time out waiting for a connection and lose its sport.
     with ThreadPoolExecutor(max_workers=_max_writers()) as pool:
         list(pool.map(write, sorted(slots_by_sport, key=lambda s: -len(slots_by_sport[s]))))
+
+    if "playtomic" in provider_names:
+        _save_playtomic_run(args.dry_run)
 
     _record_attempts(
         state,

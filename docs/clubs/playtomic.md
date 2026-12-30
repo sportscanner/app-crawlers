@@ -34,6 +34,8 @@ Playtomic padel is disabled in the shared pipeline (`PLAYTOMIC_PADEL_ENABLED=Fal
 
 The worker does not sweep every venue every run. It selects a paced rotation:
 
+- 250 venues a run (`PLAYTOMIC_PACED_VENUES`), so the whole list takes about three runs. It was 100 until 30 December 2026: a lap then took two days, longer than the two days of times each visit fetches, so 277 of 522 venues outside London showed nothing.
+- `GET /health/crawl-runs` shows how many venues each run reached and how many were blocked. The laptop is the only machine that can run this: when it is off, Playtomic padel, tennis and pickleball all stop.
 - London and Greater London venues first, national venues fill the remaining slots.
 - Per-venue attempt timestamps in `~/Library/Logs/sportscanner/residential-crawl-state.json` advance the rotation even when a venue returns no slots. The old query selected the 131 venues with no padel rows on every run, which starved everything else.
 - Today and tomorrow are fetched for every selected venue. The mid-week and far date tiers are fetched for the first `PLAYTOMIC_EXTENDED_VENUES` in each batch when those tiers are due.
