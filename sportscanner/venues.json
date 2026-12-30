@@ -2014,7 +2014,7 @@
         ]
       },
       {
-        "venue_name": "Clapham Recreation Centre",
+        "venue_name": "Clapham Leisure Centre",
         "slug": "clapham-leisure-centre",
         "location": {
           "postcode": "SW4 6DB",
@@ -2261,8 +2261,20 @@
           "latitude": 51.5162
         },
         "sports": [
-          "squash",
           "tennis"
+        ]
+      },
+      {
+        "venue_name": "Westway Portobello Fitness Club",
+        "slug": "westway-portobello-fitness-club",
+        "location": {
+          "postcode": "W10 5XL",
+          "address": "3-5 Thorpe Close, London W10 5XL",
+          "latitude": 51.518173,
+          "longitude": -0.208911
+        },
+        "sports": [
+          "squash"
         ]
       },
       {
@@ -4202,10 +4214,10 @@
         "venue_name": "Noak Hill Sports Complex",
         "slug": "noak-hill-sports-complex",
         "location": {
-          "postcode": "RM3 7YL",
-          "address": "Noak Hill Road, Romford, London, RM3 7YL",
-          "latitude": 51.61299,
-          "longitude": 0.21411
+          "postcode": "RM3 7FL",
+          "address": "Noak Hill Road, Romford, London, RM3 7FL",
+          "latitude": 51.611568,
+          "longitude": 0.209071
         },
         "sports": [
           "tennis"
@@ -4215,8 +4227,8 @@
         "venue_name": "Paddington Recreation Ground",
         "slug": "paddington-recreation-ground",
         "location": {
-          "postcode": "W9 1PF",
-          "address": "Randolph Avenue, London, W9 1PF",
+          "postcode": "W9 1PD",
+          "address": "Randolph Avenue, London, W9 1PD",
           "latitude": 51.53056,
           "longitude": -0.190916
         },
@@ -4372,7 +4384,7 @@
         "venue_name": "Broadwater Farm Community Centre",
         "slug": "broadwater-farm-community-centre",
         "location": {
-          "postcode": "N17 6HG",
+          "postcode": "N17 6HE",
           "address": "Adams Road, Tottenham, London N17 6HE",
           "longitude": -0.08448,
           "latitude": 51.595719
@@ -5053,7 +5065,7 @@
         ]
       },
       {
-        "venue_name": "The Padel Barn",
+        "venue_name": "Bosworth Barns",
         "slug": "thepadelbarn",
         "location": {
           "postcode": "CV13 6PA",
@@ -6241,8 +6253,8 @@
         "venue_name": "Nexo Padel",
         "slug": "nexo-padel",
         "location": {
-          "postcode": "\u00a0BB2\u00a03FP",
-          "address": "Nexo Padel Unit 13, Iron Business Park, Great Bolton Street , Blackburn, \u00a0BB2\u00a03FP",
+          "postcode": " BB2 3FP",
+          "address": "Nexo Padel Unit 13, Iron Business Park, Great Bolton Street , Blackburn,  BB2 3FP",
           "latitude": 53.74191115,
           "longitude": -2.48412728
         },
@@ -7115,7 +7127,7 @@
         ]
       },
       {
-        "venue_name": "Padel Studios Coventry",
+        "venue_name": "Padel Haus Studios Coventry",
         "slug": "padel-studios-coventry",
         "location": {
           "postcode": "CV7 9QS",
@@ -7466,7 +7478,7 @@
         ]
       },
       {
-        "venue_name": "The Padel Barn",
+        "venue_name": "Rural Racquets Sedgefield",
         "slug": "the-padel-barn",
         "location": {
           "postcode": "TS21 1LG",
@@ -7717,7 +7729,7 @@
         ]
       },
       {
-        "venue_name": "Galgorm Castle",
+        "venue_name": "Galgorm Padel Club",
         "slug": "galgorm-castle",
         "location": {
           "postcode": "BT42 1HL",
@@ -7834,7 +7846,7 @@
         ]
       },
       {
-        "venue_name": "Tour Padel - Avery Hill Campus",
+        "venue_name": "Tour Padel Greenwich",
         "slug": "tour-padel-avery-hill-campus",
         "location": {
           "postcode": "SE9 2UG",
@@ -8591,7 +8603,7 @@
         ]
       },
       {
-        "venue_name": "Padel Padel Eltham",
+        "venue_name": "Padel Padel Greenwich",
         "slug": "padel-padel-eltham",
         "location": {
           "postcode": "SE9 6SF",
@@ -9177,11 +9189,11 @@
         ]
       },
       {
-        "venue_name": "The Padel Barn Leeming Bar",
+        "venue_name": "Rural Racquets Leeming Bar",
         "slug": "the-padel-barn-leeming-bar",
         "location": {
-          "postcode": "DL79UL",
-          "address": "Unit 8, The Olive Grove, Northallerton, DL79UL",
+          "postcode": "DL7 9UL",
+          "address": "Unit 8, The Olive Grove, Northallerton, DL7 9UL",
           "latitude": 54.3056617,
           "longitude": -1.5640208
         },
@@ -13555,7 +13567,7 @@
         "slug": "knightwood-leisure-centre",
         "location": {
           "postcode": "SO53 4SJ",
-          "address": "Skys Wood Road, Valley Park, Chandler\u2019s Ford, Eastleigh, Hampshire, SO53 4SJ",
+          "address": "Skys Wood Road, Valley Park, Chandler’s Ford, Eastleigh, Hampshire, SO53 4SJ",
           "latitude": 50.980137,
           "longitude": -1.402473
         },
@@ -15422,8 +15434,8 @@
         "venue_name": "Padel Xtra Beckenham",
         "slug": "padelxtrabeckenham",
         "location": {
-          "postcode": "BR3 3BE",
-          "address": "2 Hawksbrook Ln, Beckenham, BR3 3BE",
+          "postcode": "BR3 3SR",
+          "address": "2 Hawksbrook Ln, Beckenham, BR3 3SR",
           "latitude": 51.387878,
           "longitude": -0.021751
         },
@@ -19025,10 +19037,10 @@
         "venue_name": "Littleborough Sports Centre",
         "slug": "littleborough-sports-centre",
         "location": {
-          "postcode": "OL15 9NR",
-          "address": "Calderbrook Road, Littleborough, Lancashire",
-          "latitude": 53.658471,
-          "longitude": -2.092265
+          "postcode": "OL15 9JN",
+          "address": "Calderbrook Road, Littleborough, Lancashire, OL15 9JN",
+          "latitude": 53.651665,
+          "longitude": -2.100829
         },
         "sports": [
           "badminton",
@@ -19146,10 +19158,10 @@
         "venue_name": "Kirkcaldy Leisure Centre",
         "slug": "kirkcaldy-leisure-centre",
         "location": {
-          "postcode": "KY1 1NG",
-          "address": "Esplanade, Kirkcaldy, Fife",
-          "latitude": 56.109241,
-          "longitude": -3.157217
+          "postcode": "KY1 1HR",
+          "address": "Esplanade, Kirkcaldy, Fife, KY1 1HR",
+          "latitude": 56.110778,
+          "longitude": -3.156049
         },
         "sports": [
           "badminton",
@@ -19174,10 +19186,10 @@
         "venue_name": "Michael Woods Sports and Leisure Centre",
         "slug": "michael-woods-sports-and-leisure-centre",
         "location": {
-          "postcode": "KY6 2QY",
-          "address": "Viewfield Road, Glenrothes, Fife",
-          "latitude": 56.184482,
-          "longitude": -3.177122
+          "postcode": "KY6 2RD",
+          "address": "Viewfield Road, Glenrothes, Fife, KY6 2RD",
+          "latitude": 56.183861,
+          "longitude": -3.176525
         },
         "sports": [
           "badminton",
@@ -20265,7 +20277,7 @@
     "organisation_website": "https://great-aycliffe.xnlcloud.com",
     "venues": [
       {
-        "venue_name": "Great Aycliffe Sports Complex",
+        "venue_name": "Oakleaf Sports Complex",
         "slug": "great-aycliffe-sports-complex",
         "location": {
           "postcode": "DL5 6QZ",
@@ -21670,7 +21682,6 @@
           "longitude": -0.329469
         },
         "sports": [
-          "badminton",
           "tennis"
         ]
       },

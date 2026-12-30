@@ -44,6 +44,8 @@ MEMBERS_ONLY: Dict[str, str] = {
     "cd12c210": "Only members can book. They can bring guests.",
     # JCB Golf & Country Club
     "54e9dfe0": "For padel members. Membership is by application.",
+    # Woodford Wells Club: Playtomic says "(Members Only)"
+    "9ad7a41b": "Only club members can book the padel courts.",
     # The Warwickshire
     "ec935a90": "For Signature members and their guests.",
 }

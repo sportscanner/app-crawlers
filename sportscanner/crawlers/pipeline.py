@@ -714,7 +714,7 @@ def bookteq_scraping_pipeline() -> bool:
     run_started = datetime.now()
     dates = [date.today() + timedelta(days=i) for i in range(10)]
     venues = [v for v in get_all_sports_venues(engine) if v.slug in BOOKTEQ_VENUES]
-    slots_by_sport = asyncio.run(
+    slots_by_sport, read = asyncio.run(
         crawl_bookteq(venues, dates, os.environ.get("STATE_DIRECTORY"))
     )
     for sport, table in (
@@ -724,10 +724,13 @@ def bookteq_scraping_pipeline() -> bool:
         ("tennis", TennisMasterTable),
     ):
         slots = fill_estimated_prices(slots_by_sport[sport])
-        if not slots:
-            logging.warning(f"Bookteq {sport}: no slots, table left untouched")
-            continue
-        insert_records_to_table(slots, table)
+        if slots:
+            insert_records_to_table(slots, table)
+        # Bookteq stops listing a time once the notice a venue asks for has passed.
+        keys = [v.composite_key for v in read if sport in v.sports]
+        closed = close_unlisted_slots(table, keys, dates, run_started)
+        if closed:
+            logging.info(f"Bookteq {sport}: {closed} time(s) no longer listed, closed")
         record_slot_history(table, run_started)
     return any(slots_by_sport.values())
 

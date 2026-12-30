@@ -18,5 +18,13 @@ DISABLED_VENUES: Dict[str, str] = {
     "e8a78589": "Barn Elms Sports Trust: its padel court is booked on Playtomic (378ae55a), ClubSpark lists no times",
     "733927fd": "PadelGrid: runs tournaments at other clubs and has no courts of its own",
     "69785f88": "East Finchley - Bishop Douglass: the same school as 8f50ab26, which now gets its sessions",
+    "13ba0211": "The Angmering School: its booking page only offers football",
     "c2528689": "Christ's College Finchley: the same school as c5f549be, which now gets its sessions",
+}
+
+# Sports taken off a venue that stays. `sync_venues.py` never removes a sport just because
+# venues.json lacks it, so say so here, and take it out of venues.json too.
+REMOVED_SPORTS: Dict[str, Dict[str, str]] = {
+    "f617ad61": {"badminton": "Loreto College: not on its booking page"},
+    "1aa36c73": {"squash": "Westway Sports & Fitness Centre: the courts are at Westway Portobello Fitness Club"},
 }

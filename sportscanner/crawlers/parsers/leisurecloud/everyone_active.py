@@ -303,7 +303,7 @@ SQUASH = {
     "watford-leisure-centre-woodside": "056SQUA050SC001",
     "wellington-sports-centre": "223SQUA045SC001",
     "west-lindsey-leisure-centre": "063SQUA045SC001",
-    "westway-sports-fitness-centre": "163SQUASH",
+    "westway-portobello-fitness-club": "163SQUASH",
     "whitwick-and-coalville-leisure-centre": "265SQUA045SC001",
     "william-penn-leisure-centre": "194SQUA040SC001",
     "winchester-sport-leisure-park": "252SQUA050SC001",

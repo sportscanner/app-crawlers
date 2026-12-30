@@ -84,6 +84,7 @@ _BOOKING_SLUG_OVERRIDES: Dict[str, Optional[str]] = {
     "the-padel-hub-n20-ltd": "the-padel-hub-n20-north-london",
     "brent-x": "social-sports-brent-cross",
     "wembley-padel": "social-sports-wembley",
+    "padel-padel-eltham": "padel-padel-greenwich",
 }
 # Note: newly added venues whose API tenant_uids match their public club-page
 # slugs need no override.
@@ -965,7 +966,8 @@ async def _fetch_resource_indoor_map(slug: str) -> Dict[str, bool]:
             await _pace_indoor_request()
             async with CurlAsyncSession() as session:
                 resp = await session.get(
-                    f"{PLAYTOMIC_ORGANISATION_WEBSITE}/clubs/{slug}",
+                    f"{PLAYTOMIC_ORGANISATION_WEBSITE}/clubs/"
+                    f"{_BOOKING_SLUG_OVERRIDES.get(slug) or slug}",
                     headers=_HEADERS,
                     impersonate=next_impersonate_profile(),
                     timeout=20,

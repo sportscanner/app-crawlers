@@ -25,7 +25,7 @@ OPENING_SOON: Dict[str, Optional[date]] = {
     "379c4772": None,  # Without A Padel
     "3f1ba83f": None,  # Panoramic Padel
     "2209d36f": None,  # Power Leeds West: "January 2027"
-    "b60ccde3": date(2026, 12, 31),  # Love Padel Club Sawley Nottingham
+    "b60ccde3": date(2027, 3, 1),  # Love Padel Club Sawley Nottingham
 }
 
 
