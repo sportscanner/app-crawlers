@@ -56,7 +56,8 @@ Price: each slot carries `durationPrices.base` (`{"60": 20, "90": 20, "120": 20}
 the whole-court price for that duration; `openMatch` is the per-player price for
 joining a match and is ignored. Prices differ per court (single courts are
 cheaper, e.g. Milton Keynes £8 single vs £17 double at the same time), so a row
-carries the cheapest free court's 60-minute price.
+carries the cheapest free double court's 60-minute price, and a single court's only
+when no double is free.
 
 `spaces` counts the courts free for that 60-minute slot, `spaces_unit` is
 `court`.

@@ -74,3 +74,8 @@ PadelStars grids that were checked and not added:
 
 Acorn Padel Club and Zing Padel Hemel Hempstead return 404 on every page (December
 2026). They are listed in `CLOSED_HOSTS` in `core/venues.py` and not requested.
+
+## Booking links
+
+`Grid.aspx?id={grid_id}&date=dd-mm-yyyy` opens the right centre and day. Without the id a
+shared site such as PadelStars opens on its first centre, Reading.

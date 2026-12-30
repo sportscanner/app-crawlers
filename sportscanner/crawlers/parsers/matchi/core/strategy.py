@@ -211,51 +211,52 @@ def _parse_listslots_html(html_content: str, facility_slug: str) -> List[MatchiS
     soup = BeautifulSoup(html_content, "html.parser")
     slots: List[MatchiSlot] = []
 
-    # Build panel-id → end_timestamp map from booking links
-    panel_end_ts: Dict[str, int] = {}
-    for panel in soup.select("div.panel.panel-default[id]"):
-        panel_id = panel["id"]
-        for link in panel.find_all("a", href=True):
-            # Signed-out links wrap the booking address in returnUrl, so it is encoded.
-            end_m = re.search(r"\bend=(\d+)", unquote(link["href"]))
-            if end_m:
-                panel_end_ts[panel_id] = int(end_m.group(1))
-                break
-
     for button in soup.select("button.btn-slot"):
         target = button.get("data-target", "").lstrip("#")
         ts_match = re.search(r"_(\d+)$", target)
         if not ts_match:
             continue
         start_ts_ms = int(ts_match.group(1))
-        facility_id = target[: target.rfind("_")]
-
-        raw_slots = button.get("data-slots", "[]")
         try:
-            slot_id_list: List[str] = json.loads(html_lib.unescape(raw_slots))
+            free: List[str] = json.loads(html_lib.unescape(button.get("data-slots", "[]")))
         except json.JSONDecodeError:
             continue
-        if not slot_id_list:
+        if not free:
             continue
 
-        end_ts_ms = panel_end_ts.get(target)
-        duration_minutes = 90  # padel default
-        if end_ts_ms is not None:
-            duration_minutes = (end_ts_ms - start_ts_ms) // 60_000
-        else:
-            end_ts_ms = start_ts_ms + duration_minutes * 60_000
+        # Courts free at one start time can be let for different lengths, so each
+        # booking link is read, not just the first.
+        panel = soup.find("div", id=target)
+        by_end: Dict[int, List[Tuple[str, bool]]] = {}
+        for link in panel.find_all("a", href=True) if panel else []:
+            # Signed-out links wrap the booking address in returnUrl, so it is encoded.
+            href = unquote(link["href"])
+            end = re.search(r"\bend=(\d+)", href)
+            slot_id = re.search(r"\bslotIds=([\w-]+)", href)
+            if not end or not slot_id or slot_id.group(1) not in free:
+                continue
+            row = link.find_parent("tr")
+            single = bool(row) and "single" in row.get_text(" ").lower()
+            by_end.setdefault(int(end.group(1)), []).append((slot_id.group(1), single))
+        if not by_end:  # padel default
+            by_end = {start_ts_ms + 90 * 60_000: [(slot_id, False) for slot_id in free]}
 
-        slots.append(
-            MatchiSlot(
-                facility_id=facility_id,
-                facility_name="",
-                facility_slug=facility_slug,
-                start_timestamp_ms=start_ts_ms,
-                end_timestamp_ms=end_ts_ms,
-                slot_ids=slot_id_list,
-                duration_minutes=duration_minutes,
+        for end_ts_ms, courts in by_end.items():
+            doubles = [slot_id for slot_id, single in courts if not single]
+            slots.append(
+                MatchiSlot(
+                    facility_id=target[: target.rfind("_")],
+                    facility_name="",
+                    facility_slug=facility_slug,
+                    start_timestamp_ms=start_ts_ms,
+                    end_timestamp_ms=end_ts_ms,
+                    slot_ids=[slot_id for slot_id, _ in courts],
+                    duration_minutes=(end_ts_ms - start_ts_ms) // 60_000,
+                    priced_slot_ids=doubles or [slot_id for slot_id, _ in courts],
+                    only_singles=not doubles,
+                    mixed_courts=len(by_end) > 1 or any(single for _, single in courts),
+                )
             )
-        )
 
     return slots
 
@@ -422,6 +423,9 @@ class MatchiSlotFetcher:
     ) -> None:
         if not found:
             return
+        # At these clubs a price saved before courts were told apart may be for another
+        # kind of court, so they use a key of their own.
+        mixed = {slot.facility_slug for _, slot in found if slot.mixed_courts}
         keys = [
             prices.price_key(
                 record.composite_key,
@@ -429,10 +433,15 @@ class MatchiSlotFetcher:
                 record.date,
                 record.starting_time,
                 slot.duration_minutes,
+                (
+                    ""
+                    if slot.facility_slug not in mixed
+                    else ":singles" if slot.only_singles else ":doubles"
+                ),
             )
             for record, slot in found
         ]
-        wanted = {key: slot.slot_ids for key, (_, slot) in zip(keys, found)}
+        wanted = {key: slot.priced_slot_ids or slot.slot_ids for key, (_, slot) in zip(keys, found)}
         limit = prices.QUOTES_PER_RUN.get(self.category, prices.QUOTES_PER_RUN_OTHERS)
         saved = await asyncio.to_thread(prices.load_prices)
         quoted = await prices.quote(

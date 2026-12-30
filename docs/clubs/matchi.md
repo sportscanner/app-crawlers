@@ -29,7 +29,10 @@ Matchi replies 429 after 35 to 40 of these a minute (measured 29 December 2026),
 crawl asks for at most 30 start times it has no recent price for, 24 of them padel, one
 every two seconds (`matchi/core/prices.py`). One that gives no
 answer is tried again a day later; a 429 or five failures in a row end the run. Prices are kept
-in `court_price` by weekday, start time and length, and checked again after two weeks.
+in `court_price` by weekday, start time and length, and checked again after a week.
+Courts free at one start time get a row per session length. Where a club has singles courts,
+only doubles courts set the price, under a key ending `:doubles`; a time with only singles
+courts free uses `:singles`.
 Slots without one yet are "N/A" and get a "~" estimate, which stays out of the reports.
 
 Until 30 December 2026 every padel slot was written as £55.00, an invented figure that

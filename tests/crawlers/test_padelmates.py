@@ -88,6 +88,10 @@ def test_padelmates_response_parser_strategy():
     parser = PadelMatesResponseParserStrategy()
 
     raw_content = {
+        "originalCourts": [
+            {"_id": court, "sport": {"padel": True}, "double": True}
+            for court in ("c1", "c2", "c3")
+        ],
         "allSlots": [
             {
                 "courtName": "Court 1",
@@ -226,33 +230,56 @@ def test_venue_definitions():
     assert core_slugs.issubset(found_slugs)
 
 
-def test_pickleball_courts_are_kept_out_of_padel():
-    def slot(name):
-        return {
-            "courtName": name,
-            "courtId": name,
-            "duration": 60,
-            "price": 20.0,
-            "startDatetime": "2026-08-24T08:00:00+00:00",
-            "endDatetime": "2026-08-24T09:00:00+00:00",
-        }
-
-    def spaces(category, slug, names):
-        (request,) = PadelMatesRequestStrategy(category).generate_request_details(
-            _make_sports_venue(slug, slug), date(2026, 8, 24)
+def _parse(category, courts):
+    """`courts`: (id, sport, is doubles, price), all free at the same hour."""
+    (request,) = PadelMatesRequestStrategy(category).generate_request_details(
+        _make_sports_venue("racquetgarden", "Club"), date(2026, 8, 24)
+    )
+    return PadelMatesResponseParserStrategy().parse(
+        RawResponseData(
+            status_code=200,
+            headers={},
+            requestMetadata=request,
+            content={
+                "originalCourts": [
+                    {"_id": name, "sport": {"padel": False, sport: True}, "double": double}
+                    for name, sport, double, _ in courts
+                ],
+                "allSlots": [
+                    {
+                        "courtName": name,
+                        "courtId": name,
+                        "duration": 60,
+                        "price": price,
+                        "startDatetime": "2026-08-24T08:00:00+00:00",
+                        "endDatetime": "2026-08-24T09:00:00+00:00",
+                    }
+                    for name, _, _, price in courts
+                ],
+            },
         )
-        rows = PadelMatesResponseParserStrategy().parse(
-            RawResponseData(
-                status_code=200,
-                headers={},
-                requestMetadata=request,
-                content={"allSlots": [slot(name) for name in names]},
-            )
-        )
-        return [row.spaces for row in rows]
+    )
 
-    mixed = ["Padel 1", "Padel 2", "Pickleball 1"]
-    assert spaces("Padel", "racquetgarden", mixed) == [2]
-    assert spaces("Pickleball", "racquetgarden", mixed) == [1]
-    # A club with no padel does not name the sport on its courts.
-    assert spaces("Pickleball", "foxespickleball", ["Court 1"]) == [1]
+
+def test_only_courts_of_the_sport_are_listed():
+    """Marvel Padel's therapy suites and Telford's tennis courts were sold as padel."""
+    courts = [
+        ("Court 1", "padel", True, 40.0),
+        ("Wellness Suite 1", "wellness", True, 12.0),
+        ("Tennis Court 2", "tennis", True, 5.0),
+        ("Court 9", "pickleball", True, 20.0),
+    ]
+    for category, price in (("Padel", "£40.00"), ("Pickleball", "£20.00")):
+        [row] = _parse(category, courts)
+        assert (row.spaces, row.price) == (1, price)
+    assert _parse("Padel", courts[1:]) == []
+
+
+def test_price_is_the_cheapest_doubles_court():
+    singles = ("Court 5", "padel", False, 25.0)
+    [row] = _parse(
+        "Padel",
+        [("Centre", "padel", True, 100.0), ("Court 2", "padel", True, 80.0), singles],
+    )
+    assert (row.spaces, row.price) == (3, "£80.00")
+    assert _parse("Padel", [singles])[0].price == "£25.00"

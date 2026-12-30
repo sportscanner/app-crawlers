@@ -281,3 +281,51 @@ def test_a_price_per_player_becomes_a_price_per_court(monkeypatch):
 
     asyncio.run(go())
     assert [record.price for record, _ in found] == ["£32.00", "£8.00"]
+
+
+def _panel(start, courts):
+    ids = ",".join(f"&quot;{slot}&quot;" for slot, _, _ in courts)
+    rows = "".join(
+        f"""<li><table><tr><td>{name}</td><td><a href="/login/auth?returnUrl=%2Fbook%3FslotIds
+%3D{slot}%26start%3D{start}%26end%3D{start + minutes * 60000}%26sportIds%3D5">Book</a></td></tr></table></li>""".replace("\n", "")
+        for slot, name, minutes in courts
+    )
+    return f"""<button class="btn btn-slot" data-target="#1_{start}" data-slots="[{ids}]">07</button>
+      <div class="panel panel-default collapse" id="1_{start}">{rows}</div>"""
+
+
+def test_courts_of_different_lengths_get_a_row_each():
+    """Withdean showed the price of a 60 minute court on a 90 minute one."""
+    from sportscanner.crawlers.parsers.matchi.core.strategy import _parse_listslots_html
+
+    page = _panel(1798956000000, [("a", "Court 1", 90), ("b", "Court 3", 60)])
+    slots = _parse_listslots_html(page, "game4padelbrighton")
+    assert {(s.duration_minutes, tuple(s.slot_ids)) for s in slots} == {(90, ("a",)), (60, ("b",))}
+
+
+def test_singles_courts_do_not_set_the_price(monkeypatch):
+    """The Warehouse showed £16, its singles price, when doubles courts cost £32."""
+    from sportscanner.crawlers.parsers.matchi.core.strategy import _parse_listslots_html
+
+    page = _panel(1798956000000, [("a", "Court 2", 60), ("b", "Court 6 (Singles)", 60)])
+    [slot] = _parse_listslots_html(page, "bsltc")
+    assert (len(slot.slot_ids), slot.priced_slot_ids) == (2, ["a"])
+
+    fetcher = MatchiSlotFetcher()
+    record = fetcher._to_unified(slot, {"bsltc": _make_venue("bsltc")}, date(2027, 1, 3))
+    # A price saved under the old key may be a singles price, so it is not used.
+    old = (record.composite_key, "matchi:5:60", record.date.weekday(), record.starting_time)
+    _, written = _book(monkeypatch, {old: (16.0, datetime.now())})
+    asked = []
+
+    def handler(request):
+        asked.extend(request.url.params.get_list("slotId"))
+        return httpx.Response(200, json=[{"slotId": "a", "currency": "GBP", "price": 32.0}])
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await fetcher._add_prices(client, [(record, slot)])
+
+    asyncio.run(go())
+    assert (asked, record.price) == (["a"], "£32.00")
+    assert [key[1] for key in written] == ["matchi:5:60:doubles"]

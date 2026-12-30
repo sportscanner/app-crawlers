@@ -232,3 +232,11 @@ def test_padelos_crawler_wires_strategies():
     assert isinstance(crawler.request_strategy, PadelOSRequestStrategy)
     assert isinstance(crawler.response_parser_strategy, PadelOSResponseParserStrategy)
     assert crawler.organisation_website == PADELOS_ORGANISATION_WEBSITE
+
+
+def test_padelos_singles_court_does_not_set_the_price():
+    """Milton Keynes showed £8, its singles price, when doubles courts cost £17."""
+    payload = _payload()
+    payload["data"][1]["court_size"] = "Single"  # the £12 court
+    rows = PadelOSResponseParserStrategy().parse(_raw_response(payload))
+    assert {r.starting_time: r.price for r in rows}[time(10, 30)] == "£20.00"

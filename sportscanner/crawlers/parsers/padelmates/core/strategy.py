@@ -45,7 +45,11 @@ from sportscanner.crawlers.parsers.core.schemas import (
     RequestDetailsWithMetadata,
     UnifiedParserSchema,
 )
-from sportscanner.crawlers.parsers.padelmates.core.schema import PadelMatesSlot
+from sportscanner.crawlers.parsers.padelmates.core.schema import (
+    PadelMatesCourt,
+    PadelMatesSlot,
+)
+from sportscanner.crawlers.parsers.utils import doubles_first_price
 from sportscanner.logger import logging
 
 PADEL_MATES_ORGANISATION_WEBSITE = "https://padelmates.se"
@@ -151,14 +155,6 @@ CLUB_SLUG_TO_CLUB_ID: Dict[str, str] = {
 _LONDON_TZ = ZoneInfo("Europe/London")
 
 
-# Clubs with no padel. Their courts are just "Court 1", "Court 2" and so on.
-PICKLEBALL_ONLY_CLUBS = {"foxespickleball", "thetartandinkhub"}
-
-
-def is_pickleball_court(court_name: str, club_slug: str) -> bool:
-    return club_slug in PICKLEBALL_ONLY_CLUBS or "pickle" in court_name.lower()
-
-
 def _london_day_bounds_utc_ms(fetch_date: date) -> tuple[int, int]:
     """Epoch-millisecond bounds of a London calendar day, as the API expects
     them (the SPA sends day boundaries computed in the club's timezone). A
@@ -231,6 +227,13 @@ class PadelMatesResponseParserStrategy(AbstractResponseParserStrategy):
             return []
         try:
             slots = self._transform_raw_response_to_typed(raw_response.content)
+            courts = {
+                court.id: court
+                for court in (
+                    PadelMatesCourt(**item)
+                    for item in raw_response.content.get("originalCourts", [])
+                )
+            }
         except Exception as e:
             logging.error(
                 f"Unable to apply PadelMatesSlot schema to raw API json:\n{e!r}"
@@ -241,16 +244,14 @@ class PadelMatesResponseParserStrategy(AbstractResponseParserStrategy):
         # reservation or open match (e.g. a 60-min option clipping a booked
         # hour): it appears in the price list but cannot be cleanly booked,
         # so treat it as unavailable rather than counting it as a free court.
-        # The response mixes sports. Only the court name says which one it is.
-        club_slug = raw_response.requestMetadata.metadata.sportsCentre.slug
-        want_pickleball = (
-            raw_response.requestMetadata.metadata.category.lower() == "pickleball"
-        )
+        # The response mixes sports, and spa rooms too: each court says what it is.
+        sport = raw_response.requestMetadata.metadata.category.lower()
         bookable = [
             s
             for s in slots
             if not s.reservedIntersection
-            and is_pickleball_court(s.courtName, club_slug) == want_pickleball
+            and s.courtId in courts
+            and courts[s.courtId].sport.get(sport)
         ]
 
         slot_map: Dict[tuple, List[PadelMatesSlot]] = defaultdict(list)
@@ -264,13 +265,16 @@ class PadelMatesResponseParserStrategy(AbstractResponseParserStrategy):
 
         unified_schema_output: List[UnifiedParserSchema] = []
         for (start_dt, duration_min), group in sorted(slot_map.items()):
+            price = doubles_first_price(
+                (slot.price, not courts[slot.courtId].double) for slot in group
+            )
             unified_schema_output.append(
                 UnifiedParserSchema(
                     category=raw_response.requestMetadata.metadata.category,
                     starting_time=start_dt.time(),
                     ending_time=(start_dt + timedelta(minutes=duration_min)).time(),
                     date=start_dt.date(),
-                    price=f"£{group[0].price:.2f}",
+                    price=f"£{price:.2f}",
                     spaces=len(group),
                     composite_key=raw_response.requestMetadata.metadata.sportsCentre.composite_key,
                     last_refreshed=raw_response.requestMetadata.metadata.last_refreshed,
