@@ -85,6 +85,7 @@ _BOOKING_SLUG_OVERRIDES: Dict[str, Optional[str]] = {
     "brent-x": "social-sports-brent-cross",
     "wembley-padel": "social-sports-wembley",
     "padel-padel-eltham": "padel-padel-greenwich",
+    "cpadel-cholmondeley-rackets-club": "cholmondeley-rackets-club",
 }
 # Note: newly added venues whose API tenant_uids match their public club-page
 # slugs need no override.
@@ -119,6 +120,10 @@ _HEADERS = {
 # Stable mapping of venues.json slug (= Playtomic tenant_uid) → tenant_id (UUID).
 # tenant_id never changes — add new venues here when they are added to venues.json.
 SLUG_TO_TENANT_ID: Dict[str, str] = {
+    "acorn-padel-club": "3a492c47-4e29-4473-af3c-82bca3e2e5a9",
+    "padel-united-north-london-bushey": "6e193412-cb73-4529-b3b2-947dbdc1f19b",
+    "house-of-racquet": "c9939cde-0056-416a-a080-d4d6751c573e",
+    "hybrid-fitness-wimbledon": "e1c407e5-5362-4e38-adeb-834fd207f3eb",
     "the-hive-london": "4ab18f91-d6bb-440e-b890-4d5422a786fc",
     "padel-box-bermondsey": "a95b1ddd-ea5a-4516-86a8-cf3825ebe760",
     "georgians-padel": "7c3575d5-8285-4199-a9e1-961118269bfe",
