@@ -47,6 +47,9 @@ class Source:
     feed_url: Optional[str] = None
     # Other `organisation_website`s in venues.json whose venues are in this feed too.
     other_websites: Tuple[str, ...] = ()
+    # The operator's Gladstone booking site, when it answers our crawl server. Its quotes
+    # replace the feed's prices, which are today's even for a day after they go up.
+    quotes_host: Optional[str] = None
 
     @property
     def websites(self) -> FrozenSet[str]:
@@ -111,6 +114,7 @@ TOWER_HAMLETS = Source(
         "tennis": {"JOSC": ("JACT000030",), "MEPLS": ("MACT000034",)},
     },
     booking_url=_calendar("towerhamletscouncil"),
+    quotes_host="towerhamletscouncil.gladstonego.cloud",
     min_venues=2,
     unpriced_is_full=True,
     unpriced_day_unknown=frozenset({"tennis"}),
@@ -145,6 +149,7 @@ def _gladstone_operator(
     price_rule_checks: Tuple[str, ...] = (),
     outdoor: Tuple[str, ...] = (),
     separate_courts: bool = False,
+    quotes: bool = False,
 ) -> Source:
     """A council on Gladstone Go whose booking site refuses our crawlers but whose open
     feed does not. With `price_rule_checks` the feed counts a hall as one court, so all
@@ -164,6 +169,7 @@ def _gladstone_operator(
         separate_courts=separate_courts,
         count_unreliable=ids - set(price_rule_checks) if price_rule_checks else frozenset(),
         price_rule_checks=frozenset(price_rule_checks),
+        quotes_host=f"{tenant}.gladstonego.cloud" if quotes else None,
     )
 
 
@@ -424,6 +430,7 @@ TONBRIDGE = _gladstone_operator(
         },
     },
     min_venues=1,
+    quotes=True,
 )
 
 THANET = _gladstone_operator(
@@ -480,6 +487,7 @@ ONE_LEISURE = _gladstone_operator(
     min_venues=1,
     outdoor=("DB001", "DB001A"),
     separate_courts=True,
+    quotes=True,
 )
 
 _LAMPTON_ACTIVITIES = {

@@ -22,6 +22,7 @@ from sportscanner.crawlers.parsers.gladstonego.core.venues import (
     CLOUD_BLOCKED_HOSTS,
     GLADSTONE_TENANTS,
 )
+from sportscanner.crawlers.parsers.leisurecloud.sources import SOURCES
 from sportscanner.crawlers.parsers.mytimeactive.core.schema import (
     GladstoneGoSessionSchema,
 )
@@ -71,13 +72,27 @@ def load_prices() -> Dict[PriceKey, float]:
     return {(r[0], r[1], r[2], r[3]): r[4] for r in rows}
 
 
-def _slot_references(sessions: list, site_id: str, day: date) -> Dict[time, str]:
+def _quoted_venue(slug: str, website: str) -> Optional[dict]:
+    """Where to quote a venue: its host, site and activities. None when we cannot. Venues
+    we read from an open data feed have no site id here, and their activities need none."""
+    for source in SOURCES:
+        if source.quotes_host and website in source.websites:
+            activity_ids = {
+                sport: venues[slug] for sport, venues in source.activities.items() if slug in venues
+            }
+            if activity_ids:
+                return {"host": source.quotes_host, "site_id": None, "activity_ids": activity_ids}
+    tenant = GLADSTONE_TENANTS.get(slug)
+    return tenant if tenant and tenant["host"] not in CLOUD_BLOCKED_HOSTS else None
+
+
+def _slot_references(sessions: list, site_id: Optional[str], day: date) -> Dict[time, str]:
     """One quotable slot per start time. Every court costs the same, and a taken slot
     is quoted like a free one."""
     found: Dict[time, str] = {}
     for raw in sessions:
         session = GladstoneGoSessionSchema(**raw)
-        if (session.date, session.siteId) != (day.isoformat(), site_id):
+        if session.date != day.isoformat() or site_id not in (None, session.siteId):
             continue
         if not session.webBookable:
             continue
@@ -121,12 +136,12 @@ def _quote_host(host: str, venues: List[tuple], fresh: set) -> List[dict]:
                 for offset in range(1, _DAYS_AHEAD + 1):
                     day = date.today() + timedelta(days=offset)
                     try:
+                        site = f"siteIds={tenant['site_id']}&" if tenant["site_id"] else ""
                         slots = _slot_references(
                             call(
                                 "GET",
                                 "/api/availability/V2/sessions"
-                                f"?siteIds={tenant['site_id']}"
-                                f"&activityIDs={quote(activity_id, safe='')}"
+                                f"?{site}activityIDs={quote(activity_id, safe='')}"
                                 "&webBookableOnly=false"
                                 f"&dateFrom={day}T00:00:00&dateTo={day}T23:59:59",
                             ),
@@ -199,8 +214,8 @@ def refresh_prices(only_slugs: Optional[set] = None) -> bool:
         }
     by_host: Dict[str, List[tuple]] = {}
     for venue in get_all_sports_venues(engine):
-        tenant = GLADSTONE_TENANTS.get(venue.slug)
-        if not tenant or tenant["host"] in CLOUD_BLOCKED_HOSTS:
+        tenant = _quoted_venue(venue.slug, venue.organisation_website)
+        if not tenant:
             continue
         if only_slugs is None or venue.slug in only_slugs:
             by_host.setdefault(tenant["host"], []).append((venue.composite_key, tenant))
