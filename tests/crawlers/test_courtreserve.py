@@ -41,13 +41,13 @@ def test_venue_slug_matching():
     )
     assert (
         venue_slug_from_event_title("Summer Camp Week 6 - Christ's College Finchley")
-        == "christs-college-finchley"
+        == "finchley"
     )
     assert (
         venue_slug_from_event_title(
             "Early Improver Group Lesson - East Finchley - Bishop Douglass"
         )
-        == "east-finchley-bishop-douglass"
+        == "east-finchley"
     )
     assert venue_slug_from_event_title("Social Play - East Finchley") == "east-finchley"
     assert (

@@ -18,6 +18,7 @@ from sportscanner.api.routers.core.schemas import SportscannerSupportedSports
 from sportscanner.api.routers.games.endpoints import GAMES_ORGANISATIONS
 from sportscanner.cache import get_or_load_json
 from sportscanner.members_only import members_only, members_only_keys
+from sportscanner.opening_soon import opening_soon
 from sportscanner.storage.postgres.tables import SportsVenue
 
 router = APIRouter()
@@ -65,6 +66,7 @@ def _load_venue(composite_key: str) -> Optional[dict]:
             "postcode": venue.postcode, "latitude": venue.latitude,
             "longitude": venue.longitude, "sports": sports,
             "members_only": members_only(venue.composite_key),
+            "opening_soon": opening_soon(venue.composite_key),
             "from": now.date().isoformat(),
             "to": (now.date() + timedelta(days=DAYS - 1)).isoformat(),
         }
@@ -116,6 +118,7 @@ def _load_area(sport: str, latitude: float, longitude: float, radius: float) -> 
     return [
         {**row, "miles": round(row["miles"], 1),
          "members_only": members_only(row["composite_key"]),
+         "opening_soon": opening_soon(row["composite_key"]),
          "next_open": row["next_open"].isoformat() if row["next_open"] else None}
         for row in rows
     ]

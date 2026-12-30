@@ -16,6 +16,8 @@ class SportVenueOutputModel(BaseModel):
     games_only: bool = False
     # Who can book, when the public cannot. Label the venue "Members only".
     members_only: Optional[str] = None
+    # Listed, but not taking bookings yet. Label the venue "Opening soon".
+    opening_soon: bool = False
 
 
 class SportscannerSupportedSports(Enum):

@@ -372,14 +372,18 @@ order — later steps assume earlier ones are done.
   against prod — it uses raw `session.add()` with no upsert handling and is
   not safe against a non-empty `sportsvenue` table.
 - Instead, run `python scripts/sync_venues.py` with the production settings. It
-  lists the venues and sports missing from `sportsvenue` and venues whose place
-  changed; `--apply` writes them.
+  lists the venues and sports missing from `sportsvenue` and venues whose name or
+  place changed; `--apply` writes them.
   Run it after the new code is deployed.
 - To switch a venue off without deleting its code, add it to
   `sportscanner/disabled_venues.py` and run the same script: it removes the venue
   and its slots from the database, and nothing else. Check that the public can book
   a venue before adding it: a public timetable does not mean public booking. If only
   members can, list it in `sportscanner/members_only.py`, which labels it on the site.
+- `venue_name` is what people read, so do not copy the booking platform's text as it is:
+  use the venue's own name, without slogans, offers, opening news, postcodes or company
+  suffixes. `tests/test_venue_names.py` rejects the usual ones. A venue that is not open
+  yet goes in `sportscanner/opening_soon.py`.
 
 ### 6. Verify live, twice
 - **Locally first**: run the real `coroutines()` entry point directly
