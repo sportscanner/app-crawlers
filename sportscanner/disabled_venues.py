@@ -30,6 +30,8 @@ DISABLED_VENUES: Dict[str, str] = {
     "af174ad6": "Zing Padel - Hemel Hempstead: books in its own app",
     "e67ba7c7": "Padel Sheds Chester: books in its own app, play.padelsheds.com",
     "9c5661e7": "CourtFit Padel Cobham: books on Rebound; courts being rebuilt until about 15 January 2027",
+    "a2ebb49b": "PadelStars - Bracknell: books in its own app",
+    "dcadfda2": "South Croydon Sports Club: its own booking site has no crawler yet",
     # Closed.
     "9404418d": "Hastings Padel - Freedom Leisure: pop-up courts, gone since 1 December 2026",
     "68a7558f": "S3 Padel Wembley: operator in administration since November 2026",

@@ -140,3 +140,16 @@ def test_workflow_matrix_matches_the_shard_count():
     assert len(shard_values) == DEFAULT_SHARD_COUNT
     assert f"-e PLACES_SHARD=${{{{ matrix.shard }}}}/{DEFAULT_SHARD_COUNT}" in text
     assert os.path.basename(str(WORKFLOW)) == "places-leisure-pipeline.yml"
+
+
+def test_classes_are_not_courts():
+    """The Dolphin's "Forever Active Pickleball" class was listed as a free court."""
+    from sportscanner.crawlers.parsers.placesleisure.core.strategy import PlacesLeisureSlotFetcher
+
+    session = (
+        '{"s":"2027-01-04T10:00:00Z","e":"2027-01-04T11:00:00Z","aId":"%s","t":1,"et":2,'
+        '"al":"L1","lc":"Hall","ag":"PICKLEBALL","ti":"%s"}'
+    )
+    page = session % ("court", "activity") + session % ("lesson", "class")
+    found = PlacesLeisureSlotFetcher("PICKLEBALL", "Pickleball")._session_pattern.findall(page)
+    assert [activity for _, _, activity, _ in found] == ["court"]

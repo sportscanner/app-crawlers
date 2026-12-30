@@ -349,7 +349,7 @@ TENNIS: Dict[str, Tuple[str, ...]] = {
     "paddington-recreation-ground": ("156TENNIS1", "156TENNIS2"),
     "pingles-leisure-centre": ("107TENNIS",),
     "scarborough-sports-village": ("169TENN050OD001",),
-    "shobnall-leisure-complex": ("206TENN060OD002",),
+    "shobnall-leisure-complex": ("206TENN060OD001",),
     "silksworth-tennis-centre": ("123TENNIS",),
     "st-nicholas-park-leisure-centre": ("171TENN050OD001",),
     "tudor-grange-leisure-centre": ("193TENN060SH001",),

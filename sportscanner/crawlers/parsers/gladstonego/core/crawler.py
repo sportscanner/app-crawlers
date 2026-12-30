@@ -120,7 +120,7 @@ class GladstoneGoTenantCrawler(BaseCrawler):
                         (
                             slot.composite_key,
                             request_details.metadata.provider_activity_id,
-                            slot.date.weekday(),
+                            slot.date,
                             slot.starting_time,
                         )
                     )

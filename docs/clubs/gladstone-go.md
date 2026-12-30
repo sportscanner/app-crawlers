@@ -55,9 +55,9 @@ POST /api/pricing/session   {"slotReference": <slotReferences.inCentre>, "member
 ```
 
 A nightly job on the crawl server (`core/prices.py`, `--task gladstoneprices`) quotes
-every activity, weekday and start time, refreshes each after six days, and saves them
-in `court_price`. The crawls look them up there, so a price change can take up to a
-week to show. Delete the venue's rows to force a new quote the next night.
+every activity, day and start time for the next ten days, again after six days, and saves
+them in `gladstone_price`. The crawls look them up there. Prices are kept by day because
+operators change them on a date: by weekday, January's prices showed in December. Delete the venue's rows to force a new quote the next night.
 
 - We show the dearest level, which is the public adult price. The others are concessions.
 - No level at all, or 0, is saved as "no price" and the slot keeps an estimate ("est.").
