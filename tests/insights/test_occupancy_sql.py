@@ -114,3 +114,17 @@ def test_upcoming_sold_out_slots_count_as_booked(slot):
     slot(20, 4, day=today, seen=timedelta(hours=8, minutes=10))
     slot(19, 0, day=today, seen=GONE)
     assert free_by_hour() == {(10, 18): 4, (10, 19): 0, (10, 20): 4}
+
+
+def test_a_venue_reads_the_same_alone_as_with_every_other(slot):
+    for key in ("club", "other"):
+        for hour in (9, 10, 18):
+            slot(hour, 1 if key == "club" else 3, key=key)
+    everyone, _ = service._load_buckets("padel", NOW)
+    alone, courts = service._load_buckets("padel", NOW, ["club"])
+    assert alone and set(courts) == {"club"}
+    order = lambda bucket: bucket.hour  # noqa: E731
+    assert sorted(alone, key=order) == sorted(
+        (b for b in everyone if b.composite_key == "club"), key=order
+    )
+    assert service._load_buckets("padel", NOW, []) == ([], {})

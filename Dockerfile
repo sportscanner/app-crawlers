@@ -28,6 +28,10 @@ RUN playwright install --only-shell chromium
 
 # Set the timezone to Europe/London
 ENV TZ=Europe/London
+# Give freed memory back to the system. By default each thread keeps its own pool and
+# large blocks stay in the process: on the 512MB API server the planning snapshots alone
+# settled at 140MB instead of 60MB.
+ENV MALLOC_ARENA_MAX=2 MALLOC_MMAP_THRESHOLD_=131072 MALLOC_TRIM_THRESHOLD_=131072
 RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
 
 # Replaces `pip install -e .`, which would need a RUN after the source is copied.

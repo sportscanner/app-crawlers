@@ -358,3 +358,36 @@ def test_a_request_does_not_start_a_second_rebuild_while_keep_warm_builds(monkey
     assert service._cached("k", lambda: {"value": 2}) == {"value": 1}
     assert started == []
     service._release("k")
+
+
+def test_entries_past_their_stale_limit_are_dropped_on_the_next_store():
+    service._store("old", {"value": 1}, 10, 20)
+    _age("old", 30)
+    service._store("new", {"value": 2}, 10, 20)
+    assert "old" not in service._cache
+    assert "new" in service._cache
+
+
+def test_market_reports_are_built_one_at_a_time(monkeypatch):
+    import threading
+    import time
+
+    running, most = [], []
+
+    def build(sport, borough=None):
+        running.append(sport)
+        most.append(len(running))
+        time.sleep(0.05)
+        running.remove(sport)
+        return {}
+
+    monkeypatch.setattr(service, "_market_report_now", build)
+    threads = [
+        threading.Thread(target=service.market_report, args=(sport,))
+        for sport in service._SPORTS
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert max(most) == 1

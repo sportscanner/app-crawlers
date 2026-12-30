@@ -8,6 +8,7 @@ the market report scans up to 35 days of slots.
 
 import math
 import re
+import sys
 import threading
 import time
 from collections import Counter, defaultdict
@@ -88,6 +89,11 @@ _cache_in_flight: set = set()
 # readiness until the reports every page opens with are in memory.
 markets_warm = threading.Event()
 _build_locks: Dict[str, "threading.Lock"] = {}
+_CACHE_MAX_ENTRIES = 64
+# A market report reads every tracked venue-hour (~130k rows for padel) into memory.
+# Two at once ran the 512MB server out of memory, whichever sport or borough each was
+# for, so only one is built at a time.
+_market_build_lock = threading.Lock()
 
 
 def _now_london() -> datetime:
@@ -147,14 +153,15 @@ def _store(
     ttl = _CACHE_TTL_SECONDS if ttl is None else ttl
     stale_after = _CACHE_STALE_SECONDS if stale_after is None else stale_after
     with _cache_lock:
-        if len(_cache) >= 256 and key not in _cache:
-            expired = [
-                k for k, entry in _cache.items() if time.time() - entry[0] >= entry[3]
-            ]
-            for stale_key in expired:
-                _cache.pop(stale_key, None)
-            if len(_cache) >= 256:
-                _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
+        # An entry past its stale limit is never served again, so drop it now. Left
+        # until the cache was full, a day of visits kept hundreds of old reports.
+        expired = [
+            k for k, entry in _cache.items() if time.time() - entry[0] >= entry[3]
+        ]
+        for stale_key in expired:
+            _cache.pop(stale_key, None)
+        if len(_cache) >= _CACHE_MAX_ENTRIES and key not in _cache:
+            _cache.pop(min(_cache, key=lambda k: _cache[k][0]), None)
         _cache[key] = (time.time(), value, ttl, stale_after)
 
 
@@ -194,11 +201,15 @@ def _history_exists() -> bool:
 
 
 def _load_buckets(
-    sport: str, now: datetime, composite_key: Optional[str] = None
+    sport: str, now: datetime, composite_keys: Optional[List[str]] = None
 ) -> Tuple[List[Bucket], Dict[str, int]]:
     window_start = now - timedelta(days=REALISED_WINDOW_DAYS)
     forward_end = now + timedelta(days=FORWARD_WINDOW_DAYS)
-    venue_filter = "AND h.composite_key = :composite_key" if composite_key else ""
+    venue_filter = (
+        "AND h.composite_key = ANY(:composite_keys)"
+        if composite_keys is not None
+        else ""
+    )
     rows = _rows(
         f"""
         WITH readings AS (
@@ -328,7 +339,7 @@ def _load_buckets(
         staleness=_MAX_STALENESS_BEFORE_START,
         freshness=_FORWARD_FRESHNESS,
         booking_cutoff=db.BOOKING_CUTOFF,
-        **({"composite_key": composite_key} if composite_key else {}),
+        **({"composite_keys": composite_keys} if composite_keys is not None else {}),
     )
     buckets: List[Bucket] = []
     courts: Dict[str, int] = {}
@@ -336,7 +347,8 @@ def _load_buckets(
         indoor = True if sport in _ALWAYS_INDOOR else r["indoor"]
         buckets.append(
             Bucket(
-                composite_key=r["composite_key"],
+                # One shared string per venue instead of one per row.
+                composite_key=sys.intern(r["composite_key"]),
                 day=r["day"],
                 dow=r["dow"],
                 hour=r["hour"],
@@ -647,6 +659,11 @@ def market_report(sport: str, borough: Optional[str] = None) -> dict:
 
 
 def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
+    with _market_build_lock:
+        return _market_report_now(sport, borough)
+
+
+def _market_report_now(sport: str, borough: Optional[str] = None) -> dict:
     """One area's figures: a borough, or all of London when none is given.
 
     We track venues across the UK. `venues` and the "Outside London" row of
@@ -676,8 +693,9 @@ def _build_market_report(sport: str, borough: Optional[str] = None) -> dict:
         report["metric_definitions"] = METRIC_DEFINITIONS
         return report
 
-    buckets, courts = _load_buckets(sport, now)
     keys = {v["composite_key"] for v in venues}
+    # A borough needs only its own venues, not the whole country's history.
+    buckets, courts = _load_buckets(sport, now, sorted(keys) if borough else None)
     area_keys = {v["composite_key"] for v in area_venues}
     buckets = [b for b in buckets if b.composite_key in keys]
     stats = venue_stats(buckets, courts)
@@ -1166,7 +1184,7 @@ def _operator_timeline(sport: str, venue: dict, market: dict) -> List[dict]:
 def _build_venue_report(sport: str, venue: dict, market: dict) -> dict:
     now = _now_london()
     buckets, _ = (
-        _load_buckets(sport, now, venue["composite_key"])
+        _load_buckets(sport, now, [venue["composite_key"]])
         if _history_exists()
         else ([], {})
     )

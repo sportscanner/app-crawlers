@@ -598,3 +598,39 @@ def test_points_cover_the_uk_and_leave_out_old_and_unrelated(monkeypatch):
     assert [r[at("url")] for r in points["rows"]] == ["new", "detail"]
     assert [r[at("follow_up")] for r in points["rows"]] == [False, True]
     assert len(planning.planning_points("tennis", all_years=True)["rows"]) == 3
+
+
+def test_snapshot_records_survive_compact_storage():
+    from datetime import date
+
+    from sportscanner.insights.planning import _parse_snapshot
+
+    rows = [
+        {"reference": "é1", "submitted": "2026-01-02", "decided": None, "latitude": 51.5, "longitude": -0.1},
+        {"reference": "2", "submitted": None, "decided": None, "latitude": None, "longitude": None},
+        {"reference": "3", "submitted": None, "decided": "2026-02-03", "latitude": 53.5, "longitude": -2.2},
+    ]
+    stored = _parse_snapshot({"generated_at": "x", "applications": rows})["applications"]
+    assert [a["reference"] for a in stored] == ["é1", "2", "3"]
+    assert stored[0]["submitted"] == date(2026, 1, 2)
+    assert stored[-1]["decided"] == date(2026, 2, 3)
+    assert [a["reference"] for a, _ in stored.near(51.5, -0.1, 3)] == ["é1"]
+    stored[0]["reference"] = "changed"
+    assert stored[0]["reference"] == "é1"
+
+
+def test_snapshot_file_is_read_the_same_as_plain_json():
+    import gzip
+    import json
+
+    from sportscanner.insights import planning
+
+    for topic in planning.PLANNING_TOPICS:
+        compressed = (planning._SNAPSHOT_DIR / f"{topic}.json.gz").read_bytes()
+        payload = json.loads(gzip.decompress(compressed))
+        whole, streamed = planning._parse_snapshot(payload), planning._read_snapshot(compressed)
+        assert streamed["generated_at"] == whole["generated_at"]
+        assert len(streamed["applications"]) == len(payload["applications"])
+        assert streamed["applications"]._text == whole["applications"]._text
+    empty = gzip.compress(b'{"generated_at":"x","applications":[]}')
+    assert len(planning._read_snapshot(empty)["applications"]) == 0

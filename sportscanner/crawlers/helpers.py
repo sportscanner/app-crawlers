@@ -1,6 +1,5 @@
 import asyncio
 from typing import Any, List, Tuple, Union
-import pandas as pd
 from sportscanner.crawlers.parsers.core.schemas import UnifiedParserSchema
 from tabulate import tabulate
 
@@ -35,7 +34,7 @@ def override(func):
     return func
 
 
-def printdf(df: pd.DataFrame):
+def printdf(df):
     """Prints pandas dataframe as a Readable output on console"""
     print(tabulate(df, headers='keys', tablefmt='simple_grid', showindex=False))
 
