@@ -45,7 +45,17 @@ from sportscanner.crawlers.parsers.utils import validate_api_response
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.tables import SportsVenue
 from sportscanner.utils import async_timer
-from sportscanner.variables import settings
+
+# PadelOS answers 429 after about 20 requests at once and says how long to wait. A run is
+# 50 requests, so the wait is part of a normal run: two to three minutes.
+_REQUESTS_AT_ONCE = 2
+_ATTEMPTS = 4
+_LONGEST_WAIT_SECONDS = 65
+
+
+def _wait_seconds(response: httpx.Response) -> int:
+    asked = response.headers.get("retry-after", "")
+    return min(int(asked) if asked.isdigit() else 60, _LONGEST_WAIT_SECONDS)
 
 
 class PadelOSPadelCrawler(BaseCrawler):
@@ -62,12 +72,21 @@ class PadelOSPadelCrawler(BaseCrawler):
         request_details: RequestDetailsWithMetadata,
     ) -> List[UnifiedParserSchema]:
         try:
-            response = await client.post(
-                request_details.url,
-                json=request_details.payload,
-                headers=request_details.headers,
-            )
+            for attempt in range(1, _ATTEMPTS + 1):
+                response = await client.post(
+                    request_details.url,
+                    json=request_details.payload,
+                    headers=request_details.headers,
+                )
+                if response.status_code != 429 or attempt == _ATTEMPTS:
+                    break
+                await asyncio.sleep(_wait_seconds(response))
             record_http_status(response.status_code, headers=response.headers)
+            if response.status_code == 429:
+                # Not "no courts": two clubs were empty on the site because of this.
+                raise httpx.HTTPStatusError(
+                    "still rate limited", request=response.request, response=response
+                )
             if 400 <= response.status_code < 500:
                 # A 4xx here means the club/date pair has no answer for us
                 # (e.g. club disabled on that date); not a provider-health
@@ -108,9 +127,7 @@ class PadelOSPadelCrawler(BaseCrawler):
         sports_venues: List[SportsVenue],
         dates: List[date],
     ) -> List[UnifiedParserSchema]:
-        semaphore = asyncio.Semaphore(
-            settings.CRAWLER_MAX_CONCURRENT_REQUESTS_PER_PROVIDER
-        )
+        semaphore = asyncio.Semaphore(_REQUESTS_AT_ONCE)
 
         async def bounded(
             client: httpx.AsyncClient,
@@ -128,7 +145,7 @@ class PadelOSPadelCrawler(BaseCrawler):
                     )
                 )
             logging.info(
-                f"PadelOS: {len(request_details_list)} concurrent request task(s) "
+                f"PadelOS: {len(request_details_list)} request(s) "
                 f"for {len(sports_venues)} venue(s) across {len(dates)} date(s)"
             )
             results = await asyncio.gather(

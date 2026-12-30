@@ -28,7 +28,7 @@ import time as _time
 from collections import defaultdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, FrozenSet, List, Optional, Tuple
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -51,6 +51,7 @@ from sportscanner.crawlers.parsers.core.schemas import (
     UnifiedParserSchema,
 )
 from sportscanner.crawlers.parsers.playtomic.core.schema import PlaytomicResource
+from sportscanner.crawlers.parsers.utils import doubles_first_price
 from sportscanner.logger import logging
 
 PLAYTOMIC_ORGANISATION_WEBSITE = "https://playtomic.com"
@@ -83,6 +84,8 @@ _BOOKING_SLUG_OVERRIDES: Dict[str, Optional[str]] = {
     "the-padel-hub-n20-ltd": "the-padel-hub-n20-north-london",
     "brent-x": "social-sports-brent-cross",
     "wembley-padel": "social-sports-wembley",
+    "padel-padel-eltham": "padel-padel-greenwich",
+    "cpadel-cholmondeley-rackets-club": "cholmondeley-rackets-club",
 }
 # Note: newly added venues whose API tenant_uids match their public club-page
 # slugs need no override.
@@ -117,6 +120,10 @@ _HEADERS = {
 # Stable mapping of venues.json slug (= Playtomic tenant_uid) → tenant_id (UUID).
 # tenant_id never changes — add new venues here when they are added to venues.json.
 SLUG_TO_TENANT_ID: Dict[str, str] = {
+    "acorn-padel-club": "3a492c47-4e29-4473-af3c-82bca3e2e5a9",
+    "padel-united-north-london-bushey": "6e193412-cb73-4529-b3b2-947dbdc1f19b",
+    "house-of-racquet": "c9939cde-0056-416a-a080-d4d6751c573e",
+    "hybrid-fitness-wimbledon": "e1c407e5-5362-4e38-adeb-834fd207f3eb",
     "the-hive-london": "4ab18f91-d6bb-440e-b890-4d5422a786fc",
     "padel-box-bermondsey": "a95b1ddd-ea5a-4516-86a8-cf3825ebe760",
     "georgians-padel": "7c3575d5-8285-4199-a9e1-961118269bfe",
@@ -776,6 +783,18 @@ def _format_price(price_str: str) -> str:
         return price_str
 
 
+def _price_to_show(courts: List[Tuple[str, bool]]) -> str:
+    """Price of the cheapest free doubles court, from (price, is singles) pairs."""
+    amounts = []
+    for price, single in courts:
+        try:
+            amounts.append((float(price.strip().split()[0]), single))
+        except (ValueError, IndexError):
+            continue
+    amount = doubles_first_price(amounts)
+    return _format_price(courts[0][0]) if amount is None else f"£{amount:.2f}"
+
+
 def _add_minutes(t: time, minutes: int) -> time:
     dummy = datetime(2000, 1, 1, t.hour, t.minute, t.second)
     return (dummy + timedelta(minutes=minutes)).time()
@@ -787,6 +806,7 @@ def _resources_to_unified(
     fetch_date: date,
     category: str = "Padel",
     resource_indoor_map: Optional[Dict[str, bool]] = None,
+    single_courts: FrozenSet[str] = frozenset(),
 ) -> List[UnifiedParserSchema]:
     """Aggregate availability across courts into one record per
     (start_time, duration, indoor). `indoor` is part of the grouping key, not
@@ -795,12 +815,14 @@ def _resources_to_unified(
     `spaces` counts together would make the indoor/outdoor split unfilterable
     and silently misreport which courts are actually available."""
     resource_indoor_map = resource_indoor_map or {}
-    slot_map: Dict[tuple, List[str]] = defaultdict(list)
+    slot_map: Dict[tuple, List[Tuple[str, bool]]] = defaultdict(list)
 
     for resource in resources:
         indoor = resource_indoor_map.get(resource.resource_id)
         for slot in resource.slots:
-            slot_map[(slot.start_time, slot.duration, indoor)].append(slot.price)
+            slot_map[(slot.start_time, slot.duration, indoor)].append(
+                (slot.price, resource.resource_id in single_courts)
+            )
 
     results: List[UnifiedParserSchema] = []
     for (start_time_str, duration_min, indoor), prices in slot_map.items():
@@ -818,7 +840,7 @@ def _resources_to_unified(
                 starting_time=start_t,
                 ending_time=_add_minutes(start_t, duration_min),
                 date=fetch_date,
-                price=_format_price(prices[0]),
+                price=_price_to_show(prices),
                 spaces=len(prices),
                 composite_key=venue.composite_key,
                 last_refreshed=datetime.now(),
@@ -849,6 +871,8 @@ _RESOURCE_FEATURES_PATTERN = re.compile(
 # budget.
 _resource_indoor_cache: Dict[str, Dict[str, bool]] = {}
 _resource_indoor_cache_fetched_at: Dict[str, float] = {}
+# Singles courts per venue, read from the same page and kept in the same file.
+_single_courts: Dict[str, FrozenSet[str]] = {}
 _resource_indoor_cache_loaded = False
 _resource_indoor_cache_locks: Dict[str, asyncio.Lock] = {}
 _INDOOR_CACHE_TTL_SECONDS = int(
@@ -899,7 +923,10 @@ def _load_resource_indoor_cache() -> None:
         if _INDOOR_CACHE_TTL_SECONDS and now - fetched_at > _INDOOR_CACHE_TTL_SECONDS:
             continue
         mapping = entry.get("map")
-        if isinstance(mapping, dict):
+        singles = entry.get("single")
+        # Saved before singles courts were read: fetch the page again.
+        if isinstance(mapping, dict) and isinstance(singles, list):
+            _single_courts[slug] = frozenset(singles)
             _resource_indoor_cache[slug] = {
                 key: bool(value) for key, value in mapping.items()
             }
@@ -912,6 +939,7 @@ def _save_resource_indoor_cache() -> None:
         slug: {
             "fetched_at": _resource_indoor_cache_fetched_at.get(slug, 0),
             "map": mapping,
+            "single": sorted(_single_courts.get(slug, ())),
         }
         for slug, mapping in _resource_indoor_cache.items()
         if mapping
@@ -943,21 +971,26 @@ async def _fetch_resource_indoor_map(slug: str) -> Dict[str, bool]:
             await _pace_indoor_request()
             async with CurlAsyncSession() as session:
                 resp = await session.get(
-                    f"{PLAYTOMIC_ORGANISATION_WEBSITE}/clubs/{slug}",
+                    f"{PLAYTOMIC_ORGANISATION_WEBSITE}/clubs/"
+                    f"{_BOOKING_SLUG_OVERRIDES.get(slug) or slug}",
                     headers=_HEADERS,
                     impersonate=next_impersonate_profile(),
                     timeout=20,
                 )
             content = resp.text.replace("\\", "")
             result = {}
+            singles = set()
             for resource_id, features_raw in _RESOURCE_FEATURES_PATTERN.findall(
                 content
             ):
                 features = features_raw.lower()
+                if '"single"' in features:
+                    singles.add(resource_id)
                 if "indoor" in features:
                     result[resource_id] = True
                 elif "outdoor" in features:
                     result[resource_id] = False
+            _single_courts[slug] = frozenset(singles)
             _resource_indoor_cache[slug] = result
             _resource_indoor_cache_fetched_at[slug] = _time.time()
             if result:
@@ -1200,6 +1233,7 @@ class PlaytomicAvailabilityFetcher:
                 fetch_date,
                 category=self.category,
                 resource_indoor_map=resource_indoor_map,
+                single_courts=_single_courts.get(venue.slug, frozenset()),
             )
             logging.debug(
                 f"Playtomic: {venue.venue_name} {fetch_date} → {len(slots)} slot groups"

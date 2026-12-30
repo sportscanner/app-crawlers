@@ -175,3 +175,44 @@ def test_the_booking_link_opens_on_the_sport_that_was_searched():
     padel = "https://playtomic.com/clubs/social-sports-wembley?date=2027-01-05"
     assert _booking_url("wembley-padel", day) == padel
     assert _booking_url("wembley-padel", day, "Pickleball") == f"{padel}&sport=PICKLEBALL"
+
+
+def test_price_is_the_cheapest_doubles_court():
+    def court(name, price):
+        return PlaytomicResource(
+            resource_id=name,
+            start_date="2026-09-01",
+            slots=[PlaytomicSlot(start_time="19:00:00", duration=60, price=price)],
+        )
+
+    def shown(*courts):
+        [row] = _resources_to_unified(
+            list(courts), _make_venue("v"), date(2026, 9, 1), single_courts=frozenset({"single"})
+        )
+        return row.price
+
+    single = court("single", "9 GBP")
+    assert shown(court("a", "100 GBP"), court("b", "20 GBP"), single) == "£20.00"
+    assert shown(single) == "£9.00"
+
+
+def test_courts_saved_without_singles_are_read_again(tmp_path, monkeypatch):
+    from sportscanner.crawlers.parsers.playtomic.core import strategy
+
+    now = strategy._time.time()
+    path = tmp_path / "indoor.json"
+    path.write_text(json.dumps({
+        "old": {"fetched_at": now, "map": {"x": True}},
+        "new": {"fetched_at": now, "map": {"y": True}, "single": ["y"]},
+    }))
+    monkeypatch.setenv("PLAYTOMIC_INDOOR_CACHE_PATH", str(path))
+    for name, value in {
+        "_resource_indoor_cache": {}, "_resource_indoor_cache_fetched_at": {},
+        "_single_courts": {}, "_resource_indoor_cache_loaded": False,
+    }.items():
+        monkeypatch.setattr(strategy, name, value)
+    strategy._load_resource_indoor_cache()
+    assert strategy._resource_indoor_cache == {"new": {"y": True}}
+    assert strategy._single_courts == {"new": frozenset({"y"})}
+    strategy._save_resource_indoor_cache()
+    assert json.loads(path.read_text())["new"]["single"] == ["y"]

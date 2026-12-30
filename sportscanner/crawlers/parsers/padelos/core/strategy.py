@@ -58,6 +58,7 @@ from sportscanner.crawlers.parsers.padelos.core.schema import (
     PadelOSAvailabilityResponse,
     PadelOSSlot,
 )
+from sportscanner.crawlers.parsers.utils import doubles_first_price
 from sportscanner.logger import logging
 
 PADELOS_ORGANISATION_WEBSITE = "https://ukpadel.org"
@@ -204,7 +205,8 @@ class PadelOSResponseParserStrategy(AbstractResponseParserStrategy):
     and the uniform flag when every free court at that start shares it.
 
     Prices differ by court (single courts are cheaper), so the row carries the
-    cheapest free court's price for a 60-minute booking.
+    cheapest free doubles court's price for a 60-minute booking, and a single
+    court's only when no doubles court is free.
     """
 
     def _transform_raw_response_to_typed(
@@ -225,7 +227,7 @@ class PadelOSResponseParserStrategy(AbstractResponseParserStrategy):
             return []
 
         groups: Dict[
-            Tuple[time, time], List[Tuple[Optional[float], Optional[bool]]]
+            Tuple[time, time], List[Tuple[Optional[float], Optional[bool], bool]]
         ] = defaultdict(list)
         for court in availability.data:
             indoor = INDOOR_BY_COURT_TYPE.get(court.court_type or "")
@@ -249,23 +251,29 @@ class PadelOSResponseParserStrategy(AbstractResponseParserStrategy):
                     continue
                 slot = blocks[start][1]
                 groups[(start, _add_minutes(start, BOOKING_DURATION_MINUTES))].append(
-                    (slot.price_for(BOOKING_DURATION_MINUTES), indoor)
+                    (
+                        slot.price_for(BOOKING_DURATION_MINUTES),
+                        indoor,
+                        (court.court_size or "").lower() == "single",
+                    )
                 )
 
         unified_schema_output: List[UnifiedParserSchema] = []
         for (start, end), entries in sorted(groups.items()):
-            indoor_flags = {indoor for _, indoor in entries}
+            indoor_flags = {indoor for _, indoor, _ in entries}
             indoor: Optional[bool] = (
                 next(iter(indoor_flags)) if len(indoor_flags) == 1 else None
             )
-            prices = [price for price, _ in entries if price is not None]
+            price = doubles_first_price(
+                (price, single) for price, _, single in entries if price is not None
+            )
             unified_schema_output.append(
                 UnifiedParserSchema(
                     category=raw_response.requestMetadata.metadata.category,
                     starting_time=start,
                     ending_time=end,
                     date=raw_response.requestMetadata.metadata.date,
-                    price=f"£{min(prices):.2f}" if prices else "",
+                    price=f"£{price:.2f}" if price is not None else "",
                     spaces=len(entries),
                     composite_key=raw_response.requestMetadata.metadata.sportsCentre.composite_key,
                     last_refreshed=raw_response.requestMetadata.metadata.last_refreshed,

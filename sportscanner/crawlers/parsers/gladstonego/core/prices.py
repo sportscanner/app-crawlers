@@ -4,7 +4,7 @@ The availability API has no prices. The booking site asks for a quote per slot
 (``POST /api/pricing/session``), which is open to anonymous visitors and reserves
 nothing. One quote per slot is far too many for a crawl every 15 minutes, so a
 nightly job on the crawl server (``pipeline.py --task gladstoneprices``) quotes each
-activity, weekday and start time about once a week and saves it in ``court_price``.
+activity, day and start time and saves it in ``gladstone_price``.
 The crawlers then look the price up; anything without one keeps an estimate ("~").
 """
 
@@ -32,10 +32,10 @@ from sportscanner.crawlers.parsers.mytimeactive.core.strategy import (
 )
 from sportscanner.logger import logging
 from sportscanner.storage.postgres.database import engine, get_all_sports_venues
-from sportscanner.storage.postgres.tables import CourtPrice
+from sportscanner.storage.postgres.tables import GladstonePrice
 
-# (composite_key, activity_id, weekday with Monday=0, start time)
-PriceKey = Tuple[str, str, int, time]
+# (composite_key, activity_id, day, start time)
+PriceKey = Tuple[str, str, date, time]
 
 _DAYS_AHEAD = 10
 _REFRESH_AFTER = timedelta(days=6)
@@ -61,8 +61,8 @@ def load_prices() -> Dict[PriceKey, float]:
         with engine.connect() as conn:
             rows = conn.execute(
                 text(
-                    "SELECT composite_key, activity_id, dow, starting_time, price_gbp "
-                    "FROM public.court_price WHERE price_gbp IS NOT NULL"
+                    "SELECT composite_key, activity_id, date, starting_time, price_gbp "
+                    "FROM public.gladstone_price WHERE price_gbp IS NOT NULL"
                 )
             ).all()
     except Exception as exc:
@@ -134,7 +134,7 @@ def _quote_host(host: str, venues: List[tuple], fresh: set) -> List[dict]:
                             day,
                         )
                         for start, reference in slots.items():
-                            key = (composite_key, activity_id, day.weekday(), start)
+                            key = (composite_key, activity_id, day, start)
                             if key in fresh or key in done:
                                 continue
                             price = public_price(
@@ -149,7 +149,7 @@ def _quote_host(host: str, venues: List[tuple], fresh: set) -> List[dict]:
                                 {
                                     "composite_key": composite_key,
                                     "activity_id": activity_id,
-                                    "dow": day.weekday(),
+                                    "date": day,
                                     "starting_time": start,
                                     "price_gbp": price,
                                     "checked_at": datetime.now(),
@@ -166,9 +166,9 @@ def _quote_host(host: str, venues: List[tuple], fresh: set) -> List[dict]:
 
 
 def _save(rows: List[dict]) -> None:
-    statement = insert(CourtPrice)
+    statement = insert(GladstonePrice)
     statement = statement.on_conflict_do_update(
-        index_elements=["composite_key", "activity_id", "dow", "starting_time"],
+        index_elements=["composite_key", "activity_id", "date", "starting_time"],
         set_={
             "price_gbp": statement.excluded.price_gbp,
             "checked_at": statement.excluded.checked_at,
@@ -182,13 +182,17 @@ def _save(rows: List[dict]) -> None:
 def refresh_prices(only_slugs: Optional[set] = None) -> bool:
     """Quotes every slot whose saved price is missing or a week old."""
     with engine.begin() as conn:
-        CourtPrice.__table__.create(bind=conn, checkfirst=True)
+        GladstonePrice.__table__.create(bind=conn, checkfirst=True)
+        conn.execute(
+            text("DELETE FROM public.gladstone_price WHERE date < :today"),
+            {"today": date.today()},
+        )
         fresh = {
             tuple(row)
             for row in conn.execute(
                 text(
-                    "SELECT composite_key, activity_id, dow, starting_time "
-                    "FROM public.court_price WHERE checked_at > :cutoff"
+                    "SELECT composite_key, activity_id, date, starting_time "
+                    "FROM public.gladstone_price WHERE checked_at > :cutoff"
                 ),
                 {"cutoff": datetime.now() - _REFRESH_AFTER},
             )

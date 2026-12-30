@@ -3,13 +3,13 @@
 77 venues, `https://padelmates.se`. Padel (75) and pickleball (7).
 Code: `sportscanner/crawlers/parsers/padelmates/`.
 
-## Padel and pickleball in one response
+## Several sports in one response
 
-The API returns every court of a club without saying which sport it is for. Only the
-court name tells them apart, so a court with "pickle" in its name counts as
-pickleball and anything else as padel. Until December 2026 pickleball courts were
-counted as padel at five clubs. Clubs with no padel call their courts "Court 1" and
-so on; list those in `PICKLEBALL_ONLY_CLUBS`.
+The slot response covers everything a club lets, including spa rooms and tennis courts.
+`originalCourts[].sport` says what each court is for, so only courts flagged `padel` (or
+`pickleball`) are kept. Until 30 December 2026 everything without "pickle" in its name was
+listed as padel. The price is the cheapest free doubles court (`double`), and a singles
+court's only when no doubles court is free.
 
 ## API shape
 

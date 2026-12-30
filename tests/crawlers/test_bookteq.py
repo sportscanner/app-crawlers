@@ -148,7 +148,7 @@ def test_second_run_only_reads_changes(venue, tmp_path, monkeypatch):
 
     def run():
         asked.clear()
-        rows = asyncio.run(feed.crawl([venue], [DAY], tmp_path))["badminton"]
+        rows = asyncio.run(feed.crawl([venue], [DAY], tmp_path))[0]["badminton"]
         return [(row.starting_time.hour, row.spaces) for row in rows]
 
     first = run()
@@ -168,3 +168,32 @@ def test_second_run_only_reads_changes(venue, tmp_path, monkeypatch):
     pages[f"{BASE}/facility-uses"]["items"].append(_update("b", _facility("b", "Badminton Court 2")))
     run()
     assert f"{BASE}/slots" in asked
+
+
+def test_times_bookteq_stops_listing_are_closed(venue, monkeypatch):
+    """It drops a time once the notice period starts. With no other free time there are
+    no rows to write, and the old one stayed on the site as free."""
+    from sportscanner.crawlers import pipeline
+
+    async def crawl(*_args):
+        return {sport: [] for sport in feed.SPORTS}, [venue]
+
+    closed = []
+    monkeypatch.setattr(pipeline, "get_all_sports_venues", lambda _engine: [venue])
+    monkeypatch.setattr(pipeline, "crawl_bookteq", crawl)
+    monkeypatch.setattr(pipeline, "fill_estimated_prices", lambda slots: slots)
+    monkeypatch.setattr(pipeline, "record_slot_history", lambda *_: None)
+    monkeypatch.setattr(
+        pipeline,
+        "close_unlisted_slots",
+        lambda table, keys, dates, before: closed.append((table.__tablename__, keys)) or 0,
+    )
+    pipeline.bookteq_scraping_pipeline()
+    assert ("badminton", ["key"]) in closed and ("tennis", []) in closed
+
+
+def test_a_feed_address_is_not_a_booking_link():
+    facility = _facility("a", "Squash Court")
+    assert feed._court(facility, {"place-1"})["url"] == facility["url"]
+    facility["url"] = "https://school.bookteq.com/api/open-active/place/1"
+    assert feed._court(facility, {"place-1"})["url"] is None

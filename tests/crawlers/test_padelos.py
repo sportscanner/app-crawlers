@@ -232,3 +232,43 @@ def test_padelos_crawler_wires_strategies():
     assert isinstance(crawler.request_strategy, PadelOSRequestStrategy)
     assert isinstance(crawler.response_parser_strategy, PadelOSResponseParserStrategy)
     assert crawler.organisation_website == PADELOS_ORGANISATION_WEBSITE
+
+
+def test_padelos_singles_court_does_not_set_the_price():
+    """Milton Keynes showed £8, its singles price, when doubles courts cost £17."""
+    payload = _payload()
+    payload["data"][1]["court_size"] = "Single"  # the £12 court
+    rows = PadelOSResponseParserStrategy().parse(_raw_response(payload))
+    assert {r.starting_time: r.price for r in rows}[time(10, 30)] == "£20.00"
+
+
+def test_padelos_waits_when_told_to_slow_down(monkeypatch):
+    """A 429 was read as "no courts", so three of the five clubs were empty on the site."""
+    import asyncio
+
+    import httpx
+
+    from sportscanner.crawlers.parsers.padelos.padel import scraper
+
+    waits, failures = [], []
+    replies = [httpx.Response(429, headers={"retry-after": "49"}), httpx.Response(200, json=_payload())]
+
+    async def sleep(seconds):
+        waits.append(seconds)
+
+    def client(answer):
+        return httpx.AsyncClient(transport=httpx.MockTransport(answer))
+
+    monkeypatch.setattr(scraper.asyncio, "sleep", sleep)
+    monkeypatch.setattr(scraper, "record_failure", lambda message, **_: failures.append(message))
+
+    def crawl(answer):
+        monkeypatch.setattr(scraper, "httpxAsyncClient", lambda: client(answer))
+        return asyncio.run(
+            PadelOSPadelCrawler()._crawl_async([_make_sports_venue()], [date(2026, 12, 8)])
+        )
+
+    assert len(crawl(lambda _request: replies.pop(0))) == 3
+    assert waits == [49] and not failures
+    assert crawl(lambda _request: httpx.Response(429)) == []
+    assert len(failures) == 1

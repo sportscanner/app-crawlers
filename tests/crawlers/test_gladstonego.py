@@ -310,7 +310,7 @@ def test_public_price_ignores_concessions_and_unset_prices():
     assert public_price({"priceLevels": []}) is None
 
 
-def test_saved_price_is_used_for_its_activity_weekday_and_time(monkeypatch):
+def test_saved_price_is_used_for_its_activity_day_and_time(monkeypatch):
     """Venue 360 showed an average of other venues instead of its evening price."""
     from datetime import datetime, time
 
@@ -321,6 +321,7 @@ def test_saved_price_is_used_for_its_activity_weekday_and_time(monkeypatch):
     )
 
     day = date(2026, 12, 29)
+    next_week = date(2027, 1, 5)  # Dearer: prices rise on 1 January.
     evening = time(18, 0)
     venue = _venue("venue360-ho", ["tennis"])
     monkeypatch.setattr(module, "get_anonymous_jwt", lambda *a, **k: "jwt")
@@ -328,8 +329,10 @@ def test_saved_price_is_used_for_its_activity_weekday_and_time(monkeypatch):
         module,
         "load_prices",
         lambda: {
-            (venue.composite_key, "ITENNIS60", day.weekday(), evening): 24.7,
-            (venue.composite_key, "OTENNIS60", day.weekday(), evening): 15.1,
+            (venue.composite_key, "ITENNIS60", day, evening): 24.7,
+            (venue.composite_key, "OTENNIS60", day, evening): 15.1,
+            (venue.composite_key, "ITENNIS60", next_week, evening): 26.0,
+            (venue.composite_key, "ITENNIS60", next_week, time(9, 0)): 18.0,
         },
     )
 

@@ -1,7 +1,16 @@
 from datetime import datetime
-from typing import Optional
+from typing import Dict, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+
+class PadelMatesCourt(BaseModel):
+    """One entry of `originalCourts`. Clubs list spa rooms, simulators and tennis
+    courts there too, so `sport` is the only safe way to tell what a slot is for."""
+
+    id: str = Field(alias="_id")
+    sport: Dict[str, bool] = {}
+    double: bool = True
 
 
 class PadelMatesSlot(BaseModel):

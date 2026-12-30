@@ -12,6 +12,11 @@ class MatchiSlot(BaseModel):
     end_timestamp_ms: int  # Unix ms, UTC; sourced from the booking href
     slot_ids: List[str]  # One per bookable court
     duration_minutes: int
+    # The courts whose price stands for this row: doubles, or singles if only those are free.
+    priced_slot_ids: List[str] = []
+    only_singles: bool = False
+    # Courts at this club differ, by singles and doubles or by session length.
+    mixed_courts: bool = False
 
 
 class MatchiPriceItem(BaseModel):

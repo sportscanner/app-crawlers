@@ -6,7 +6,9 @@ declared, so a venue added to venues.json without an id silently produces no
 rows. These tests keep the three mappings reconciled with venues.json.
 """
 
+import asyncio
 import json
+from datetime import date
 from pathlib import Path
 
 from sportscanner.crawlers.parsers.matchi.core.strategy import SLUG_TO_FACILITY_ID
@@ -17,6 +19,8 @@ from sportscanner.crawlers.parsers.matchpoint.padel.scraper import (
 from sportscanner.crawlers.parsers.padelmates.core.strategy import (
     CLUB_SLUG_TO_CLUB_ID,
 )
+
+from sportscanner.storage.postgres.tables import SportsVenue
 
 REPO = Path(__file__).parents[2]
 VENUES = json.loads((REPO / "sportscanner" / "venues.json").read_text())
@@ -73,3 +77,30 @@ def test_drop_excluded_courts_removes_other_sports():
 def test_drop_excluded_courts_without_patterns_keeps_every_column():
     payload = {"Columnas": [{"TextoPrincipal": "Court 1"}]}
     assert _drop_excluded_courts(payload, [])["Columnas"] == payload["Columnas"]
+
+
+def test_booking_link_names_the_centre_and_day(monkeypatch):
+    """Five PadelStars centres share a site that opens on Reading without an id."""
+    from sportscanner.crawlers.parsers.matchpoint.padel import scraper
+
+    seen = []
+
+    async def cuadro(*args, **kwargs):
+        return {"Columnas": [{"TextoPrincipal": "Court 1"}]}
+
+    monkeypatch.setattr(scraper, "fetch_cuadro_raw", cuadro)
+    crawler = scraper.MatchpointPadelCrawler()
+    monkeypatch.setattr(
+        crawler.response_parser_strategy,
+        "parse",
+        lambda raw: seen.append(raw.requestMetadata.metadata.booking_url) or [],
+    )
+    venue = SportsVenue(
+        composite_key="b94cf73e", organisation="Matchpoint", organisation_website="w",
+        venue_name="v", slug="s", postcode="SO50 9HT", address="a",
+        latitude=1, longitude=1, sports=["padel"],
+    )
+    asyncio.run(
+        crawler._fetch_date(None, "key", venue, date(2027, 1, 5), "x.matchpoint.com.es", 7)
+    )
+    assert seen == ["https://x.matchpoint.com.es/Booking/Grid.aspx?id=7&date=05-01-2027"]

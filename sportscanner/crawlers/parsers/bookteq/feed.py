@@ -20,7 +20,7 @@ import re
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Sequence, Union
+from typing import Dict, Iterable, List, Optional, Sequence, Tuple, Union
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -138,7 +138,9 @@ def _court(facility: dict, places: Iterable[str]) -> Optional[dict]:
     sport = sport_of_court(facility["name"])
     if place not in places or sport is None:
         return None
-    return {"place": place, "sport": sport, "url": facility.get("url")}
+    url = facility.get("url") or ""
+    # Some facilities link to a feed address that does not open.
+    return {"place": place, "sport": sport, "url": None if "/api/open-active/" in url else url}
 
 
 def _load_state(path: Optional[Path], courts: dict) -> dict:
@@ -226,8 +228,9 @@ async def crawl(
     venues: Sequence[SportsVenue],
     dates: Sequence[date],
     state_dir: Union[str, Path, None] = None,
-) -> Dict[str, List[UnifiedParserSchema]]:
-    """Slots per sport for every Bookteq venue. One failing operator does not stop the rest."""
+) -> Tuple[Dict[str, List[UnifiedParserSchema]], List[SportsVenue]]:
+    """Slots per sport, and the venues that were read, with or without free times.
+    One failing operator does not stop the rest."""
     by_operator: Dict[str, List[SportsVenue]] = defaultdict(list)
     for venue in venues:
         if venue.slug in BOOKTEQ_VENUES:
@@ -236,6 +239,7 @@ async def crawl(
             logging.warning(f"Bookteq: {venue.slug} is not in BOOKTEQ_VENUES, skipped")
 
     rows: Dict[str, List[UnifiedParserSchema]] = defaultdict(list)
+    read: List[SportsVenue] = []
     limit = asyncio.Semaphore(_OPERATORS_AT_ONCE)
     folder = Path(state_dir) if state_dir else None
 
@@ -252,6 +256,7 @@ async def crawl(
                     logging.error(f"Bookteq {operator}: {exc!r}")
                     return
             now = datetime.now(timezone.utc)
+            read.extend(theirs)
             for venue in theirs:
                 for sport, found in build_slots(venue, courts, slots, dates, now).items():
                     rows[sport].extend(found)
@@ -261,4 +266,4 @@ async def crawl(
         f"Bookteq: {len(by_operator)} operator(s) :: "
         + ", ".join(f"{sport}={len(rows[sport])}" for sport in SPORTS)
     )
-    return rows
+    return rows, read

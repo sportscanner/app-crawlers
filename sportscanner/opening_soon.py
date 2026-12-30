@@ -20,12 +20,11 @@ OPENING_SOON: Dict[str, Optional[date]] = {
     "3235ab1b": None,  # Machynys - Padel Wizard
     "edab3134": None,  # Olibee Corfe Hills
     "032d5f4f": None,  # Padel4Pawb at Briton Ferry Steel CC
-    "50310ec7": None,  # PlayFootball Preston
     "1c5c1e87": None,  # Think Padel
     "379c4772": None,  # Without A Padel
     "3f1ba83f": None,  # Panoramic Padel
     "2209d36f": None,  # Power Leeds West: "January 2027"
-    "b60ccde3": date(2026, 12, 31),  # Love Padel Club Sawley Nottingham
+    "b60ccde3": date(2027, 3, 1),  # Love Padel Club Sawley Nottingham
 }
 
 

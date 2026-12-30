@@ -2,7 +2,7 @@ import importlib.util
 from pathlib import Path
 
 from sportscanner.agents.a2a.tools import compact_search_results
-from sportscanner.disabled_venues import DISABLED_VENUES
+from sportscanner.disabled_venues import DISABLED_VENUES, REMOVED_SPORTS
 from sportscanner.members_only import MEMBERS_ONLY, members_only
 
 _spec = importlib.util.spec_from_file_location(
@@ -38,3 +38,12 @@ def test_members_only_venues_are_labelled():
     assert note and members_only("00000000") is None
     venues = compact_search_results([{"venue": "A", "members_only": note}, {"venue": "B", "members_only": None}])["venues"]
     assert venues[0]["members_only"] == note and "members_only" not in venues[1]
+
+
+def test_removed_sports_are_gone_from_venues_json():
+    """Otherwise the sync would take the sport off and put it back on every run."""
+    active = sync_venues.active_rows()
+    for key, sports in REMOVED_SPORTS.items():
+        assert set(sports) <= set(sync_venues.SLOT_TABLES), key
+        assert not set(sports) & set(active[key]["sports"]), key
+        assert all(why.startswith(active[key]["venue_name"]) for why in sports.values()), key

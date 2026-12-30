@@ -211,7 +211,9 @@ class PlacesLeisureSlotFetcher:
         self.category = category
         self._session_pattern = re.compile(
             r'\{"s":"([^"]+)","e":"([^"]+)","aId":"([^"]+)","t":[^,]*,"et":[^,]*,'
-            r'"al":"([^"]+)","lc":"[^"]*","ag":"' + re.escape(activity_group) + r'"'
+            r'"al":"([^"]+)","lc":"[^"]*","ag":"' + re.escape(activity_group)
+            # Not "class" or "partyactivity", which share the group but are no court.
+            + r'","ti":"activity"'
         )
 
     async def crawl_venue(

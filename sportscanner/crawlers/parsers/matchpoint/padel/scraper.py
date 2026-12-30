@@ -108,7 +108,8 @@ class MatchpointPadelCrawler(BaseCrawler):
                 category="Padel",
                 date=fetch_date,
                 price=None,
-                booking_url=grid_url,
+                # Without the id a shared site opens on its first centre.
+                booking_url=f"{grid_url}?id={grid_id}&date={fetch_date:%d-%m-%Y}",
                 sportsCentre=sports_venue,
             ),
         )

@@ -259,7 +259,7 @@ class DailyPriceSnapshot(SQLModel, table=True):
 
 class CourtPrice(SQLModel, table=True):
     """Quoted public price per activity, weekday and start time, for providers whose
-    availability has no prices (Gladstone Go, Matchi). NULL when the provider quotes none."""
+    availability has no prices (Matchi). NULL when the provider quotes none."""
 
     composite_key: str = Field(primary_key=True)
     activity_id: str = Field(primary_key=True)
@@ -269,6 +269,21 @@ class CourtPrice(SQLModel, table=True):
     checked_at: datetime
 
     __tablename__ = "court_price"
+    __table_args__ = {"schema": "public"}
+
+
+class GladstonePrice(SQLModel, table=True):
+    """Quoted public price per activity, day and start time at Gladstone Go venues. By day,
+    not weekday: prices change on dates such as 1 January. NULL when none is quoted."""
+
+    composite_key: str = Field(primary_key=True)
+    activity_id: str = Field(primary_key=True)
+    date: Date = Field(primary_key=True)
+    starting_time: time = Field(primary_key=True)
+    price_gbp: Optional[float] = None
+    checked_at: datetime
+
+    __tablename__ = "gladstone_price"
     __table_args__ = {"schema": "public"}
 
 

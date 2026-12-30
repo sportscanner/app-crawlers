@@ -1,8 +1,19 @@
 from sportscanner.logger import logging
 from datetime import date, timedelta
-from typing import Any, Awaitable, Callable, List, Optional
+from typing import Any, Awaitable, Callable, Iterable, List, Optional, Tuple
 
 import httpx
+
+
+def doubles_first_price(courts: Iterable[Tuple[float, bool]]) -> Optional[float]:
+    """The price to show for one start time, from (price, is a singles court) pairs.
+
+    The cheapest free doubles court. Singles courts cost about half, so their price
+    is only right when nothing else is free. None when no court has a price.
+    """
+    courts = list(courts)
+    doubles = [price for price, single in courts if not single]
+    return min(doubles or [price for price, _ in courts], default=None)
 
 
 async def retry_once_if_dropped(

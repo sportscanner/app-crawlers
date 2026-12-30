@@ -1,7 +1,7 @@
 """Bring the `sportsvenue` table in line with venues.json.
 
 Adds venues that are missing, updates the name, sports and place of venues that are there and
-takes out the ones switched off in sportscanner/disabled_venues.py, with their upcoming slots.
+takes out the venues and sports switched off in sportscanner/disabled_venues.py, with their slots.
 Never deletes any other venue or changes any other column. Prints the changes and stops
 unless `--apply` is given:
 
@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sqlalchemy import text
 
-from sportscanner.disabled_venues import DISABLED_VENUES
+from sportscanner.disabled_venues import DISABLED_VENUES, REMOVED_SPORTS
 from sportscanner.storage.postgres.database import engine
 from sportscanner.storage.postgres.utils import generate_composite_key
 
@@ -103,8 +103,16 @@ def main(apply: bool) -> None:
             if key in current and set(row["sports"]) - set(current[key])
         ]
         off = sorted(set(DISABLED_VENUES) & set(current))
+        removed = [
+            (key, sport, why)
+            for key, sports in REMOVED_SPORTS.items()
+            for sport, why in sports.items()
+            if sport in current.get(key, [])
+        ]
         for key in off:
             print(f"off    {DISABLED_VENUES[key]}")
+        for _, sport, why in removed:
+            print(f"sport  - {sport}: {why}")
         for row in new:
             print(f"new    {row['slug']}: {', '.join(row['sports'])}")
         for row, added in changed:
@@ -121,7 +129,7 @@ def main(apply: bool) -> None:
         print(
             f"{len(new)} new venue(s), {len(changed)} with new sports, {len(moved)} moved, "
             f"{len(renamed)} renamed, "
-            f"{len(off)} to switch off, "
+            f"{len(off)} to switch off, {len(removed)} sport(s) to remove, "
             f"{len(current)} in the database, {len(wanted)} in venues.json"
         )
         if not apply:
@@ -136,6 +144,17 @@ def main(apply: bool) -> None:
             text("DELETE FROM public.sportsvenue WHERE composite_key = ANY(:keys)"),
             {"keys": off},
         )
+        for key, sport, _ in removed:
+            connection.execute(
+                text(f"DELETE FROM public.{sport} WHERE composite_key = :key"), {"key": key}
+            )
+            connection.execute(
+                text(
+                    "UPDATE public.sportsvenue SET sports = array_remove(sports, "
+                    "CAST(:sport AS varchar)) WHERE composite_key = :key"
+                ),
+                {"key": key, "sport": sport},
+            )
         for row in new:
             connection.execute(
                 text(

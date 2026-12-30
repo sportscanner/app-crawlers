@@ -29,10 +29,10 @@ PRICES_URL = "https://www.matchi.se/book/getSlotPrices"
 # Matchi answers 429 after 35 to 40 price requests in a minute, counted across sports,
 # which are crawled at the same time. Stay under that: 24 for padel and 3 each for tennis
 # and pickleball, which have few clubs. About 8,600 padel start times take four days to
-# cover, then roughly 7 requests a run keep them fresh.
+# cover, then roughly 13 requests a run keep them fresh for a week.
 QUOTES_PER_RUN = {"Padel": 24}
 QUOTES_PER_RUN_OTHERS = 3
-_REFRESH_AFTER = timedelta(days=14)
+_REFRESH_AFTER = timedelta(days=7)
 # Asked again sooner when Matchi gave no usable answer.
 _RETRY_AFTER = timedelta(days=1)
 _SECONDS_BETWEEN_REQUESTS = 2
@@ -43,9 +43,15 @@ _GIVE_UP_AFTER_FAILURES = 5
 
 
 def price_key(
-    composite_key: str, sport_id: int, day: date, start: time, minutes: int
+    composite_key: str,
+    sport_id: int,
+    day: date,
+    start: time,
+    minutes: int,
+    courts: str = "",
 ) -> PriceKey:
-    return (composite_key, f"matchi:{sport_id}:{minutes}", day.weekday(), start)
+    """`courts` is ":doubles" or ":singles" at clubs with more than one kind."""
+    return (composite_key, f"matchi:{sport_id}:{minutes}{courts}", day.weekday(), start)
 
 
 def usual_price(quoted: List[dict]) -> Optional[float]:
