@@ -242,6 +242,8 @@ it under:
 - The Dockerfile sets `MALLOC_*` so freed memory goes back to the system.
 - Nothing the API imports may import pandas (about 40MB).
 
+`GET /health/process` reports memory now and at its highest since start.
+
 ## Caching: Valkey
 
 Postcode to lat/lng (via postcodes.io), venues within a radius (a PostGIS query),
