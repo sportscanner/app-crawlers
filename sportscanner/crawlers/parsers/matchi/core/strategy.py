@@ -80,6 +80,10 @@ PICKLEBALL_SLUG_TO_FACILITY_ID: Dict[str, int] = {
 # Confirmed August 2026: putneylawntennisclub (facility 2052).
 _STALE_BOOKING_PAGE_SLUGS = {"putneylawntennisclub"}
 
+# Clubs that enter the price for one of the four players instead of the court. Their
+# public page says so: "price per player per hour ... Non members £8" (30 December 2026).
+_PRICED_PER_PLAYER = {"g4pscunthorpe"}
+
 # Matchi's crawl bypasses BaseCrawler's per-provider semaphore (see
 # MatchiPadelCrawler docstring), so it never picked up a browser-like
 # User-Agent the way Playtomic's request strategy does. Requests were going
@@ -437,9 +441,11 @@ class MatchiSlotFetcher:
         await asyncio.to_thread(prices.save_prices, quoted)
         saved.update(quoted)
         priced = 0
-        for key, (record, _) in zip(keys, found):
+        for key, (record, slot) in zip(keys, found):
             price = saved.get(key, (None, None))[0]
             if price is not None:
+                if slot.facility_slug in _PRICED_PER_PLAYER:
+                    price *= 4
                 record.price = f"£{price:.2f}"
                 priced += 1
         logging.info(

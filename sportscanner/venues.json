@@ -4483,10 +4483,10 @@
         "venue_name": "West Herts Sports Club",
         "slug": "westhertssportsclub",
         "location": {
-          "postcode": "N13 5XQ",
-          "address": "West Herts Sports Club, London",
-          "latitude": 51.6209455,
-          "longitude": -0.1052101
+          "postcode": "WD18 7HP",
+          "address": "8 Park Avenue, Watford, WD18 7HP",
+          "latitude": 51.655516,
+          "longitude": -0.40603
         },
         "sports": [
           "padel"
@@ -5558,10 +5558,10 @@
         "venue_name": "Tennis England Club",
         "slug": "open-jan-2025-tennis-england-club",
         "location": {
-          "postcode": "SW15 5JQ",
-          "address": "National Tennis Centre, Priory Lane, Roehampton, London, SW15 5JQ",
-          "latitude": 51.4487,
-          "longitude": -0.2323
+          "postcode": "KT8 0BT",
+          "address": "Ember Lane, Molesey, KT8 0BT",
+          "latitude": 51.390752,
+          "longitude": -0.349984
         },
         "sports": [
           "pickleball",
@@ -22636,8 +22636,8 @@
         "location": {
           "postcode": "NP44 4YZ",
           "address": "Ty Gwyn Way, Fairwater, NP44 4YZ",
-          "latitude": 51.49922,
-          "longitude": -3.24856
+          "latitude": 51.647735,
+          "longitude": -3.051395
         },
         "sports": [
           "badminton"
@@ -22994,8 +22994,8 @@
         "location": {
           "postcode": "CM6 2AT",
           "address": "Parsonage Downs, CM6 2AT",
-          "latitude": 0.353376,
-          "longitude": 51.881531
+          "latitude": 51.881531,
+          "longitude": 0.353376
         },
         "sports": [
           "badminton",
@@ -23052,8 +23052,8 @@
         "location": {
           "postcode": "CB11 3EG",
           "address": "Peaslands Road, CB11 3EG",
-          "latitude": 0.253199,
-          "longitude": 52.01489
+          "latitude": 52.01489,
+          "longitude": 0.253199
         },
         "sports": [
           "badminton",
@@ -23068,8 +23068,8 @@
         "location": {
           "postcode": "CM24 8TZ",
           "address": "Forest Hall Road, CM24 8TZ",
-          "latitude": 0.206302,
-          "longitude": 51.893201
+          "latitude": 51.893201,
+          "longitude": 0.206302
         },
         "sports": [
           "badminton",
@@ -23201,8 +23201,8 @@
         "location": {
           "postcode": "MK6 5EJ",
           "address": "Rainbow Drive, MK6 5EJ",
-          "latitude": -0.749728,
-          "longitude": 52.028134
+          "latitude": 52.028134,
+          "longitude": -0.749728
         },
         "sports": [
           "badminton"
@@ -23228,8 +23228,8 @@
         "location": {
           "postcode": "NG10 4AA",
           "address": "West Park Leisure Centre, Wilsthorpe Road, NG10 4AA",
-          "latitude": 52.979631,
-          "longitude": -1.420809
+          "latitude": 52.896963,
+          "longitude": -1.292403
         },
         "sports": [
           "pickleball"
@@ -23751,7 +23751,7 @@
           "postcode": "GL5 4AF",
           "address": "Stratford Rd, GL5 4AF",
           "latitude": 51.7499,
-          "longitude": 2.2251
+          "longitude": -2.2251
         },
         "sports": [
           "badminton",

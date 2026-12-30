@@ -372,7 +372,8 @@ order — later steps assume earlier ones are done.
   against prod — it uses raw `session.add()` with no upsert handling and is
   not safe against a non-empty `sportsvenue` table.
 - Instead, run `python scripts/sync_venues.py` with the production settings. It
-  lists the venues and sports missing from `sportsvenue`; `--apply` writes them.
+  lists the venues and sports missing from `sportsvenue` and venues whose place
+  changed; `--apply` writes them.
   Run it after the new code is deployed.
 - To switch a venue off without deleting its code, add it to
   `sportscanner/disabled_venues.py` and run the same script: it removes the venue

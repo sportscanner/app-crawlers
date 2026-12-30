@@ -262,3 +262,22 @@ def test_crawl_goes_on_without_saved_prices(monkeypatch):
     monkeypatch.setattr(prices, "engine", Down())
     assert prices.load_prices() == {}
     prices.save_prices({_keys("a", [8])[0]: (40.0, datetime.now())})
+
+
+def test_a_price_per_player_becomes_a_price_per_court(monkeypatch):
+    """Scunthorpe showed £8 for a court that costs four players £8 each."""
+    _book(monkeypatch, {})
+    fetcher = MatchiSlotFetcher()
+    found = []
+    for slug in ("g4pscunthorpe", "bsltc"):
+        slot = _make_slot(slug)
+        found.append((fetcher._to_unified(slot, {slug: _make_venue(slug)}, date(2026, 9, 15)), slot))
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+            lambda r: httpx.Response(200, json=[{"slotId": "a", "currency": "GBP", "price": 8.0}])
+        )) as client:
+            await fetcher._add_prices(client, found)
+
+    asyncio.run(go())
+    assert [record.price for record, _ in found] == ["£32.00", "£8.00"]

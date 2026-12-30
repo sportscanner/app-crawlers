@@ -1,7 +1,7 @@
 """Bring the `sportsvenue` table in line with venues.json.
 
-Adds venues that are missing, updates the sports of venues that are there and takes out
-the ones switched off in sportscanner/disabled_venues.py, with their upcoming slots.
+Adds venues that are missing, updates the sports and place of venues that are there and
+takes out the ones switched off in sportscanner/disabled_venues.py, with their upcoming slots.
 Never deletes any other venue or changes any other column. Prints the changes and stops
 unless `--apply` is given:
 
@@ -58,6 +58,14 @@ def active_rows() -> dict:
     }
 
 
+def has_moved(old: dict, new: dict) -> bool:
+    """A different postcode, or a point more than about 100 metres away."""
+    return old["postcode"] != new["postcode"] or any(
+        old[axis] is None or abs(old[axis] - new[axis]) > 0.001
+        for axis in ("latitude", "longitude")
+    )
+
+
 def main(apply: bool) -> None:
     wanted = active_rows()
     with engine.begin() as connection:
@@ -67,6 +75,20 @@ def main(apply: bool) -> None:
                 text("SELECT composite_key, sports FROM public.sportsvenue")
             )
         }
+        places = {
+            row["composite_key"]: dict(row)
+            for row in connection.execute(
+                text(
+                    "SELECT composite_key, postcode, address, latitude, longitude "
+                    "FROM public.sportsvenue"
+                )
+            ).mappings()
+        }
+        moved = [
+            row
+            for key, row in wanted.items()
+            if key in places and has_moved(places[key], row)
+        ]
         new = [row for key, row in wanted.items() if key not in current]
         # Sports are only ever added, so a sport switched off by hand in the
         # database is reported here rather than silently removed.
@@ -82,8 +104,14 @@ def main(apply: bool) -> None:
             print(f"new    {row['slug']}: {', '.join(row['sports'])}")
         for row, added in changed:
             print(f"sport  {row['slug']}: + {', '.join(added)}")
+        for row in moved:
+            old = places[row["composite_key"]]
+            print(
+                f"moved  {row['slug']}: {old['postcode']} {old['latitude']},{old['longitude']}"
+                f" -> {row['postcode']} {row['latitude']},{row['longitude']}"
+            )
         print(
-            f"{len(new)} new venue(s), {len(changed)} with new sports, "
+            f"{len(new)} new venue(s), {len(changed)} with new sports, {len(moved)} moved, "
             f"{len(off)} to switch off, "
             f"{len(current)} in the database, {len(wanted)} in venues.json"
         )
@@ -118,6 +146,16 @@ def main(apply: bool) -> None:
                     "CAST(:added AS varchar[]) WHERE composite_key = :key"
                 ),
                 {"added": added, "key": row["composite_key"]},
+            )
+        for row in moved:
+            connection.execute(
+                text(
+                    "UPDATE public.sportsvenue SET postcode = :postcode, "
+                    "address = :address, latitude = :latitude, longitude = :longitude, "
+                    "srid = ST_SetSRID(ST_MakePoint(:longitude, :latitude), 4326) "
+                    "WHERE composite_key = :composite_key"
+                ),
+                row,
             )
         print("Written.")
 
