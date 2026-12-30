@@ -500,6 +500,7 @@ def create_db_and_tables(engine):
             DailySupplySnapshot.__table__,
             CrawlJob.__table__,
             CrawlSourceStatus.__table__,
+            CrawlRun.__table__,
         ]
     )
 

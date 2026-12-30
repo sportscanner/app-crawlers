@@ -244,6 +244,11 @@ it under:
 
 `GET /health/process` reports memory now and at its highest since start.
 
+`GET /health/crawl-runs?provider=playtomic&hours=48` lists what each laptop crawl reached
+(`crawl_run` table, kept 30 days). A gap between runs means the laptop was off or asleep,
+`outcome: blocked` means Playtomic refused it, and `longest_wait_hours` is how long the most
+overdue venue has waited for a visit.
+
 ## Caching: Valkey
 
 Postcode to lat/lng (via postcodes.io), venues within a radius (a PostGIS query),
